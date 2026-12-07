@@ -1,0 +1,162 @@
+import React, { Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AppShell } from '@/components/layout/AppShell';
+import { CommandPalette } from '@/app/CommandPalette';
+import { OnboardingModal } from '@/features/onboarding/OnboardingModal';
+import { ensureInitializedDb } from '@/db/database';
+import { usePreferences } from '@/db/hooks';
+import { useSyncStore, type BeforeInstallPromptEvent } from '@/stores/useSyncStore';
+import { useTimerStore } from '@/stores/useTimerStore';
+
+// Lazy-loaded feature routes for fast startup on low-spec hardware
+const MissionControlPage = React.lazy(() => import('@/features/dashboard/MissionControlPage'));
+
+// Finance
+const FinancialOverviewPage = React.lazy(() => import('@/features/finance/FinancialOverviewPage'));
+const TransactionsPage = React.lazy(() => import('@/features/finance/TransactionsPage'));
+const AccountsPage = React.lazy(() => import('@/features/finance/AccountsPage'));
+const BudgetsPage = React.lazy(() => import('@/features/finance/BudgetsPage'));
+const EmiDebtPage = React.lazy(() => import('@/features/finance/EmiDebtPage'));
+const SavingsGoalsPage = React.lazy(() => import('@/features/finance/SavingsGoalsPage'));
+const FinancialAnalyticsPage = React.lazy(() => import('@/features/finance/FinancialAnalyticsPage'));
+const SimulatorPage = React.lazy(() => import('@/features/finance/SimulatorPage'));
+
+// Growth
+const LearningCentrePage = React.lazy(() => import('@/features/growth/LearningCentrePage'));
+const StudyTimerPage = React.lazy(() => import('@/features/growth/StudyTimerPage'));
+const CodingTrackerPage = React.lazy(() => import('@/features/growth/CodingTrackerPage'));
+const ProjectsPage = React.lazy(() => import('@/features/growth/ProjectsPage'));
+const HabitsPage = React.lazy(() => import('@/features/habits/HabitsPage'));
+const LifeGoalsPage = React.lazy(() => import('@/features/goals/LifeGoalsPage'));
+const JournalPage = React.lazy(() => import('@/features/journal/JournalPage'));
+
+// Planning
+const DailyPlannerPage = React.lazy(() => import('@/features/planner/DailyPlannerPage'));
+const CalendarPage = React.lazy(() => import('@/features/planner/CalendarPage'));
+const WeeklyReviewPage = React.lazy(() => import('@/features/reviews/WeeklyReviewPage'));
+const MonthlyReviewPage = React.lazy(() => import('@/features/reviews/MonthlyReviewPage'));
+
+// System
+const CloudSyncPage = React.lazy(() => import('@/features/settings/CloudSyncPage'));
+const SettingsPage = React.lazy(() => import('@/features/settings/SettingsPage'));
+const DataBackupsPage = React.lazy(() => import('@/features/settings/DataBackupsPage'));
+
+function RouteSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="h-8 w-56 rounded-lg bg-[var(--bg-elevated)]" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="h-32 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+        <div className="h-32 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+        <div className="h-32 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+      </div>
+    </div>
+  );
+}
+
+function AnimatedRoutes() {
+  const location = useLocation();
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.14 }}
+      >
+        <Suspense fallback={<RouteSkeleton />}>
+          <Routes location={location}>
+            <Route path="/" element={<MissionControlPage />} />
+
+            <Route path="/finance/overview" element={<FinancialOverviewPage />} />
+            <Route path="/finance/transactions" element={<TransactionsPage />} />
+            <Route path="/finance/accounts" element={<AccountsPage />} />
+            <Route path="/finance/budgets" element={<BudgetsPage />} />
+            <Route path="/finance/emi-debt" element={<EmiDebtPage />} />
+            <Route path="/finance/savings" element={<SavingsGoalsPage />} />
+            <Route path="/finance/analytics" element={<FinancialAnalyticsPage />} />
+            <Route path="/finance/simulator" element={<SimulatorPage />} />
+
+            <Route path="/growth/learning" element={<LearningCentrePage />} />
+            <Route path="/growth/timer" element={<StudyTimerPage />} />
+            <Route path="/growth/coding" element={<CodingTrackerPage />} />
+            <Route path="/growth/projects" element={<ProjectsPage />} />
+            <Route path="/growth/habits" element={<HabitsPage />} />
+            <Route path="/growth/goals" element={<LifeGoalsPage />} />
+            <Route path="/growth/journal" element={<JournalPage />} />
+
+            <Route path="/planning/daily" element={<DailyPlannerPage />} />
+            <Route path="/planning/calendar" element={<CalendarPage />} />
+            <Route path="/planning/weekly-review" element={<WeeklyReviewPage />} />
+            <Route path="/planning/monthly-review" element={<MonthlyReviewPage />} />
+
+            <Route path="/system/sync" element={<CloudSyncPage />} />
+            <Route path="/system/settings" element={<SettingsPage />} />
+            <Route path="/system/backups" element={<DataBackupsPage />} />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const prefs = usePreferences();
+
+  useEffect(() => {
+    Promise.all([
+      ensureInitializedDb(),
+      useTimerStore.getState().hydrate(),
+      useSyncStore.getState().init(),
+    ]).then(() => {
+      setReady(true);
+    });
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      useSyncStore.getState().setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    let resolvedTheme: 'dark' | 'light' = 'dark';
+    if (prefs.theme === 'system') {
+      resolvedTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } else {
+      resolvedTheme = prefs.theme;
+    }
+    root.classList.remove('dark', 'light');
+    root.classList.add(resolvedTheme);
+    root.setAttribute('data-accent', prefs.accentColor || 'indigo');
+  }, [prefs.theme, prefs.accentColor]);
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0b0d10] text-[#f3f4f6] text-sm">
+        Initializing LIFE OS...
+      </div>
+    );
+  }
+
+  return (
+    <MotionConfig reducedMotion={prefs.reducedMotion ? 'always' : 'user'}>
+      <BrowserRouter>
+        <AppShell>
+          <AnimatedRoutes />
+        </AppShell>
+        <CommandPalette />
+        <OnboardingModal open={!prefs.onboardingCompleted} />
+      </BrowserRouter>
+    </MotionConfig>
+  );
+}
+
+export default App;

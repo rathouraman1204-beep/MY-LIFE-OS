@@ -1,0 +1,19 @@
+{
+  "name": "LIFE OS — Personal Operating System",
+  "short_name": "LIFE OS",
+  "description": "Architect Your Future. Local-first & synced Personal Finance, Learning, Habits, Goals, Journal, and Planner.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0d10",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

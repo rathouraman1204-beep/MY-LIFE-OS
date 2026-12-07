@@ -1,0 +1,168 @@
+import { create } from 'zustand';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { db } from '@/db/database';
+import { getSupabaseClient } from '@/sync/supabaseClient';
+import {
+  enqueueAllLocalRecords,
+  pullRemoteChanges,
+  pushOutbox,
+  registerSyncHooks,
+  subscribeToRealtimeSync,
+} from '@/sync/syncEngine';
+
+export type SyncStatus =
+  | 'local_only'
+  | 'signed_out'
+  | 'syncing'
+  | 'synced'
+  | 'offline'
+  | 'error';
+
+export interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+interface SyncStoreState {
+  status: SyncStatus;
+  userId: string | null;
+  userEmail: string | null;
+  lastSyncedAt: string | null;
+  pendingCount: number;
+  errorMessage: string | null;
+  installPrompt: BeforeInstallPromptEvent | null;
+  init: () => Promise<void>;
+  syncNow: (fullPull?: boolean) => Promise<void>;
+  refreshSessionAndSubscribe: () => Promise<void>;
+  setInstallPrompt: (e: BeforeInstallPromptEvent | null) => void;
+  triggerInstall: () => Promise<boolean>;
+}
+
+let realtimeChannel: RealtimeChannel | null = null;
+let flushTimer: number | null = null;
+let initialized = false;
+
+export const useSyncStore = create<SyncStoreState>((set, get) => ({
+  status: 'local_only',
+  userId: null,
+  userEmail: null,
+  lastSyncedAt: null,
+  pendingCount: 0,
+  errorMessage: null,
+  installPrompt: null,
+
+  setInstallPrompt: (e) => set({ installPrompt: e }),
+
+  triggerInstall: async () => {
+    const prompt = get().installPrompt;
+    if (!prompt) return false;
+    await prompt.prompt();
+    const res = await prompt.userChoice;
+    if (res.outcome === 'accepted') {
+      set({ installPrompt: null });
+      return true;
+    }
+    return false;
+  },
+
+  init: async () => {
+    if (initialized) return;
+    initialized = true;
+
+    registerSyncHooks(() => {
+      void db.syncOutbox.count().then((pendingCount) => set({ pendingCount }));
+      if (flushTimer) window.clearTimeout(flushTimer);
+      flushTimer = window.setTimeout(() => {
+        void get().syncNow(false);
+      }, 900);
+    });
+
+    window.addEventListener('online', () => {
+      void get().syncNow(false);
+    });
+    window.addEventListener('offline', () => {
+      if (get().userId) set({ status: 'offline' });
+    });
+
+    const pendingCount = await db.syncOutbox.count();
+    set({ pendingCount });
+    await get().refreshSessionAndSubscribe();
+  },
+
+  refreshSessionAndSubscribe: async () => {
+    if (realtimeChannel) {
+      await realtimeChannel.unsubscribe();
+      realtimeChannel = null;
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      set({ status: 'local_only', userId: null, userEmail: null, errorMessage: null });
+      return;
+    }
+
+    const { data, error } = await client.auth.getSession();
+    if (error) {
+      set({ status: 'error', errorMessage: error.message });
+      return;
+    }
+
+    const user = data.session?.user ?? null;
+    if (!user) {
+      set({ status: 'signed_out', userId: null, userEmail: null, errorMessage: null });
+      return;
+    }
+
+    set({
+      userId: user.id,
+      userEmail: user.email ?? null,
+      status: navigator.onLine ? 'syncing' : 'offline',
+      errorMessage: null,
+    });
+
+    realtimeChannel = subscribeToRealtimeSync(client, user.id, () => {
+      set({ lastSyncedAt: new Date().toISOString(), status: 'synced' });
+    });
+
+    await get().syncNow(true);
+  },
+
+  syncNow: async (fullPull = false) => {
+    const client = getSupabaseClient();
+    const userId = get().userId;
+    if (!client || !userId) return;
+
+    if (!navigator.onLine) {
+      const pendingCount = await db.syncOutbox.count();
+      set({ status: 'offline', pendingCount });
+      return;
+    }
+
+    set({ status: 'syncing', errorMessage: null });
+    try {
+      // On first sync when local has records and outbox is empty, ensure local records are queued
+      if (fullPull) {
+        const pending = await db.syncOutbox.count();
+        if (pending === 0) {
+          await enqueueAllLocalRecords();
+        }
+      }
+      await pushOutbox(client, userId);
+      await pullRemoteChanges(client, userId, fullPull);
+      const pendingCount = await db.syncOutbox.count();
+      set({
+        status: 'synced',
+        pendingCount,
+        lastSyncedAt: new Date().toISOString(),
+        errorMessage: null,
+      });
+    } catch (err) {
+      const pendingCount = await db.syncOutbox.count();
+      set({
+        status: 'error',
+        pendingCount,
+        errorMessage: err instanceof Error ? err.message : 'Sync failed',
+      });
+    }
+  },
+}));

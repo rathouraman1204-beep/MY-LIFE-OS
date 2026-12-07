@@ -1,0 +1,207 @@
+import React, { useEffect, useState } from 'react';
+import { Save } from 'lucide-react';
+import {
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Textarea,
+} from '@/components/ui';
+import { db } from '@/db/database';
+import { usePreferences } from '@/db/hooks';
+import { useAppStore } from '@/stores/useAppStore';
+import type { AccentColor, ThemeMode } from '@/types/domain';
+
+export default function SettingsPage() {
+  const prefs = usePreferences();
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const [profileName, setProfileName] = useState(prefs.profileName);
+  const [tagline, setTagline] = useState(prefs.tagline);
+  const [currency, setCurrency] = useState(prefs.currency);
+  const [timezone, setTimezone] = useState(prefs.timezone);
+  const [theme, setTheme] = useState<ThemeMode>(prefs.theme);
+  const [accentColor, setAccentColor] = useState<AccentColor>(prefs.accentColor);
+  const [studyTarget, setStudyTarget] = useState(String(prefs.dailyStudyTargetMinutes));
+  const [efMonths, setEfMonths] = useState(String(prefs.emergencyFundMonthsTarget));
+  const [reducedMotion, setReducedMotion] = useState(prefs.reducedMotion);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(prefs.notificationsEnabled);
+  const [expenseCats, setExpenseCats] = useState(prefs.customExpenseCategories.join('\n'));
+  const [taskCats, setTaskCats] = useState(prefs.customTaskCategories.join('\n'));
+
+  useEffect(() => {
+    setProfileName(prefs.profileName);
+    setTagline(prefs.tagline);
+    setCurrency(prefs.currency);
+    setTimezone(prefs.timezone);
+    setTheme(prefs.theme);
+    setAccentColor(prefs.accentColor);
+    setStudyTarget(String(prefs.dailyStudyTargetMinutes));
+    setEfMonths(String(prefs.emergencyFundMonthsTarget));
+    setReducedMotion(prefs.reducedMotion);
+    setNotificationsEnabled(prefs.notificationsEnabled);
+    setExpenseCats(prefs.customExpenseCategories.join('\n'));
+    setTaskCats(prefs.customTaskCategories.join('\n'));
+  }, [prefs]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await db.preferences.update('default', {
+      profileName: profileName.trim() || 'Explorer',
+      tagline: tagline.trim() || 'Architect Your Future.',
+      currency,
+      timezone,
+      theme,
+      accentColor,
+      dailyStudyTargetMinutes: Math.max(15, Math.min(720, Number(studyTarget) || 120)),
+      emergencyFundMonthsTarget: Math.max(1, Math.min(36, Number(efMonths) || 6)),
+      reducedMotion,
+      notificationsEnabled,
+      customExpenseCategories: expenseCats
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      customTaskCategories: taskCats
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      updatedAt: new Date().toISOString(),
+    });
+    pushToast({ title: 'Preferences saved', variant: 'success' });
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Settings & Personalization"
+        subtitle="Configure profile identity, currency, timezone, visual tokens, targets, and categories."
+      />
+
+      <form onSubmit={handleSave} className="space-y-5 max-w-4xl">
+        <Card>
+          <CardHeader title="Profile & Regional" subtitle="Localization and personal identity" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Profile Name">
+              <Input
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+              />
+            </Field>
+            <Field label="Personal Tagline">
+              <Input value={tagline} onChange={(e) => setTagline(e.target.value)} />
+            </Field>
+            <Field label="Currency">
+              <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                <option value="INR">INR (₹)</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+              </Select>
+            </Field>
+            <Field label="Timezone">
+              <Select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+                <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                <option value="UTC">UTC</option>
+                <option value="America/New_York">America/New_York (ET)</option>
+                <option value="Europe/London">Europe/London (GMT/BST)</option>
+                <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+              </Select>
+            </Field>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Appearance & Accessibility" subtitle="Theme, accent color, and motion preferences" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Theme Mode">
+              <Select value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}>
+                <option value="dark">Deep Charcoal (Dark)</option>
+                <option value="light">Clean Paper (Light)</option>
+                <option value="system">System Preference</option>
+              </Select>
+            </Field>
+            <Field label="Accent Color">
+              <Select
+                value={accentColor}
+                onChange={(e) => setAccentColor(e.target.value as AccentColor)}
+              >
+                <option value="indigo">Indigo</option>
+                <option value="emerald">Emerald</option>
+                <option value="cyan">Cyan</option>
+                <option value="amber">Amber</option>
+                <option value="rose">Rose</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="mt-4 flex flex-col sm:flex-row gap-4 text-xs">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={reducedMotion}
+                onChange={(e) => setReducedMotion(e.target.checked)}
+              />
+              Enable reduced motion (recommended for low-spec hardware)
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={notificationsEnabled}
+                onChange={(e) => setNotificationsEnabled(e.target.checked)}
+              />
+              Show in-app reminder badges
+            </label>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Targets & Custom Categories" subtitle="Study goals, emergency coverage, and category lists" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <Field label="Daily Study Target (minutes)">
+              <Input
+                type="number"
+                min="15"
+                max="720"
+                value={studyTarget}
+                onChange={(e) => setStudyTarget(e.target.value)}
+              />
+            </Field>
+            <Field label="Emergency Fund Target (months of essential spend)">
+              <Input
+                type="number"
+                min="1"
+                max="36"
+                value={efMonths}
+                onChange={(e) => setEfMonths(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Custom Expense Categories (one per line)">
+              <Textarea
+                className="min-h-[120px]"
+                value={expenseCats}
+                onChange={(e) => setExpenseCats(e.target.value)}
+              />
+            </Field>
+            <Field label="Custom Planner Categories (one per line)">
+              <Textarea
+                className="min-h-[120px]"
+                value={taskCats}
+                onChange={(e) => setTaskCats(e.target.value)}
+              />
+            </Field>
+          </div>
+        </Card>
+
+        <div className="flex justify-end">
+          <Button type="submit" size="lg">
+            <Save className="h-4 w-4" /> Save Preferences
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
