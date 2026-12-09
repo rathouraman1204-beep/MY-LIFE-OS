@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpRight,
   BookOpen,
   Briefcase,
   CalendarClock,
@@ -14,12 +15,12 @@ import {
   NotebookPen,
   PiggyBank,
   Plus,
+  ReceiptText,
   RotateCcw,
   Sliders,
   Sparkles,
   Target,
   Timer,
-  Wallet,
 } from 'lucide-react';
 import {
   Bar,
@@ -34,9 +35,7 @@ import {
   Button,
   Card,
   CardHeader,
-  EmptyState,
   Modal,
-  PageHeader,
   ProgressBar,
   Textarea,
 } from '@/components/ui';
@@ -58,10 +57,12 @@ import {
   useTransactions,
 } from '@/db/hooks';
 import {
+  addDaysIso,
   currentMonthIso,
   diffDaysIso,
   formatReadableDate,
   getTimeGreeting,
+  getWeekBounds,
   todayIso,
 } from '@/lib/dates';
 import {
@@ -77,6 +78,23 @@ import { buildDailyStudySeries, getStudyMinutesForRange } from '@/lib/studyMath'
 import { cn, generateId } from '@/lib/utils';
 import { useAppStore } from '@/stores/useAppStore';
 import type { DashboardWidgetId } from '@/types/domain';
+
+const SHORTCUTS = [
+  { label: 'Quick Expense', detail: 'Log a payment', to: '/finance/quick-expense', icon: ReceiptText, tone: 'expense' },
+  { label: 'Work & Pay', detail: 'Log a shift or leave', to: '/work?log=today', icon: Briefcase, tone: 'work' },
+  { label: 'Focus Timer', detail: 'Start a session', to: '/growth/timer', icon: Timer, tone: 'focus' },
+  { label: 'Plan today', detail: 'Open your schedule', to: '/planning/daily', icon: CalendarClock, tone: 'plan' },
+];
+
+type OverviewGroup = 'Highlights' | 'Money' | 'Focus' | 'Planning' | 'All';
+
+const OVERVIEW_GROUPS: Record<OverviewGroup, DashboardWidgetId[]> = {
+  Highlights: [],
+  Money: ['financial_overview', 'monthly_budget', 'upcoming_emis', 'savings_progress'],
+  Focus: ['today_study', 'weekly_learning', 'habit_overview'],
+  Planning: ['upcoming_deadlines', 'long_term_goals', 'quick_journal', 'weekly_reflection', 'insights'],
+  All: [],
+};
 
 export default function MissionControlPage() {
   const prefs = usePreferences();
@@ -100,10 +118,16 @@ export default function MissionControlPage() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [quickJournalText, setQuickJournalText] = useState('');
   const [savingJournal, setSavingJournal] = useState(false);
+  const [selectedAgendaDay, setSelectedAgendaDay] = useState<string>();
+  const [overviewGroup, setOverviewGroup] = useState<OverviewGroup>('Highlights');
 
   const today = todayIso(prefs.timezone);
   const month = currentMonthIso(prefs.timezone);
   const greeting = getTimeGreeting(prefs.timezone);
+  const { start: weekStart } = getWeekBounds(today);
+  const weekDates = Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index));
+  const agendaDate = selectedAgendaDay && weekDates.includes(selectedAgendaDay) ? selectedAgendaDay : today;
+  const taskDates = new Set(tasks.map((task) => task.date));
 
   const accountBalances = useMemo(
     () => computeAccountBalances(accounts.filter((a) => !a.isArchived), transactions),
@@ -148,9 +172,9 @@ export default function MissionControlPage() {
     [activeHabits, habitLogs, today],
   );
 
-  const todayAgenda = useMemo(
-    () => tasks.filter((t) => t.date === today),
-    [tasks, today],
+  const agenda = useMemo(
+    () => tasks.filter((t) => t.date === agendaDate),
+    [tasks, agendaDate],
   );
 
   const upcomingDeadlines = useMemo(() => {
@@ -289,6 +313,10 @@ export default function MissionControlPage() {
     const base = prefs.dashboardWidgets?.length ? prefs.dashboardWidgets : DEFAULT_DASHBOARD_WIDGETS;
     return [...base].sort((a, b) => a.order - b.order);
   }, [prefs.dashboardWidgets]);
+  const visibleWidgets = widgets.filter((widget) => widget.visible);
+  const overviewWidgets = overviewGroup === 'Highlights' ? visibleWidgets.slice(0, 4)
+    : overviewGroup === 'All' ? visibleWidgets
+      : visibleWidgets.filter(({ id }) => OVERVIEW_GROUPS[overviewGroup].includes(id));
 
   const updateWidgetOrder = async (id: DashboardWidgetId, direction: -1 | 1) => {
     const list = [...widgets];
@@ -760,100 +788,121 @@ export default function MissionControlPage() {
     }
   };
 
+  const completedTasks = agenda.filter((task) => task.status === 'done').length;
+  const plannerUrl = `/planning/daily?date=${agendaDate}`;
+
   return (
     <div>
-      <PageHeader
-        title={`${greeting}, ${prefs.profileName}`}
-        subtitle={`${formatReadableDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · ${prefs.timezone}`}
-        actions={
-          <>
-            <Button size="sm" className="max-sm:h-11" onClick={() => navigate('/finance/quick-expense')}>
-              <Plus className="h-3.5 w-3.5" /> Quick Expense
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/finance/transactions?new=1')}>
-              <Plus className="h-3.5 w-3.5" /> Expense / Income
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/work')}>
-              <Briefcase className="h-3.5 w-3.5" /> Work & Pay
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/growth/timer')}>
-              <Timer className="h-3.5 w-3.5" /> Focus Timer
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/planning/daily')}>
-              <Plus className="h-3.5 w-3.5" /> Plan Task
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setCustomizeOpen(true)}>
-              <Sliders className="h-3.5 w-3.5" /> Customize
-            </Button>
-          </>
-        }
-      />
-
-      {/* Today's Agenda Strip */}
-      <Card className="mb-5">
-        <CardHeader
-          title="Today's Agenda"
-          subtitle={`${todayAgenda.filter((t) => t.status === 'done').length}/${todayAgenda.length} items completed`}
-          action={
-            <Button size="sm" variant="ghost" onClick={() => navigate('/planning/daily')}>
-              Open Daily Planner
-            </Button>
-          }
-        />
-        {todayAgenda.length === 0 ? (
-          <EmptyState
-            icon={<Wallet className="h-5 w-5" />}
-            title="Clear schedule today"
-            description="Add time blocks, study sessions, or overnight shifts in Daily Planner."
-            action={
-              <Button size="sm" onClick={() => navigate('/planning/daily')}>
-                Add Time Block
-              </Button>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {todayAgenda.map((task) => (
-              <div
-                key={task.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleTaskDone(task.id, task.status)}
-                  className="flex items-center gap-2 text-left min-w-0 cursor-pointer"
-                >
-                  {task.status === 'done' ? (
-                    <CheckCircle2 className="h-4 w-4 text-[var(--success)] shrink-0" />
-                  ) : (
-                    <Circle className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-                  )}
-                  <span
-                    className={cn(
-                      'text-xs font-medium truncate',
-                      task.status === 'done' && 'line-through text-[var(--text-muted)]',
-                    )}
-                  >
-                    {task.title}
-                  </span>
-                </button>
-                {task.startTime && (
-                  <span className="text-[11px] font-mono-num text-[var(--text-muted)] shrink-0">
-                    {task.startTime}
-                    {task.endTime ? `–${task.endTime}` : ''}
-                    {task.crossesMidnight ? ' (+1d)' : ''}
-                  </span>
-                )}
-              </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <section aria-label="Your week" className="home-hero flex min-h-[15.5rem] flex-col justify-between gap-5 rounded-[1.55rem] px-5 py-5 sm:min-h-[18rem] sm:px-8 sm:py-8">
+          <div>
+            <p className="mb-3 text-xs font-extrabold tracking-[0.09em] text-[var(--home-muted)] uppercase">
+              {formatReadableDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: undefined })}
+            </p>
+            <h1 className="home-title max-w-[13ch] break-words text-[clamp(2.5rem,7.2vw,4.5rem)]">
+              {greeting},<br />{prefs.profileName}.
+            </h1>
+          </div>
+          <div className="grid max-w-[29rem] grid-cols-7 gap-1.5 border-t border-[color-mix(in_srgb,var(--home-muted)_25%,transparent)] pt-3" aria-label="Choose a day">
+            {weekDates.map((day) => (
+              <button key={day} type="button" onClick={() => setSelectedAgendaDay(day)}
+                aria-label={formatReadableDate(day, { weekday: 'long' })}
+                aria-current={day === today ? 'date' : undefined} aria-pressed={day === agendaDate} aria-controls="home-agenda"
+                className="home-week-day relative flex min-h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 hover:bg-[var(--home-fold)]">
+                <span className="text-[10px] font-extrabold">{formatReadableDate(day, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
+                <span className="text-base leading-tight font-extrabold tabular-nums">{Number(day.slice(-2))}</span>
+                <span aria-hidden className={cn('absolute bottom-1.5 size-[3px] rounded-full bg-current', !taskDates.has(day) && 'invisible')} />
+              </button>
             ))}
           </div>
-        )}
-      </Card>
+        </section>
 
-      {/* Customizable Widget Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {widgets.filter((w) => w.visible).map((w) => renderWidget(w.id))}
+        <nav aria-label="Daily shortcuts" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:col-span-2 xl:row-start-2">
+          {SHORTCUTS.map(({ label, detail, to, icon: Icon, tone }) => (
+            <Link key={label} to={to} data-tone={tone}
+              className="home-shortcut flex min-h-[4.6rem] min-w-0 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--shadow-card)] transition-colors sm:min-h-[5.2rem] sm:p-3.5">
+              <span className="shortcut-icon grid size-9 shrink-0 place-items-center rounded-xl sm:size-11"><Icon size={19} strokeWidth={1.85} /></span>
+              <span className="min-w-0">
+                <span className="block text-[0.8rem] leading-tight font-extrabold tracking-tight sm:text-sm">{label}</span>
+                <span className="mt-0.5 block text-[11px] leading-tight text-[var(--text-muted)] sm:text-xs">{detail}</span>
+              </span>
+              <ArrowUpRight size={15} className="ml-auto hidden shrink-0 text-[var(--text-muted)] 2xl:block" />
+            </Link>
+          ))}
+        </nav>
+
+        <section id="home-agenda" aria-labelledby="agenda-title" className="flex min-w-0 flex-col rounded-[1.55rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6 xl:col-start-2 xl:row-start-1">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="agenda-title" className="text-lg font-extrabold tracking-tight">
+                {agendaDate === today ? 'Today’s agenda' : `${formatReadableDate(agendaDate, { weekday: 'long', year: undefined })}`}
+              </h2>
+              {agenda.length > 0 && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{completedTasks} of {agenda.length} done</p>}
+            </div>
+            <Link to={plannerUrl} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-extrabold text-[var(--accent)] hover:bg-[var(--accent-soft)]">
+              Planner <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          {agenda.length === 0 ? (
+            <div className="mt-4 flex min-h-[8.5rem] flex-1 flex-col items-start justify-center rounded-2xl bg-[var(--bg-elevated)] px-4 py-4">
+              <CalendarClock size={23} strokeWidth={1.6} className="mb-2 text-[var(--accent)]" />
+              <p className="text-sm font-extrabold">Nothing scheduled.</p>
+              <Link to={`${plannerUrl}&new=1`} className="mt-1 flex min-h-9 items-center gap-1 text-xs font-extrabold text-[var(--accent)] hover:underline">
+                <Plus size={14} /> Add a task
+              </Link>
+            </div>
+          ) : (
+            <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
+              {agenda.slice(0, 4).map((task) => {
+                const done = task.status === 'done';
+                return (
+                  <li key={task.id} className="flex min-h-11 items-center justify-between gap-2">
+                    <button type="button" aria-pressed={done} onClick={() => void toggleTaskDone(task.id, task.status)}
+                      className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg text-left text-sm font-bold">
+                      {done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
+                        : <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />}
+                      <span className={cn('truncate', done && 'line-through text-[var(--text-muted)]')}>{task.title}</span>
+                    </button>
+                    {task.startTime && (
+                      <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
+                        {task.startTime}{task.endTime ? `–${task.endTime}` : ''}
+                        {task.crossesMidnight && <span aria-label="Ends the next day"> +1</span>}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+              {agenda.length > 4 && <li className="pt-2"><Link to={plannerUrl} className="text-xs font-bold text-[var(--accent)] hover:underline">See all {agenda.length} tasks</Link></li>}
+            </ul>
+          )}
+        </section>
       </div>
+
+      <section aria-labelledby="home-overview" className="mt-7 border-t border-[var(--border-subtle)] pt-5 sm:mt-9 sm:pt-6">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="home-overview" className="text-xl font-extrabold tracking-[-0.03em] sm:text-2xl">Overview</h2>
+          <Button size="sm" variant="secondary" onClick={() => setCustomizeOpen(true)}><Sliders size={15} /> Customize</Button>
+        </div>
+        <div className="section-tabs mb-4 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Overview views">
+          {(Object.keys(OVERVIEW_GROUPS) as Array<keyof typeof OVERVIEW_GROUPS>).map((group) => (
+            <button key={group} type="button" aria-pressed={overviewGroup === group} onClick={() => setOverviewGroup(group)}
+              className={cn('min-h-9 shrink-0 cursor-pointer rounded-full border px-3.5 text-xs font-extrabold',
+                overviewGroup === group ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]')}>
+              {group}
+            </button>
+          ))}
+        </div>
+        {overviewWidgets.length ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {overviewWidgets.map((widget) => renderWidget(widget.id))}
+          </div>
+        ) : (
+          <p className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-sm text-[var(--text-secondary)]">
+            No widgets in this view. Use Customize to show them.
+          </p>
+        )}
+      </section>
 
       {/* Customize Widgets Modal */}
       <Modal

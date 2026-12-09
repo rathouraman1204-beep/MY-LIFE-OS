@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Plus, Settings2, Wallet } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, Input, KpiCard, PageHeader } from '@/components/ui';
 import { db } from '@/db/database';
 import { usePreferences } from '@/db/hooks';
@@ -29,6 +29,8 @@ export default function WorkPayPage() {
   const [selectedMonth, setSelectedMonth] = useState('');
   const [editDate, setEditDate] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const logToday = searchParams.get('log') === 'today';
   const month = selectedMonth || today.slice(0, 7);
   const year = month.slice(0, 4);
   const yearDays = useLiveQuery(
@@ -42,6 +44,17 @@ export default function WorkPayPage() {
     if (!editDate) return null;
     return { date: editDate, entry: await db.workDays.get(editDate) };
   }, [editDate], null);
+
+  useEffect(() => {
+    if (!logToday) return;
+    setSelectedMonth(today.slice(0, 7));
+    setEditDate(today);
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('log');
+      return next;
+    }, { replace: true });
+  }, [logToday, today, setSearchParams]);
 
   let workedDays = 0;
   let scheduledMinutes = 0;
@@ -73,7 +86,7 @@ export default function WorkPayPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title="Work & Pay"
-        subtitle="Track shifts and leave, and see estimated gross pay by day or month."
+        subtitle="Shifts, leave and pay estimates"
         actions={<>
           <Button size="sm" variant="secondary" onClick={() => setShowSettings(true)} disabled={settings === null}>
             <Settings2 className="h-4 w-4" /> Pay & leave settings
@@ -90,9 +103,12 @@ export default function WorkPayPage() {
           {SYNC_LABELS[syncStatus]}
         </Link>
       </div>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Estimated gross pay" value={grossPay.length ? grossPay.join(' + ') : (!ready || unpricedDays ? '—' : formatMoney(0, prefs.currency))}
-          subtext={unpricedDays ? `${unpricedDays} ${unpricedDays === 1 ? 'day needs' : 'days need'} a rate or shift hours` : 'From logged days'} tone="success" />
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <section aria-label="Estimated gross pay" className="col-span-2 min-w-0 rounded-[1.2rem] border border-[var(--border-subtle)] bg-[var(--tile-work)] p-4 text-[var(--tile-work-ink)] sm:col-span-3 lg:col-span-1">
+          <div className="flex items-center gap-2 text-sm font-extrabold"><Wallet size={16} /> Estimated gross pay</div>
+          <div className="mt-1 break-words text-3xl font-extrabold tracking-tight tabular-nums">{grossPay.length ? grossPay.join(' + ') : (!ready || unpricedDays ? '—' : formatMoney(0, prefs.currency))}</div>
+          <p className="mt-1 text-xs">{unpricedDays ? `${unpricedDays} ${unpricedDays === 1 ? 'day needs' : 'days need'} a rate or shift hours` : 'From logged days'}</p>
+        </section>
         <KpiCard label="Worked days" value={ready ? String(workedDays) : '—'}
           subtext={`${Math.floor(scheduledMinutes / 60)}h ${scheduledMinutes % 60}m logged`} />
         <KpiCard label="Leave this month" value={ready ? String(monthPaidLeave + monthUnpaidLeave) : '—'}

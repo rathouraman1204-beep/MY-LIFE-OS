@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
+import { ChevronLeft, CircleEllipsis, Fuel, Utensils } from 'lucide-react';
 import { Button, Card, Field, Input, PageHeader, Select, Textarea } from '@/components/ui';
 import { db } from '@/db/database';
 import { usePreferences } from '@/db/hooks';
@@ -12,9 +13,9 @@ import { transactionSchema } from '@/types/schemas';
 
 const LAST_ACCOUNT_KEY = 'life_os_quick_expense_account';
 const CATEGORIES = [
-  { label: 'Food', category: 'Dining & Coffee', essentiality: 'discretionary' },
-  { label: 'Petrol', category: 'Transport', essentiality: 'essential' },
-  { label: 'Other', category: 'General', essentiality: 'essential' },
+  { label: 'Food', category: 'Dining & Coffee', essentiality: 'discretionary', icon: Utensils },
+  { label: 'Petrol', category: 'Transport', essentiality: 'essential', icon: Fuel },
+  { label: 'Other', category: 'General', essentiality: 'essential', icon: CircleEllipsis },
 ] as const;
 
 export default function QuickExpensePage() {
@@ -112,6 +113,9 @@ export default function QuickExpensePage() {
 
   return (
     <div className="mx-auto max-w-md">
+      <Link to="/finance/transactions" className="mb-2 inline-flex min-h-9 items-center gap-0.5 text-xs font-extrabold text-[var(--accent)] hover:underline">
+        <ChevronLeft size={16} /> Transactions
+      </Link>
       <PageHeader title="Quick Expense" />
       <Card>
         {accounts === undefined ? (
@@ -134,7 +138,7 @@ export default function QuickExpensePage() {
                   placeholder="0.00"
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
-                  className="h-12 text-xl font-semibold"
+                  className="h-16 border-transparent bg-[var(--tile-expense)] text-[1.85rem] font-extrabold tabular-nums tracking-tight text-[var(--tile-expense-ink)] sm:text-[1.85rem]"
                 />
               </Field>
 
@@ -144,10 +148,10 @@ export default function QuickExpensePage() {
                     key={option.label}
                     aria-pressed={category === option}
                     variant={category === option ? 'primary' : 'secondary'}
-                    className="h-11"
+                    className="min-h-15 flex-col gap-1 text-xs"
                     onClick={() => setCategory(option)}
                   >
-                    {option.label}
+                    <option.icon size={17} strokeWidth={1.75} /> {option.label}
                   </Button>
                 ))}
               </div>

@@ -1,26 +1,29 @@
-import React, { useEffect } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
-  Activity,
   ArrowLeftRight,
-  CheckSquare,
-  ChevronLeft,
-  ChevronRight,
+  ArrowUpRight,
+  Briefcase,
+  CalendarDays,
   Cloud,
   CloudOff,
-  Command,
-  Gauge,
-  Menu,
+  Grid2X2,
+  House,
+  Layers3,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
+  ReceiptText,
   RefreshCw,
-  Sparkles,
+  Search,
   Sun,
   Timer,
-  Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
-import { NAV_SECTIONS } from './navigation';
+import { ALL_NAV_ITEMS, NAV_SECTIONS } from './navigation';
+import { Button, Modal } from '@/components/ui';
 import { useAppStore } from '@/stores/useAppStore';
 import { useSyncStore } from '@/stores/useSyncStore';
 import { useTimerStore } from '@/stores/useTimerStore';
@@ -30,36 +33,61 @@ import { clearDemoData } from '@/db/seed';
 import { computeElapsedTimerMs, formatTimerClock } from '@/lib/studyMath';
 import { cn } from '@/lib/utils';
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const prefs = usePreferences();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const {
-    sidebarCollapsed,
-    toggleSidebar,
-    mobileMenuOpen,
-    setMobileMenuOpen,
-    setCommandPaletteOpen,
-    toasts,
-    dismissToast,
-    pushToast,
-  } = useAppStore();
+const QUICK_ACTIONS = [
+  { label: 'Quick expense', detail: 'Log a payment', path: '/finance/quick-expense', icon: ReceiptText, tone: 'expense' },
+  { label: 'Transaction', detail: 'Income, expense, or transfer', path: '/finance/transactions?new=1', icon: ArrowLeftRight, tone: 'expense' },
+  { label: 'Log work day', detail: 'Record a shift or leave', path: '/work?log=today', icon: Briefcase, tone: 'work' },
+  { label: 'Add a task', detail: 'Plan a time block', path: '/planning/daily?new=1', icon: CalendarDays, tone: 'plan' },
+];
 
+const PINNED_PAGES = ['/planning/daily', '/growth/habits', '/growth/timer', '/growth/journal'];
+
+const SYNC_STATUS = {
+  local_only: 'On this device',
+  signed_out: 'Sync signed out',
+  synced: 'Synced',
+  syncing: 'Syncing',
+  offline: 'Offline',
+  error: 'Sync error',
+};
+
+const iconButtonClass =
+  'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]';
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const prefs = usePreferences();
+  const location = useLocation();
+  const tabsRef = useRef<HTMLElement>(null);
+  const { sidebarCollapsed, toggleSidebar, setCommandPaletteOpen, toasts, dismissToast, pushToast } = useAppStore();
+  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add'; locationKey: string } | null>(null);
+  const panel = openPanel?.locationKey === location.key ? openPanel.type : null;
   const timer = useTimerStore((s) => s.timer);
   const syncStatus = useSyncStore((s) => s.status);
   const syncPending = useSyncStore((s) => s.pendingCount);
-  const [liveTimerText, setLiveTimerText] = React.useState('');
+  const [liveTimerText, setLiveTimerText] = useState('');
 
-  // Close mobile drawer on route change
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [location.pathname, setMobileMenuOpen]);
+  const currentItem = ALL_NAV_ITEMS.find((item) => item.path === location.pathname);
+  const section = NAV_SECTIONS.find((group) => group.items.some((item) => item.path === location.pathname))
+    ?? (location.pathname.startsWith('/finance/') ? NAV_SECTIONS.find((group) => group.title === 'FINANCE') : undefined);
+  const title = location.pathname === '/' ? 'Home' : currentItem?.label ?? 'Quick Expense';
+  const isMoney = location.pathname.startsWith('/finance/');
+  const isWork = location.pathname === '/work';
+  const isHome = location.pathname === '/';
+  const hasSectionTabs = section && section.items.length > 1 && location.pathname !== '/finance/quick-expense';
 
-  // Global Ctrl+K shortcut
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
+    const tabs = tabsRef.current;
+    const activeTab = tabs?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (tabs && activeTab) {
+      tabs.scrollLeft = activeTab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - activeTab.clientWidth) / 2;
+    }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setOpenPanel(null);
         setCommandPaletteOpen(true);
       }
     };
@@ -67,7 +95,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setCommandPaletteOpen]);
 
-  // Live timer pill readout in top bar when timer is active
   useEffect(() => {
     if (timer.status === 'idle') {
       setLiveTimerText('');
@@ -75,320 +102,243 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     const tick = () => {
       const elapsed = computeElapsedTimerMs(timer, Date.now());
-      if (timer.mode === 'pomodoro' && timer.targetDurationMs > 0) {
-        const rem = Math.max(0, timer.targetDurationMs - elapsed);
-        setLiveTimerText(formatTimerClock(rem));
-      } else {
-        setLiveTimerText(formatTimerClock(elapsed));
-      }
+      const milliseconds = timer.mode === 'pomodoro' && timer.targetDurationMs > 0
+        ? Math.max(0, timer.targetDurationMs - elapsed)
+        : elapsed;
+      setLiveTimerText(formatTimerClock(milliseconds));
     };
     tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
   }, [timer]);
 
-  const toggleTheme = async () => {
-    const next = prefs.theme === 'dark' ? 'light' : 'dark';
+  async function toggleTheme() {
+    const isDark = document.documentElement.classList.contains('dark');
     await db.preferences.update('default', {
-      theme: next,
+      theme: isDark ? 'light' : 'dark',
       updatedAt: new Date().toISOString(),
     });
-  };
+  }
 
-  const handleExitDemo = async () => {
+  function openSearch() {
+    setOpenPanel(null);
+    setCommandPaletteOpen(true);
+  }
+
+  function showPanel(type: 'more' | 'add') {
+    setOpenPanel({ type, locationKey: location.key });
+  }
+
+  async function handleExitDemo() {
     await clearDemoData();
-    pushToast({
-      title: 'Demonstration data removed',
-      description: 'Your workspace is now clean for personal records.',
-      variant: 'success',
-    });
-  };
+    pushToast({ title: 'Demo data removed', variant: 'success' });
+  }
 
-  const renderNavContent = (collapsed: boolean) => (
-    <div className="flex h-full flex-col">
-      <div
-        className={cn(
-          'flex h-14 items-center border-b border-[var(--border-subtle)] px-3.5',
-          collapsed ? 'justify-center' : 'justify-between',
-        )}
-      >
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="flex items-center gap-2.5 text-left cursor-pointer"
-        >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white font-semibold text-sm shadow-xs">
-            L
-          </div>
-          {!collapsed && (
-            <div>
-              <div className="text-sm font-semibold tracking-tight text-[var(--text-primary)] leading-none">
-                LIFE OS
-              </div>
-              <div className="mt-0.5 text-[10px] text-[var(--text-muted)] truncate max-w-[140px]">
-                {prefs.tagline}
-              </div>
-            </div>
-          )}
-        </button>
-        {!collapsed && (
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title="Collapse sidebar"
-            className="hidden lg:flex rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5" aria-label="Main navigation">
-        {NAV_SECTIONS.map((section) => (
-          <div key={section.title}>
-            {!collapsed && (
-              <div className="px-2.5 mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                {section.title}
-              </div>
-            )}
-            <ul className="space-y-0.5">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.path}>
-                    <NavLink
-                      to={item.path}
-                      end={item.path === '/'}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
-                          collapsed && 'justify-center px-2',
-                          isActive
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]',
-                        )
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
-
-      {collapsed && (
-        <div className="border-t border-[var(--border-subtle)] p-2 flex justify-center">
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title="Expand sidebar"
-            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-    </div>
-  );
+  const dockItemClass = 'flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-extrabold text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
+  const dockActiveClass = 'bg-[var(--accent-soft)] text-[var(--accent)]';
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          'hidden lg:block shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 h-screen transition-[width] duration-200',
-          sidebarCollapsed ? 'w-[68px]' : 'w-[240px]',
+    <div className="flex min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <aside className={cn(
+        'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-rail)] lg:flex',
+        sidebarCollapsed ? 'w-[4.5rem]' : 'w-[14rem] xl:w-[15rem]',
+      )}>
+        <div className={cn('flex h-20 shrink-0 items-center justify-between', sidebarCollapsed ? 'justify-center px-2' : 'px-4')}>
+          <Link to="/" aria-label="LIFE OS home" className="flex min-w-0 items-center gap-2.5">
+            <span className="brand-mark"><Layers3 size={20} strokeWidth={1.75} /></span>
+            {!sidebarCollapsed && <span className="font-extrabold tracking-[-0.045em]">LIFE OS</span>}
+          </Link>
+          {!sidebarCollapsed && (
+            <button type="button" onClick={toggleSidebar} aria-label="Collapse sidebar" className={cn(iconButtonClass, 'h-9 w-9')}>
+              <PanelLeftClose size={17} />
+            </button>
+          )}
+        </div>
+        <nav aria-label="Main navigation" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+          {NAV_SECTIONS.map((group) => (
+            <div key={group.title} className="space-y-1">
+              {!sidebarCollapsed && <div className="px-3 pb-1 text-[10px] font-extrabold tracking-[0.14em] text-[var(--text-muted)]">{group.title}</div>}
+              {group.items.map(({ path, label, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  end
+                  title={sidebarCollapsed ? label : undefined}
+                  aria-label={sidebarCollapsed ? label : undefined}
+                  className={({ isActive }) => cn(
+                    'flex min-h-9 items-center gap-2.5 rounded-xl px-3 text-[0.8125rem] font-bold transition-colors',
+                    sidebarCollapsed && 'justify-center px-1',
+                    isActive ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
+                  )}
+                >
+                  <Icon size={16} className="shrink-0" />
+                  {!sidebarCollapsed && <span className="truncate">{path === '/' ? 'Home' : label}</span>}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        {sidebarCollapsed && (
+          <button type="button" onClick={toggleSidebar} aria-label="Expand sidebar" className={cn(iconButtonClass, 'mx-auto mb-3')}>
+            <PanelLeftOpen size={17} />
+          </button>
         )}
-      >
-        {renderNavContent(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden bg-black/60"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMobileMenuOpen(false);
-          }}
-        >
-          <aside className="w-[260px] bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] h-full shadow-2xl">
-            {renderNavContent(false)}
-          </aside>
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-xs px-4 sm:px-6">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)] transition-colors cursor-pointer w-44 sm:w-64"
-            >
-              <Command className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Search or jump to...</span>
-              <kbd className="ml-auto hidden sm:inline-block rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-mono border border-[var(--border-subtle)]">
-                Ctrl K
-              </kbd>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/system/sync')}
-              title="Cloud Sync & Mobile Phone status"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              {syncStatus === 'syncing' ? (
-                <RefreshCw className="h-3.5 w-3.5 text-[var(--accent)] animate-spin" />
-              ) : syncStatus === 'synced' ? (
-                <Cloud className="h-3.5 w-3.5 text-[var(--success)]" />
-              ) : (
-                <CloudOff className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="app-topbar sticky top-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-xl">
+          <div className="mx-auto flex h-[3.75rem] w-full max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-7 lg:h-[4.25rem]">
+            <Link to="/" aria-label="LIFE OS home" className="flex shrink-0 items-center gap-2 lg:hidden">
+              <span className="brand-mark"><Layers3 size={19} strokeWidth={1.75} /></span>
+              <span className="text-sm font-extrabold tracking-tight">LIFE OS</span>
+            </Link>
+            <div className="hidden min-w-0 items-center gap-2 text-xs font-bold lg:flex">
+              {hasSectionTabs && <span className="text-[var(--text-muted)]">{section.title.toLowerCase().replace(/^./, (c) => c.toUpperCase())} /</span>}
+              <span className="truncate text-sm">{title}</span>
+            </div>
+            <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
+              {liveTimerText && (
+                <Link to="/growth/timer" title="Active study timer" className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-2 py-1.5 text-xs font-extrabold text-[var(--accent)]">
+                  <Timer size={15} /><span className="tabular-nums">{liveTimerText}</span>
+                </Link>
               )}
-              <span>
-                {syncStatus === 'synced'
-                  ? 'Synced'
-                  : syncStatus === 'syncing'
-                    ? 'Syncing'
-                    : syncStatus === 'offline'
-                      ? `Offline (${syncPending})`
-                      : 'Local'}
-              </span>
-            </button>
-
-            {liveTimerText && (
               <button
                 type="button"
-                onClick={() => navigate('/growth/timer')}
-                className="flex items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] cursor-pointer"
-                title="Active study timer"
+                onClick={openSearch}
+                aria-label="Search or jump to a page"
+                className={cn(iconButtonClass, 'lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--bg-surface)] lg:px-3')}
               >
-                <Timer className="h-3.5 w-3.5" />
-                <span className="font-mono-num">{liveTimerText}</span>
+                <Search size={18} />
+                <span className="hidden text-xs font-bold lg:inline">Search</span>
+                <kbd className="hidden rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] lg:inline">Ctrl K</kbd>
               </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Quick Action
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle color theme"
-              title={`Switch to ${prefs.theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              {prefs.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+              <Link
+                to="/system/sync"
+                aria-label={`Cloud status: ${SYNC_STATUS[syncStatus]}${syncPending ? `, ${syncPending} queued` : ''}`}
+                title={SYNC_STATUS[syncStatus]}
+                className={cn(iconButtonClass, 'max-sm:w-10 lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:px-2.5')}
+              >
+                {syncStatus === 'syncing' ? <RefreshCw size={18} className="motion-safe:animate-spin" />
+                  : syncStatus === 'synced' ? <Cloud size={18} className="text-[var(--success)]" />
+                    : <CloudOff size={18} className={syncStatus === 'error' ? 'text-[var(--danger)]' : undefined} />}
+                <span className="hidden text-xs font-bold xl:inline">{SYNC_STATUS[syncStatus]}</span>
+              </Link>
+              <button type="button" onClick={toggleTheme} aria-label="Toggle color theme" className={cn(iconButtonClass, 'max-sm:w-10')}>
+                {prefs.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+              </button>
+              <Button size="sm" onClick={() => showPanel('add')} className="hidden lg:inline-flex">
+                <Plus size={16} /> Quick add
+              </Button>
+            </div>
           </div>
         </header>
 
         {prefs.demoModeActive && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--accent-soft)] px-4 sm:px-6 py-2 text-xs">
-            <div className="flex items-center gap-2 text-[var(--text-primary)]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-              <span>
-                <strong>Demo Mode Active:</strong> Sample records are marked as demonstration data and can be removed anytime.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleExitDemo}
-              className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-            >
-              <Trash2 className="h-3 w-3" />
-              Clear Demo Data
-            </button>
+          <div className="no-print flex flex-wrap items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--accent-soft)] px-4 py-1 sm:px-7">
+            <span className="text-xs font-bold text-[var(--text-secondary)]">Demo workspace · sample data</span>
+            <Button variant="ghost" size="sm" onClick={handleExitDemo}>Clear demo data</Button>
           </div>
         )}
 
-        <main className="flex-1 mx-auto w-full max-w-[1360px] px-4 sm:px-6 py-6 pb-20 lg:pb-6 print-container">
+        <main id="main-content" className="app-main print-container mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-7 sm:pt-7">
+          {hasSectionTabs && (
+            <nav ref={tabsRef} aria-label={`${section.title.toLowerCase()} pages`} className="section-tabs no-print -mx-1 mb-6 flex gap-1.5 overflow-x-auto px-1 py-1 sm:mb-7">
+              {section.items.map((item) => (
+                <NavLink key={item.path} to={item.path} end className={({ isActive }) => cn(
+                  'flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-extrabold',
+                  isActive ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
+                )}>{item.path === '/finance/overview' ? 'Overview' : item.label}</NavLink>
+              ))}
+            </nav>
+          )}
           {children}
         </main>
 
-        {/* Mobile Bottom Quick-Access Bar (Phone-friendly thumb navigation) */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="no-print fixed bottom-0 left-0 right-0 z-40 flex lg:hidden items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-xs py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
-        >
-          {[
-            { label: 'Home', path: '/', icon: Gauge },
-            { label: 'Money', path: '/finance/transactions', icon: ArrowLeftRight },
-            { label: 'Timer', path: '/growth/timer', icon: Timer },
-            { label: 'Habits', path: '/growth/habits', icon: Activity },
-            { label: 'Plan', path: '/planning/daily', icon: CheckSquare },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <NavLink
-                key={tab.path}
-                to={tab.path}
-                end={tab.path === '/'}
-                className={({ isActive }) =>
-                  cn(
-                    'flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium',
-                    isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]',
-                  )
-                }
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-              </NavLink>
-            );
-          })}
+        <nav aria-label="Mobile navigation" className="app-dock no-print fixed z-40 grid grid-cols-5 items-center gap-0.5 rounded-[1.35rem] border border-[var(--border-strong)] p-1.5 backdrop-blur-xl lg:hidden">
+          <Link to="/" aria-current={isHome ? 'page' : undefined} className={cn(dockItemClass, isHome && dockActiveClass)}>
+            <House size={19} strokeWidth={isHome ? 2.5 : 1.8} /> Home
+          </Link>
+          <Link to="/finance/transactions" aria-current={isMoney ? 'page' : undefined} className={cn(dockItemClass, isMoney && dockActiveClass)}>
+            <Wallet size={19} strokeWidth={isMoney ? 2.5 : 1.8} /> Money
+          </Link>
+          <button type="button" aria-label="Quick add" aria-haspopup="dialog" onClick={() => showPanel('add')} className={cn(dockItemClass, 'cursor-pointer gap-1')}>
+            <span className="grid size-8 place-items-center rounded-[0.7rem] bg-[var(--accent)] text-[var(--accent-foreground)]"><Plus size={20} strokeWidth={2.3} /></span>
+            Add
+          </button>
+          <Link to="/work" aria-current={isWork ? 'page' : undefined} className={cn(dockItemClass, isWork && dockActiveClass)}>
+            <Briefcase size={19} strokeWidth={isWork ? 2.5 : 1.8} /> Work
+          </Link>
+          <button type="button" aria-haspopup="dialog" onClick={() => showPanel('more')} className={cn(dockItemClass, 'cursor-pointer', !isHome && !isMoney && !isWork && dockActiveClass)}>
+            <Grid2X2 size={18} strokeWidth={1.8} /> More
+          </button>
         </nav>
       </div>
 
-      {/* Toast Notifications */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <Modal open={panel === 'add'} onClose={() => setOpenPanel(null)} title="Quick add" placement="sheet" maxWidthClass="max-w-md">
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {QUICK_ACTIONS.map(({ label, detail, path, icon: Icon, tone }) => (
+            <Link key={path} to={path} onClick={() => setOpenPanel(null)} data-tone={tone} className="home-shortcut flex items-center gap-3 rounded-lg px-1.5 py-2.5 hover:bg-[var(--bg-elevated)]">
+              <span className="shortcut-icon grid size-10 shrink-0 place-items-center rounded-xl"><Icon size={18} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold">{label}</span>
+                <span className="block text-xs text-[var(--text-secondary)]">{detail}</span>
+              </span>
+              <ArrowUpRight size={15} className="text-[var(--text-muted)]" />
+            </Link>
+          ))}
+        </div>
+      </Modal>
+
+      <Modal open={panel === 'more'} onClose={() => setOpenPanel(null)} title="All pages" placement="sheet">
+        <button type="button" onClick={openSearch} className="mb-4 flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-bold text-[var(--text-secondary)]">
+          <Search size={17} /> Search pages
+        </button>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Daily pages">
+            {PINNED_PAGES.map((path) => {
+              const item = ALL_NAV_ITEMS.find((page) => page.path === path);
+              if (!item) return null;
+              const Icon = item.icon;
+              return <NavLink key={path} to={path} end onClick={() => setOpenPanel(null)}
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1.5 text-[0.8rem] font-extrabold text-[var(--accent)] hover:bg-[var(--bg-hover)]">
+                <Icon size={16} className="shrink-0" /> {item.label}
+              </NavLink>;
+            })}
+          </div>
+          {NAV_SECTIONS.filter((group) => group.title !== 'OVERVIEW').map((group) => (
+            <section key={group.title}>
+              <h3 className="mb-2 text-[11px] font-extrabold tracking-[0.13em] text-[var(--text-muted)]">{group.title}</h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {group.items.filter((item) => !PINNED_PAGES.includes(item.path)).map(({ path, label, icon: Icon }) => (
+                  <NavLink to={path} key={path} end onClick={() => setOpenPanel(null)} className={({ isActive }) => cn(
+                    'flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-[0.8rem] leading-snug font-bold',
+                    isActive ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]',
+                  )}>
+                    <Icon size={15} className="shrink-0 text-[var(--accent)]" /> {label}
+                  </NavLink>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </Modal>
+
+      <div className="app-toasts fixed right-0 z-50 flex w-full max-w-sm flex-col gap-2 px-4 pointer-events-none" role="status" aria-live="polite">
         {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={cn(
-              'pointer-events-auto flex items-start justify-between gap-3 rounded-xl border bg-[var(--bg-surface)] p-3.5 shadow-xl',
-              toast.variant === 'danger' && 'border-[var(--danger)]',
-              toast.variant === 'success' && 'border-[var(--success)]',
-              toast.variant === 'warning' && 'border-[var(--warning)]',
-              toast.variant === 'default' && 'border-[var(--border-strong)]',
-            )}
-          >
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[var(--text-primary)]">{toast.title}</div>
-              {toast.description && (
-                <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                  {toast.description}
-                </div>
-              )}
+          <div key={toast.id} className={cn(
+            'pointer-events-auto flex items-start justify-between gap-3 rounded-xl border bg-[var(--bg-surface)] p-3.5 shadow-[var(--shadow-raised)]',
+            toast.variant === 'danger' && 'border-[var(--danger)]',
+            toast.variant === 'success' && 'border-[var(--success)]',
+            toast.variant === 'warning' && 'border-[var(--warning)]',
+            toast.variant === 'default' && 'border-[var(--border-strong)]',
+          )}>
+            <div>
+              <div className="text-sm font-extrabold">{toast.title}</div>
+              {toast.description && <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{toast.description}</p>}
             </div>
-            <button
-              type="button"
-              onClick={() => dismissToast(toast.id)}
-              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
+            <button type="button" onClick={() => dismissToast(toast.id)} aria-label="Dismiss notification" className="cursor-pointer rounded p-1 text-[var(--text-muted)]">
+              <X size={16} />
             </button>
           </div>
         ))}

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowDown,
@@ -43,9 +44,14 @@ export default function DailyPlannerPage() {
   const tasks = usePlannerTasks();
   const goals = useGoals();
   const pushToast = useAppStore((s) => s.pushToast);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const today = todayIso(prefs.timezone);
-  const [selectedDate, setSelectedDate] = useState(today);
+  const dateParam = searchParams.get('date');
+  const linkedDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) &&
+    Number.isFinite(Date.parse(dateParam)) ? dateParam : null;
+  const requestedNew = searchParams.get('new') === '1';
+  const [selectedDate, setSelectedDate] = useState(linkedDate ?? today);
   const [viewMode, setViewMode] = useState<'daily' | 'weekly'>('daily');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -125,6 +131,22 @@ export default function DailyPlannerPage() {
 
   const isOvernightPreview =
     Boolean(startTime && endTime) && timeToMinutes(endTime) <= timeToMinutes(startTime);
+
+  useEffect(() => {
+    if (linkedDate) {
+      setSelectedDate(linkedDate);
+      setViewMode('daily');
+    }
+    if (!requestedNew) return;
+    setSelectedDate(linkedDate ?? today);
+    setViewMode('daily');
+    openModal(undefined, linkedDate ?? today);
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('new');
+      return next;
+    }, { replace: true });
+  }, [linkedDate, requestedNew, today, setSearchParams]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

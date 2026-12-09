@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,20 +24,20 @@ export function Button({
     ghost:
       'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent',
     danger:
-      'bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white border border-transparent',
+      'bg-[var(--danger-soft)] text-[var(--danger)] hover:border-[var(--danger)] border border-transparent',
   };
 
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'h-8 px-2.5 text-xs rounded-md gap-1.5',
-    md: 'h-9 px-3.5 text-sm rounded-lg gap-2',
-    lg: 'h-10 px-4 text-sm rounded-lg gap-2',
+    sm: 'min-h-9 px-3 py-1.5 text-xs rounded-xl gap-1.5 max-sm:min-h-10',
+    md: 'min-h-10 px-3.5 py-2 text-sm rounded-xl gap-2 max-sm:min-h-11',
+    lg: 'min-h-12 px-4 py-2 text-sm rounded-xl gap-2',
   };
 
   return (
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap',
+        'inline-flex max-w-full items-center justify-center text-center font-bold leading-tight transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
         variants[variant],
         sizes[size],
         className,
@@ -55,7 +55,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 shadow-[var(--shadow-card)]',
+        'min-w-0 rounded-[1.2rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 shadow-[var(--shadow-card)]',
         className,
       )}
       {...props}
@@ -79,11 +79,11 @@ export function CardHeader({
   return (
     <div className={cn('flex items-start justify-between gap-3 mb-3.5', className)}>
       <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)] tracking-tight truncate">
+        <h3 className="text-[0.95rem] leading-snug font-extrabold text-[var(--text-primary)] tracking-tight">
           {title}
         </h3>
         {subtitle && (
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{subtitle}</p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -133,18 +133,18 @@ export function Field({
 }) {
   return (
     <label className="block space-y-1.5">
-      <span className="block text-xs font-medium text-[var(--text-secondary)]">{label}</span>
+      <span className="block text-[0.825rem] font-bold text-[var(--text-secondary)]">{label}</span>
       {children}
-      {hint && !error && <span className="block text-[11px] text-[var(--text-muted)]">{hint}</span>}
-      {error && <span className="block text-[11px] text-[var(--danger)]">{error}</span>}
+      {hint && !error && <span className="block text-xs leading-relaxed text-[var(--text-muted)]">{hint}</span>}
+      {error && <span className="block text-xs text-[var(--danger)]">{error}</span>}
     </label>
   );
 }
 
 const inputBase =
-  'w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors';
+  'min-w-0 w-full min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-2 focus:outline-offset-0 transition-colors';
 
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: React.ComponentPropsWithRef<'input'>) {
   return <input className={cn(inputBase, className)} {...props} />;
 }
 
@@ -197,7 +197,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 py-10 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl bg-[var(--bg-elevated)] px-5 py-7 text-center">
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
         {icon}
       </div>
@@ -215,6 +215,7 @@ export function Modal({
   description,
   children,
   maxWidthClass = 'max-w-lg',
+  placement = 'center',
 }: {
   open: boolean;
   onClose: () => void;
@@ -222,36 +223,37 @@ export function Modal({
   description?: string;
   children: React.ReactNode;
   maxWidthClass?: string;
+  placement?: 'center' | 'sheet';
 }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      className={cn(
+        'app-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] overflow-hidden rounded-[1.35rem] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised)]',
+        placement === 'sheet' && 'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:rounded-b-none max-sm:border-b-0',
+        maxWidthClass,
+      )}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        className={cn(
-          'w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl max-h-[90vh] flex flex-col',
-          maxWidthClass,
-        )}
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+      <div className="flex max-h-[min(90dvh,52rem)] flex-col">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
           <div>
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
+            <h2 id={titleId} className="pt-1 text-lg font-extrabold tracking-tight">{title}</h2>
             {description && (
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">{description}</p>
             )}
@@ -260,14 +262,14 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -281,13 +283,13 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 className="text-xl sm:text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
+    <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-[1.65rem] leading-tight tracking-[-0.035em] sm:text-[2rem] font-extrabold text-[var(--text-primary)]">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">{subtitle}</p>
+          <p className="mt-1 max-w-prose text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">{subtitle}</p>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -321,10 +323,10 @@ export function KpiCard({
         <span className="text-xs font-medium text-[var(--text-secondary)]">{label}</span>
         {icon && <span className="text-[var(--text-muted)]">{icon}</span>}
       </div>
-      <div className={cn('mt-2 text-xl sm:text-2xl font-semibold tabular-nums', toneColor[tone])}>
+      <div className={cn('mt-2 break-words text-xl tracking-tight sm:text-2xl font-extrabold tabular-nums', toneColor[tone])}>
         {value}
       </div>
-      {subtext && <p className="mt-1 text-xs text-[var(--text-muted)] truncate">{subtext}</p>}
+      {subtext && <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{subtext}</p>}
     </Card>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Moon, PlusCircle, Search, Sun, Timer } from 'lucide-react';
+import { ArrowUpRight, Briefcase, Moon, PlusCircle, ReceiptText, Search, Sun, Timer } from 'lucide-react';
 import { ALL_NAV_ITEMS } from '@/components/layout/navigation';
+import { Input, Modal } from '@/components/ui';
 import { useAppStore } from '@/stores/useAppStore';
 import { usePreferences } from '@/db/hooks';
 import { db } from '@/db/database';
@@ -30,12 +31,29 @@ export function CommandPalette() {
     if (open) {
       setQuery('');
       setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 10);
+      const focus = setTimeout(() => inputRef.current?.focus(), 10);
+      return () => clearTimeout(focus);
     }
   }, [open]);
 
   const actions: CommandAction[] = useMemo(() => {
     const quick: CommandAction[] = [
+      {
+        id: 'qa-expense',
+        label: 'Quick Expense',
+        group: 'Quick Actions',
+        keywords: 'add expense upi food petrol spend',
+        icon: <ReceiptText className="h-4 w-4 text-[var(--accent)]" />,
+        run: () => navigate('/finance/quick-expense'),
+      },
+      {
+        id: 'qa-work',
+        label: 'Log work day',
+        group: 'Quick Actions',
+        keywords: 'attendance shift leave work',
+        icon: <Briefcase className="h-4 w-4 text-[var(--accent)]" />,
+        run: () => navigate('/work?log=today'),
+      },
       {
         id: 'qa-tx',
         label: 'Log Transaction (Income / Expense)',
@@ -61,7 +79,7 @@ export function CommandPalette() {
         subtitle: 'Open Daily Planner & time blocking',
         keywords: 'task todo schedule block',
         icon: <PlusCircle className="h-4 w-4 text-[var(--warning)]" />,
-        run: () => navigate('/planning/daily'),
+        run: () => navigate('/planning/daily?new=1'),
       },
       {
         id: 'qa-journal',
@@ -92,9 +110,8 @@ export function CommandPalette() {
       const Icon = item.icon;
       return {
         id: `nav-${item.path}`,
-        label: item.label,
+        label: item.path === '/' ? 'Home' : item.label,
         group: 'Navigation',
-        subtitle: item.path,
         keywords: [item.label, ...(item.keywords ?? [])].join(' ').toLowerCase(),
         icon: <Icon className="h-4 w-4 text-[var(--text-secondary)]" />,
         run: () => navigate(item.path),
@@ -125,46 +142,34 @@ export function CommandPalette() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setOpen(false);
-    } else if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((i) => Math.min(filtered.length - 1, i + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIndex((i) => Math.max(0, i - 1));
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && e.target === inputRef.current) {
       e.preventDefault();
       execute(filtered[activeIndex]);
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[12vh] p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setOpen(false);
-      }}
-    >
-      <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
-        onKeyDown={handleKeyDown}
-      >
-        <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3">
-          <Search className="h-4 w-4 text-[var(--text-muted)]" />
-          <input
+    <Modal open={open} onClose={() => setOpen(false)} title="Search LIFE OS" maxWidthClass="max-w-xl">
+      <div onKeyDown={handleKeyDown}>
+        <div className="relative mb-3">
+          <Search className="absolute left-3 top-3.5 h-4 w-4 text-[var(--text-muted)]" />
+          <Input
             ref={inputRef}
+            aria-label="Search pages and actions"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a page name or action (e.g. Simulator, Habits, Theme)..."
-            className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            placeholder="Search pages and actions"
+            className="pl-9"
           />
-          <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--text-muted)]">
-            ESC
-          </kbd>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto p-2">
+        <div className="max-h-[48dvh] space-y-1 overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="py-8 text-center text-xs text-[var(--text-muted)]">
               No matching pages or commands found.
@@ -177,14 +182,14 @@ export function CommandPalette() {
                 onClick={() => execute(item)}
                 onMouseEnter={() => setActiveIndex(idx)}
                 className={cn(
-                  'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer',
+                  'flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer',
                   idx === activeIndex ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-elevated)]',
                 )}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {item.icon}
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                    <div className="text-sm font-bold text-[var(--text-primary)]">
                       {item.label}
                     </div>
                     {item.subtitle && (
@@ -195,14 +200,14 @@ export function CommandPalette() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[10px] text-[var(--text-muted)]">{item.group}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">{item.group}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 </div>
               </button>
             ))
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

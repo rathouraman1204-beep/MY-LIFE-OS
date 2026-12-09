@@ -9,12 +9,10 @@ export interface ToastMessage {
 
 interface AppUIState {
   sidebarCollapsed: boolean;
-  mobileMenuOpen: boolean;
   commandPaletteOpen: boolean;
   toasts: ToastMessage[];
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
-  setMobileMenuOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -22,12 +20,10 @@ interface AppUIState {
 
 export const useAppStore = create<AppUIState>((set) => ({
   sidebarCollapsed: false,
-  mobileMenuOpen: false,
   commandPaletteOpen: false,
   toasts: [],
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-  setMobileMenuOpen: (open) => set({ mobileMenuOpen: open }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   pushToast: (toast) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

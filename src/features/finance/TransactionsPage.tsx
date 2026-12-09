@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -16,7 +17,6 @@ import {
   EmptyState,
   Field,
   Input,
-  KpiCard,
   Modal,
   PageHeader,
   Select,
@@ -30,7 +30,7 @@ import {
   exportTransactionsToCsv,
   parseTransactionsCsv,
 } from '@/lib/csv';
-import { currentMonthIso, todayIso } from '@/lib/dates';
+import { currentMonthIso, formatMonthLabel, formatReadableDate, todayIso } from '@/lib/dates';
 import { computeMonthlyCashFlow } from '@/lib/financeMath';
 import { formatMoney, parseToMinor, sumMinor } from '@/lib/money';
 import { generateId } from '@/lib/utils';
@@ -65,6 +65,7 @@ export default function TransactionsPage() {
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterAccount, setFilterAccount] = useState('all');
   const [filterEss, setFilterEss] = useState<'all' | Essentiality>('all');
+  const [showFilters, setShowFilters] = useState(false);
   const [filterMonth, setFilterMonth] = useState(() => {
     const month = searchParams.get('month');
     return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : currentMonthIso(prefs.timezone);
@@ -101,6 +102,12 @@ export default function TransactionsPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!modalOpen || editing) return;
+    if (!accountId && activeAccounts[0]) setAccountId(activeAccounts[0].id);
+    if (!toAccountId && activeAccounts[1]) setToAccountId(activeAccounts[1].id);
+  }, [modalOpen, editing, accountId, toAccountId, activeAccounts]);
 
   const openCreateModal = (defaultType: TransactionType = 'expense') => {
     setEditing(null);
@@ -299,25 +306,11 @@ export default function TransactionsPage() {
   return (
     <div>
       <PageHeader
-        title="Transactions & Cash Flow Ledger"
-        subtitle="Track income, essential vs discretionary expenses, recurring items, and CSV imports."
+        title="Transactions"
         actions={
           <>
             <Button size="sm" className="max-sm:h-11" onClick={() => navigate('/finance/quick-expense')}>
               <Plus className="h-3.5 w-3.5" /> Quick Expense
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setImportAccountId(activeAccounts[0]?.id ?? '');
-                setImportOpen(true);
-              }}
-            >
-              <Upload className="h-3.5 w-3.5" /> Import CSV
-            </Button>
-            <Button size="sm" variant="secondary" onClick={handleExportCsv}>
-              <Download className="h-3.5 w-3.5" /> Export CSV
             </Button>
             <Button
               size="sm"
@@ -331,110 +324,122 @@ export default function TransactionsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-5">
-        <KpiCard
-          label="Received Income"
-          value={formatMoney(monthFlow.incomeMinor, prefs.currency)}
-          subtext={
-            monthFlow.expectedIncomeMinor > 0
-              ? `+${formatMoney(monthFlow.expectedIncomeMinor, prefs.currency)} expected`
-              : filterMonth || 'All time'
-          }
-          tone="success"
-        />
-        <KpiCard
-          label="Total Expenses"
-          value={formatMoney(monthFlow.expenseMinor, prefs.currency)}
-          subtext={`Essential: ${formatMoney(monthFlow.essentialExpenseMinor, prefs.currency)}`}
-          tone="danger"
-        />
-        <KpiCard
-          label="Discretionary Spend"
-          value={formatMoney(monthFlow.discretionaryExpenseMinor, prefs.currency)}
-          subtext="Non-essential outflows"
-        />
-        <KpiCard
-          label="Filtered Count"
-          value={String(filtered.length)}
-          subtext={`Sum: ${formatMoney(sumMinor(filtered.map((t) => t.amountMinor)), prefs.currency)}`}
-        />
-      </div>
+      <Card className="mb-4 p-4 sm:p-5">
+        <h2 className="mb-3 text-xs font-extrabold text-[var(--text-secondary)]">
+          {formatMonthLabel(filterMonth || currentMonthIso(prefs.timezone))}
+        </h2>
+        <dl className="grid grid-cols-2 divide-x divide-[var(--border-subtle)]">
+          <div className="min-w-0 pr-2 sm:pr-4">
+            <dt className="text-xs font-bold text-[var(--text-secondary)]">Income received</dt>
+            <dd className="mt-0.5 break-words text-[1.25rem] leading-tight font-extrabold tracking-tight text-[var(--success)] tabular-nums sm:text-2xl">
+              {formatMoney(monthFlow.incomeMinor, prefs.currency)}
+            </dd>
+            {monthFlow.expectedIncomeMinor > 0 && <dd className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              {formatMoney(monthFlow.expectedIncomeMinor, prefs.currency)} expected
+            </dd>}
+          </div>
+          <div className="min-w-0 pl-3 sm:pl-4">
+            <dt className="text-xs font-bold text-[var(--text-secondary)]">Expenses</dt>
+            <dd className="mt-0.5 break-words text-[1.25rem] leading-tight font-extrabold tracking-tight text-[var(--danger)] tabular-nums sm:text-2xl">
+              {formatMoney(monthFlow.expenseMinor, prefs.currency)}
+            </dd>
+          </div>
+        </dl>
+      </Card>
 
       {/* Filters Bar */}
-      <Card className="mb-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="relative lg:col-span-2">
-            <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-3" />
+      <Card className="mb-4 p-3 sm:p-4">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-3.5" />
             <Input
-              className="pl-8"
-              placeholder="Search description, category, notes..."
+              className="pl-9"
+              aria-label="Search transactions"
+              placeholder="Search transactions"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <Input
-            type="month"
-            value={filterMonth}
-            onChange={(e) => setFilterMonth(e.target.value)}
-            title="Filter by month (clear for all)"
-          />
-          <Select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as 'all' | TransactionType)}
-          >
-            <option value="all">All Types</option>
-            <option value="income">Income</option>
-            <option value="expense">Expense</option>
-            <option value="transfer">Transfer</option>
-          </Select>
-          <Select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
-            <option value="all">All Categories</option>
-            {allCategories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
-          <Select
-            value={filterAccount}
-            onChange={(e) => setFilterAccount(e.target.value)}
-          >
-            <option value="all">All Accounts</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+          <Button variant="secondary" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} aria-controls="ledger-filters">
+            <SlidersHorizontal size={16} /> Filters
+          </Button>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--text-muted)]">Essentiality:</span>
-            {(['all', 'essential', 'discretionary'] as const).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setFilterEss(opt)}
-                className={`rounded-md px-2.5 py-1 capitalize cursor-pointer ${
-                  filterEss === opt
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                }`}
-              >
-                {opt}
-              </button>
-            ))}
-          </div>
-          {filterMonth && (
-            <button
-              type="button"
-              onClick={() => setFilterMonth('')}
-              className="text-[var(--accent)] hover:underline cursor-pointer"
+        {showFilters && <div id="ledger-filters" className="mt-3 space-y-3">
+          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+            <Input
+              type="month"
+              value={filterMonth}
+              onChange={(e) => setFilterMonth(e.target.value)}
+              aria-label="Filter by month"
+            />
+            <Select
+              aria-label="Filter by transaction type"
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as 'all' | TransactionType)}
             >
-              Show all dates
-            </button>
-          )}
-        </div>
+              <option value="all">All Types</option>
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+              <option value="transfer">Transfer</option>
+            </Select>
+            <Select aria-label="Filter by category" value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
+              <option value="all">All Categories</option>
+              {allCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Filter by account"
+              value={filterAccount}
+              onChange={(e) => setFilterAccount(e.target.value)}
+            >
+              <option value="all">All Accounts</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--text-muted)]">Essentiality:</span>
+              {(['all', 'essential', 'discretionary'] as const).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setFilterEss(opt)}
+                  className={`rounded-md px-2.5 py-1 capitalize cursor-pointer ${
+                    filterEss === opt
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {filterMonth && (
+              <button
+                type="button"
+                onClick={() => setFilterMonth('')}
+                className="text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Show all dates
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
+            <Button size="sm" variant="secondary" onClick={() => {
+              setImportAccountId(activeAccounts[0]?.id ?? '');
+              setImportOpen(true);
+            }}><Upload size={14} /> Import CSV</Button>
+            <Button size="sm" variant="secondary" onClick={handleExportCsv}><Download size={14} /> Export CSV</Button>
+          <p className="text-xs text-[var(--text-secondary)]">Essential {formatMoney(monthFlow.essentialExpenseMinor, prefs.currency)} · Discretionary {formatMoney(monthFlow.discretionaryExpenseMinor, prefs.currency)}</p>
+          </div>
+        </div>}
       </Card>
 
       {/* Transactions Table */}
@@ -456,8 +461,12 @@ export default function TransactionsPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+            <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[var(--border-subtle)] pb-2 text-xs text-[var(--text-secondary)]">
+              <span className="font-extrabold">{filtered.length} {filtered.length === 1 ? 'transaction' : 'transactions'}</span>
+              <span>Shown total {formatMoney(sumMinor(filtered.map((item) => item.amountMinor)), prefs.currency)}</span>
+            </div>
+            <table className="w-full text-left text-xs max-md:block">
+              <thead className="max-md:sr-only border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
                 <tr>
                   <th className="py-2.5 pr-3">Date</th>
                   <th className="py-2.5 pr-3">Description</th>
@@ -468,28 +477,31 @@ export default function TransactionsPage() {
                   <th className="py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
+              <tbody className="divide-y divide-[var(--border-subtle)] max-md:block">
                 {filtered.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-[var(--bg-elevated)]/50">
-                    <td className="py-2.5 pr-3 font-mono-num text-[var(--text-muted)] whitespace-nowrap">
+                  <tr key={tx.id} className="hover:bg-[var(--bg-elevated)]/50 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2 max-md:py-2.5">
+                    <td className="hidden py-2.5 pr-3 font-mono-num text-[var(--text-muted)] whitespace-nowrap md:table-cell">
                       {tx.date}
                     </td>
-                    <td className="py-2.5 pr-3">
-                      <div className="font-medium text-[var(--text-primary)]">{tx.description}</div>
+                    <td className="min-w-0 max-md:col-start-1 max-md:row-start-1 md:py-2.5 md:pr-3">
+                      <div className="break-words text-sm font-extrabold text-[var(--text-primary)]">{tx.description}</div>
+                      <div className="mt-0.5 text-[11px] text-[var(--text-secondary)] md:hidden">
+                        {formatReadableDate(tx.date, { year: undefined })} · {tx.category}
+                      </div>
                       {tx.notes && (
                         <div className="text-[11px] text-[var(--text-muted)] truncate max-w-xs">
                           {tx.notes}
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{tx.category}</td>
-                    <td className="py-2.5 pr-3 text-[var(--text-secondary)]">
+                    <td className="hidden py-2.5 pr-3 text-[var(--text-secondary)] md:table-cell">{tx.category}</td>
+                    <td className="self-center text-[var(--text-secondary)] max-md:col-start-1 max-md:row-start-2 md:py-2.5 md:pr-3">
                       {accountMap.get(tx.accountId) ?? 'Unknown'}
                       {tx.type === 'transfer' && tx.toAccountId
                         ? ` → ${accountMap.get(tx.toAccountId) ?? ''}`
                         : ''}
                     </td>
-                    <td className="py-2.5 pr-3">
+                    <td className="max-md:col-start-1 max-md:row-start-3 md:py-2.5 md:pr-3">
                       <div className="flex flex-wrap gap-1">
                         {tx.type === 'income' && tx.incomeStatus === 'expected' && (
                           <Badge variant="warning">Expected</Badge>
@@ -503,7 +515,7 @@ export default function TransactionsPage() {
                       </div>
                     </td>
                     <td
-                      className={`py-2.5 pr-3 text-right font-mono-num font-semibold whitespace-nowrap ${
+                      className={`text-right font-mono-num text-sm font-extrabold whitespace-nowrap max-md:col-start-2 max-md:row-start-1 md:py-2.5 md:pr-3 ${
                         tx.type === 'income'
                           ? 'text-[var(--success)]'
                           : tx.type === 'expense'
@@ -514,12 +526,12 @@ export default function TransactionsPage() {
                       {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}
                       {formatMoney(tx.amountMinor, prefs.currency)}
                     </td>
-                    <td className="py-2.5 text-right whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap max-md:col-start-2 max-md:row-start-2 md:py-2.5">
                       <button
                         type="button"
                         onClick={() => openEditModal(tx)}
                         aria-label={`Edit ${tx.description}`}
-                        className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+                        className="inline-grid size-10 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer md:size-8"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -527,7 +539,7 @@ export default function TransactionsPage() {
                         type="button"
                         onClick={() => handleDelete(tx.id)}
                         aria-label={`Delete ${tx.description}`}
-                        className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer ml-1"
+                        className="inline-grid size-10 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer md:size-8"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

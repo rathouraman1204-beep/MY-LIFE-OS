@@ -131,21 +131,25 @@ export function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    let resolvedTheme: 'dark' | 'light' = 'dark';
-    if (prefs.theme === 'system') {
-      resolvedTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    } else {
-      resolvedTheme = prefs.theme;
-    }
-    root.classList.remove('dark', 'light');
-    root.classList.add(resolvedTheme);
-    root.setAttribute('data-accent', prefs.accentColor || 'indigo');
+    const systemTheme = window.matchMedia('(prefers-color-scheme: light)');
+    const applyTheme = () => {
+      const theme = prefs.theme === 'system' ? systemTheme.matches ? 'light' : 'dark' : prefs.theme;
+      root.classList.remove('dark', 'light');
+      root.classList.add(theme);
+      root.setAttribute('data-accent', prefs.accentColor || 'indigo');
+      const canvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
+    };
+    applyTheme();
+    if (prefs.theme !== 'system') return;
+    systemTheme.addEventListener('change', applyTheme);
+    return () => systemTheme.removeEventListener('change', applyTheme);
   }, [prefs.theme, prefs.accentColor]);
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0b0d10] text-[#f3f4f6] text-sm">
-        Initializing LIFE OS...
+      <div className="grid min-h-dvh place-items-center bg-[var(--bg-canvas)] text-sm font-bold text-[var(--text-secondary)]">
+        Loading LIFE OS…
       </div>
     );
   }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CreditCard, Landmark, PiggyBank, Plus, TrendingUp, Wallet } from 'lucide-react';
 import {
   Badge,
@@ -19,7 +19,7 @@ import {
   useSavingsGoals,
   useTransactions,
 } from '@/db/hooks';
-import { currentMonthIso, todayIso } from '@/lib/dates';
+import { currentMonthIso, formatMonthLabel, todayIso } from '@/lib/dates';
 import {
   analyzeSavingsGoal,
   computeAccountBalances,
@@ -76,28 +76,28 @@ export default function FinancialOverviewPage() {
   return (
     <div>
       <PageHeader
-        title="Financial Overview"
-        subtitle={`Consolidated personal finance snapshot for ${month}`}
+        title="Money overview"
+        subtitle={formatMonthLabel(month)}
         actions={
           <>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/finance/simulator')}>
-              What-If Simulator
+            <Button size="sm" variant="secondary" onClick={() => navigate('/finance/transactions')}>
+              View transactions
             </Button>
-            <Button size="sm" onClick={() => navigate('/finance/transactions?new=1')}>
-              <Plus className="h-3.5 w-3.5" /> Add Transaction
+            <Button size="sm" onClick={() => navigate('/finance/quick-expense')}>
+              <Plus className="h-3.5 w-3.5" /> Quick Expense
             </Button>
           </>
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <KpiCard
-          label="Total Account Balance"
-          value={formatMoney(totalLiquidityMinor, prefs.currency)}
-          subtext={`${activeBalances.length} active accounts`}
-          tone="accent"
-          icon={<Wallet className="h-4 w-4" />}
-        />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <section aria-label="Total account balance" className="col-span-2 min-w-0 rounded-[1.35rem] border border-[var(--border-subtle)] bg-[var(--tile-expense)] p-5 text-[var(--tile-expense-ink)] xl:col-span-1">
+          <div className="flex items-center gap-2 text-sm font-extrabold"><Wallet size={17} /> Total balance</div>
+          <div className="mt-2 break-words text-[2rem] font-extrabold tracking-[-0.04em] tabular-nums">{formatMoney(totalLiquidityMinor, prefs.currency)}</div>
+          <Link to="/finance/accounts" className="inline-flex min-h-9 items-center gap-1 text-xs font-extrabold hover:underline">
+            {activeBalances.length} {activeBalances.length === 1 ? 'account' : 'accounts'} <ArrowRight size={14} />
+          </Link>
+        </section>
         <KpiCard
           label="Monthly Income"
           value={formatMoney(cashFlow.incomeMinor, prefs.currency)}
