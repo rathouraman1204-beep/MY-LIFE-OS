@@ -25,16 +25,19 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin Supabase/API traffic
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network-first with SPA fallback
-  if (req.mode === 'navigate') {
+  // Keep the app shell and launcher shortcuts current, with an offline fallback.
+  if (req.mode === 'navigate' || url.pathname === '/manifest.webmanifest') {
+    const cacheKey = req.mode === 'navigate' ? '/' : req;
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put('/', clone)).catch(() => undefined);
+          if (res.ok) {
+            const clone = res.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(cacheKey, clone)).catch(() => undefined));
+          }
           return res;
         })
-        .catch(() => caches.match('/') || Response.error()),
+        .catch(async () => (await caches.match(cacheKey)) ?? Response.error()),
     );
     return;
   }

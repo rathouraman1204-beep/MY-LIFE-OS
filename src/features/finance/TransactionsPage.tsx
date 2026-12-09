@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Download,
   Pencil,
@@ -50,6 +50,7 @@ export default function TransactionsPage() {
   const accounts = useAccounts();
   const transactions = useTransactions();
   const pushToast = useAppStore((s) => s.pushToast);
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.isArchived), [accounts]);
@@ -64,7 +65,10 @@ export default function TransactionsPage() {
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterAccount, setFilterAccount] = useState('all');
   const [filterEss, setFilterEss] = useState<'all' | Essentiality>('all');
-  const [filterMonth, setFilterMonth] = useState(currentMonthIso(prefs.timezone));
+  const [filterMonth, setFilterMonth] = useState(() => {
+    const month = searchParams.get('month');
+    return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : currentMonthIso(prefs.timezone);
+  });
 
   // Add/Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -299,6 +303,9 @@ export default function TransactionsPage() {
         subtitle="Track income, essential vs discretionary expenses, recurring items, and CSV imports."
         actions={
           <>
+            <Button size="sm" className="max-sm:h-11" onClick={() => navigate('/finance/quick-expense')}>
+              <Plus className="h-3.5 w-3.5" /> Quick Expense
+            </Button>
             <Button
               size="sm"
               variant="secondary"
@@ -314,6 +321,7 @@ export default function TransactionsPage() {
             </Button>
             <Button
               size="sm"
+              variant="secondary"
               disabled={activeAccounts.length === 0}
               onClick={() => openCreateModal('expense')}
             >

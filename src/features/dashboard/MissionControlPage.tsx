@@ -766,6 +766,9 @@ export default function MissionControlPage() {
         subtitle={`${formatReadableDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · ${prefs.timezone}`}
         actions={
           <>
+            <Button size="sm" className="max-sm:h-11" onClick={() => navigate('/finance/quick-expense')}>
+              <Plus className="h-3.5 w-3.5" /> Quick Expense
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => navigate('/finance/transactions?new=1')}>
               <Plus className="h-3.5 w-3.5" /> Expense / Income
             </Button>

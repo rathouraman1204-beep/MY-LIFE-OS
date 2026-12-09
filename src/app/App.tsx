@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AppShell } from '@/components/layout/AppShell';
 import { CommandPalette } from '@/app/CommandPalette';
+import QuickExpensePage from '@/features/finance/QuickExpensePage';
 import { OnboardingModal } from '@/features/onboarding/OnboardingModal';
 import { ensureInitializedDb } from '@/db/database';
 import { usePreferences } from '@/db/hooks';
@@ -71,6 +72,7 @@ function AnimatedRoutes() {
             <Route path="/" element={<MissionControlPage />} />
 
             <Route path="/finance/overview" element={<FinancialOverviewPage />} />
+            <Route path="/finance/quick-expense" element={<QuickExpensePage />} />
             <Route path="/finance/transactions" element={<TransactionsPage />} />
             <Route path="/finance/accounts" element={<AccountsPage />} />
             <Route path="/finance/budgets" element={<BudgetsPage />} />
