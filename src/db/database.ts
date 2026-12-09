@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { WorkDay, WorkSettings } from '@/types/schemas';
 import type {
   ActiveTimerState,
   Budget,
@@ -110,6 +111,8 @@ export interface SyncOutboxItem {
 }
 
 export class LifeOSDatabase extends Dexie {
+  workDays!: Table<WorkDay, string>;
+  workSettings!: Table<WorkSettings, 'default'>;
   preferences!: Table<UserPreferences, 'default'>;
   accounts!: Table<FinancialAccount, string>;
   transactions!: Table<Transaction, string>;
@@ -158,6 +161,8 @@ export class LifeOSDatabase extends Dexie {
     this.version(2).stores({
       syncOutbox: 'id, tableName, recordId, queuedAt',
     });
+
+    this.version(3).stores({ workDays: 'id', workSettings: 'id' });
   }
 }
 

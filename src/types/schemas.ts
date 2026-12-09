@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { workedMinutes } from '@/lib/workPay';
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const monthRegex = /^\d{4}-\d{2}$/;
@@ -113,6 +114,52 @@ export const plannerTaskSchema = z.object({
   updatedAt: z.string(),
 });
 
+const workPayRuleSchema = z.object({
+  basis: z.enum(['daily', 'hourly', 'monthly']),
+  rateMinor: z.number().int().positive('Enter a pay rate greater than zero.').safe(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  paidDaysInMonth: z.number().int().min(1).max(31),
+  paidLeaveMinutes: z.number().int().min(1).max(1440),
+});
+
+export const workSettingsSchema = z.object({
+  id: z.literal('default'),
+  payRule: workPayRuleSchema.optional(),
+  annualPaidLeaveDays: z.number().min(0).max(366).multipleOf(0.5).optional(),
+  updatedAt: z.string().datetime({ offset: true }),
+});
+
+export const workDaySchema = z.object({
+  id: z.string().regex(isoDateRegex).refine((date) => {
+    const parsed = Date.parse(`${date}T00:00:00Z`);
+    return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === date;
+  }, 'Choose a valid date.'),
+  status: z.enum(['worked', 'paid_leave', 'unpaid_leave', 'day_off']),
+  units: z.union([z.literal(1), z.literal(0.5)]),
+  startTime: z.string().regex(timeRegex).optional(),
+  endTime: z.string().regex(timeRegex).optional(),
+  breakMinutes: z.number().int().min(0).max(1439),
+  notes: z.string().trim().max(500),
+  payRule: workPayRuleSchema.optional(),
+  updatedAt: z.string().datetime({ offset: true }),
+}).superRefine((day, ctx) => {
+  if (day.status !== 'worked') return;
+  const { startTime, endTime, breakMinutes } = day;
+  if (!startTime || !endTime) {
+    if (startTime || endTime || breakMinutes > 0 || day.payRule?.basis === 'hourly') {
+      ctx.addIssue({ code: 'custom', message: 'Enter both shift times to calculate hours.' });
+    }
+    return;
+  }
+  if (workedMinutes(day) === null) {
+    ctx.addIssue({ code: 'custom', message: 'The shift must be longer than the unpaid break.' });
+  }
+});
+
+export type WorkPayRule = z.infer<typeof workPayRuleSchema>;
+export type WorkSettings = z.infer<typeof workSettingsSchema>;
+export type WorkDay = z.infer<typeof workDaySchema>;
+
 export const backupEnvelopeSchema = z.object({
   schemaVersion: z.number().int().min(1),
   app: z.literal('LIFE_OS'),
@@ -136,6 +183,8 @@ export const backupEnvelopeSchema = z.object({
     goals: z.array(z.record(z.unknown())).default([]),
     journalEntries: z.array(z.record(z.unknown())).default([]),
     tasks: z.array(plannerTaskSchema).default([]),
+    workDays: z.array(workDaySchema).default([]),
+    workSettings: z.array(workSettingsSchema).default([]),
   }),
 });
 

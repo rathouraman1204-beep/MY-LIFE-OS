@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Briefcase,
   CalendarClock,
   CheckCircle2,
   Circle,
@@ -771,6 +772,9 @@ export default function MissionControlPage() {
             </Button>
             <Button size="sm" variant="secondary" onClick={() => navigate('/finance/transactions?new=1')}>
               <Plus className="h-3.5 w-3.5" /> Expense / Income
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/work')}>
+              <Briefcase className="h-3.5 w-3.5" /> Work & Pay
             </Button>
             <Button size="sm" variant="secondary" onClick={() => navigate('/growth/timer')}>
               <Timer className="h-3.5 w-3.5" /> Focus Timer

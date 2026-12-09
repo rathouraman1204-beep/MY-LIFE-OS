@@ -1,6 +1,7 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import type { Table } from 'dexie';
+import Dexie, { type Table } from 'dexie';
 import { db, type SyncOutboxItem } from '@/db/database';
+import { workDaySchema, workSettingsSchema } from '@/types/schemas';
 
 export const SYNCED_TABLES = [
   'preferences',
@@ -21,6 +22,8 @@ export const SYNCED_TABLES = [
   'goals',
   'journalEntries',
   'tasks',
+  'workDays',
+  'workSettings',
 ] as const;
 
 export type SyncedTableName = (typeof SYNCED_TABLES)[number];
@@ -139,7 +142,10 @@ export function registerSyncHooks(onLocalMutation?: () => void): void {
 
     table.hook('updating', (modifications, primKey, obj) => {
       if (isApplyingRemote) return;
-      const merged = { ...obj, ...modifications } as Record<string, unknown>;
+      const merged = Dexie.deepClone(obj);
+      for (const [path, value] of Object.entries(modifications)) {
+        Dexie.setByKeyPath(merged, path, value);
+      }
       if (merged.isDemo === true) return;
       const recordId = String(merged.id ?? primKey ?? '');
       if (!recordId) return;
@@ -229,7 +235,15 @@ export async function pushOutbox(client: SupabaseClient, userId: string): Promis
     if (error) throw error;
   }
 
-  await db.syncOutbox.bulkDelete(pending.map((p) => p.id));
+  await db.transaction('rw', db.syncOutbox, async () => {
+    const current = await db.syncOutbox.bulkGet(pending.map((item) => item.id));
+    const uploadedIds = pending.filter((item, i) => {
+      const latest = current[i];
+      return latest && latest.queuedAt === item.queuedAt && latest.updatedAt === item.updatedAt &&
+        latest.op === item.op && JSON.stringify(latest.payload) === JSON.stringify(item.payload);
+    }).map((item) => item.id);
+    await db.syncOutbox.bulkDelete(uploadedIds);
+  });
   return pending.length;
 }
 
@@ -241,16 +255,18 @@ export async function applyRemoteRow(row: RemoteSyncRow): Promise<boolean> {
 
   if (action === 'skip') return false;
 
+  const record = { ...row.payload, id: row.record_id, updatedAt: row.updated_at };
+  const schema = row.table_name === 'workDays' ? workDaySchema
+    : row.table_name === 'workSettings' ? workSettingsSchema : undefined;
+  const parsed = action === 'upsert' ? schema?.safeParse(record) : undefined;
+  if (parsed && !parsed.success) return false;
+
   isApplyingRemote = true;
   try {
     if (action === 'delete') {
       await table.delete(row.record_id);
     } else {
-      await table.put({
-        ...row.payload,
-        id: row.record_id,
-        updatedAt: row.updated_at,
-      });
+      await table.put(parsed?.data ?? record);
     }
     return true;
   } finally {

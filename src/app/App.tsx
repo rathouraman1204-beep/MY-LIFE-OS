@@ -35,6 +35,7 @@ const JournalPage = React.lazy(() => import('@/features/journal/JournalPage'));
 // Planning
 const DailyPlannerPage = React.lazy(() => import('@/features/planner/DailyPlannerPage'));
 const CalendarPage = React.lazy(() => import('@/features/planner/CalendarPage'));
+const WorkPayPage = React.lazy(() => import('@/features/work/WorkPayPage'));
 const WeeklyReviewPage = React.lazy(() => import('@/features/reviews/WeeklyReviewPage'));
 const MonthlyReviewPage = React.lazy(() => import('@/features/reviews/MonthlyReviewPage'));
 
@@ -91,6 +92,7 @@ function AnimatedRoutes() {
 
             <Route path="/planning/daily" element={<DailyPlannerPage />} />
             <Route path="/planning/calendar" element={<CalendarPage />} />
+            <Route path="/work" element={<WorkPayPage />} />
             <Route path="/planning/weekly-review" element={<WeeklyReviewPage />} />
             <Route path="/planning/monthly-review" element={<MonthlyReviewPage />} />
 

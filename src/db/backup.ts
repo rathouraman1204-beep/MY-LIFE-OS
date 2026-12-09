@@ -21,6 +21,8 @@ export async function exportFullBackup(): Promise<BackupEnvelope> {
     goals,
     journalEntries,
     tasks,
+    workDays,
+    workSettings,
   ] = await Promise.all([
     db.preferences.toArray(),
     db.accounts.toArray(),
@@ -40,6 +42,8 @@ export async function exportFullBackup(): Promise<BackupEnvelope> {
     db.goals.toArray(),
     db.journalEntries.toArray(),
     db.tasks.toArray(),
+    db.workDays.toArray(),
+    db.workSettings.toArray(),
   ]);
 
   return {
@@ -65,6 +69,8 @@ export async function exportFullBackup(): Promise<BackupEnvelope> {
       goals: goals as unknown as Record<string, unknown>[],
       journalEntries: journalEntries as unknown as Record<string, unknown>[],
       tasks,
+      workDays,
+      workSettings,
     },
   };
 }
@@ -118,6 +124,8 @@ export async function restoreFullBackup(envelope: BackupEnvelope): Promise<void>
       db.goals,
       db.journalEntries,
       db.tasks,
+      db.workDays,
+      db.workSettings,
     ],
     async () => {
       await Promise.all([
@@ -139,6 +147,8 @@ export async function restoreFullBackup(envelope: BackupEnvelope): Promise<void>
         db.goals.clear(),
         db.journalEntries.clear(),
         db.tasks.clear(),
+        db.workDays.clear(),
+        db.workSettings.clear(),
       ]);
 
       if (d.preferences && d.preferences.length > 0) {
@@ -164,6 +174,8 @@ export async function restoreFullBackup(envelope: BackupEnvelope): Promise<void>
       if (d.goals.length) await db.goals.bulkPut(d.goals as never[]);
       if (d.journalEntries.length) await db.journalEntries.bulkPut(d.journalEntries as never[]);
       if (d.tasks.length) await db.tasks.bulkPut(d.tasks);
+      if (d.workDays.length) await db.workDays.bulkPut(d.workDays);
+      if (d.workSettings.length) await db.workSettings.bulkPut(d.workSettings);
     },
   );
 }

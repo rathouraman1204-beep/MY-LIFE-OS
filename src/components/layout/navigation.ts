@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
+  Briefcase,
   Calendar,
   CalendarCheck,
   CalendarRange,
@@ -165,6 +166,12 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/planning/calendar',
         icon: Calendar,
         keywords: ['schedule', 'month', 'deadlines'],
+      },
+      {
+        label: 'Work & Pay',
+        path: '/work',
+        icon: Briefcase,
+        keywords: ['salary', 'attendance', 'shift', 'leave', 'wages'],
       },
       {
         label: 'Weekly Review',
