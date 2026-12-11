@@ -31,6 +31,11 @@ public class MainActivity extends Activity {
     return "https".equals(u.getScheme()) && HOST.equals(u.getEncodedAuthority());
   }
 
+  private String safeRoute(String raw) {
+    if (raw == null || !raw.startsWith("/")) return "/";
+    return raw;
+  }
+
   @Override
   public void onCreate(Bundle saved) {
     super.onCreate(saved);
@@ -139,7 +144,9 @@ public class MainActivity extends Activity {
     else registerReceiver(changed, f);
     boolean fromAlert = (Timers.ACTION + "open").equals(getIntent().getAction());
     nextToken = fromAlert ? getIntent().getStringExtra("next") : null;
-    web.loadUrl(BASE + (fromAlert ? "/growth/timer" : "/"));
+    String route = fromAlert ? safeRoute(getIntent().getStringExtra("route")) : "/";
+    if (fromAlert && route.equals("/") && nextToken != null) route = "/growth/timer";
+    web.loadUrl(BASE + route);
   }
 
   private String command(String name, String value) throws JSONException {
@@ -177,8 +184,11 @@ public class MainActivity extends Activity {
         if (!enable)
           getSystemService(AlarmManager.class)
               .cancel(Timers.signal(this, "due", Timers.token(Timers.read(this))));
+        else Reminders.scheduleStored(this);
         Timers.render(this, Timers.read(this));
         return "";
+      case "test_alert":
+        return Timers.sendTestLockScreenAlert(this);
       case "permission":
         startActivity(
             new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -190,6 +200,25 @@ public class MainActivity extends Activity {
               new Intent(
                   Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                   Uri.parse("package:" + getPackageName())));
+        return "";
+      case "widgets":
+        if (value != null && !value.isEmpty()) {
+          TodoWidgetProvider.prefs(this).edit().putString("snapshot", value).apply();
+          TodoWidgetProvider.updateAll(this);
+          ExpenseWidgetProvider.updateAll(this);
+        }
+        return "";
+      case "consume_widget_toggles":
+        SharedPreferences wp = TodoWidgetProvider.prefs(this);
+        String pending = wp.getString("pendingToggles", "[]");
+        if (!"[]".equals(pending)) {
+          wp.edit().putString("pendingToggles", "[]").apply();
+        }
+        return pending;
+      case "reminders":
+        if (value != null && !value.isEmpty()) {
+          Reminders.saveAndSchedule(this, new JSONArray(value));
+        }
         return "";
       case "export":
         JSONObject data = new JSONObject(value);
@@ -216,6 +245,8 @@ public class MainActivity extends Activity {
     super.onResume();
     try {
       Timers.render(this, Timers.read(this));
+      TodoWidgetProvider.updateAll(this);
+      ExpenseWidgetProvider.updateAll(this);
     } catch (JSONException ignored) {
     }
     refresh();
@@ -226,6 +257,7 @@ public class MainActivity extends Activity {
     super.onRequestPermissionsResult(request, permissions, results);
     try {
       Timers.render(this, Timers.read(this));
+      Reminders.scheduleStored(this);
     } catch (JSONException ignored) {
     }
     refresh();
@@ -236,8 +268,11 @@ public class MainActivity extends Activity {
     super.onNewIntent(i);
     if (!(Timers.ACTION + "open").equals(i.getAction())) return;
     nextToken = i.getStringExtra("next");
+    String route = safeRoute(i.getStringExtra("route"));
+    if (route.equals("/") && nextToken != null) route = "/growth/timer";
+    String quoted = JSONObject.quote(route);
     web.evaluateJavascript(
-        "if(location.pathname!='/growth/timer'){history.pushState({},'','/growth/timer');dispatchEvent(new"
+        "if((location.pathname+location.search)!=" + quoted + "){history.pushState({},''," + quoted + ");dispatchEvent(new"
             + " PopStateEvent('popstate'))}dispatchEvent(new Event('lifeos-android'))",
         null);
   }

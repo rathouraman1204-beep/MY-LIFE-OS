@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, CircleEllipsis, Fuel, Utensils } from 'lucide-react';
 import { Button, Card, Field, Input, PageHeader, Select, Textarea } from '@/components/ui';
 import { db } from '@/db/database';
@@ -24,9 +24,14 @@ export default function QuickExpensePage() {
     db.accounts.filter((account) => !account.isArchived).sortBy('createdAt'),
   );
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const presetParam = searchParams.get('preset');
+  const initialCategory =
+    CATEGORIES.find((item) => item.label.toLowerCase() === presetParam?.toLowerCase()) ??
+    CATEGORIES[2];
   const pushToast = useAppStore((s) => s.pushToast);
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(CATEGORIES[2]);
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(initialCategory);
   const [note, setNote] = useState('');
   const [date, setDate] = useState('');
   const [preferredAccountId, setPreferredAccountId] = useState(() => {

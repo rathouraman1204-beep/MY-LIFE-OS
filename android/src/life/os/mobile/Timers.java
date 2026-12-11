@@ -4,12 +4,15 @@ import android.app.*;
 import android.content.*;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import org.json.*;
 
 public final class Timers extends BroadcastReceiver {
   static final String ACTION = "life.os.mobile.";
-  static final String ACTIVE = "timer_progress", ALERTS = "timer_alerts";
+  static final String ACTIVE = "timer_progress_v2", ALERTS = "timer_alerts_v2";
+  static final String REMINDERS = "daily_reminders_v1";
   private static final int ID = 21;
+  private static final int TEST_ID = 22;
 
   static SharedPreferences prefs(Context c) {
     return c.getSharedPreferences("timer", 0);
@@ -21,15 +24,29 @@ public final class Timers extends BroadcastReceiver {
 
   static void channels(Context c) {
     NotificationManager nm = c.getSystemService(NotificationManager.class);
-    NotificationChannel quiet =
-        new NotificationChannel(ACTIVE, "Running timers", NotificationManager.IMPORTANCE_LOW);
-    quiet.setSound(null, null);
-    nm.createNotificationChannel(quiet);
+    // Use IMPORTANCE_DEFAULT without sound so running timers appear prominently on Android lock screens
+    NotificationChannel running =
+        new NotificationChannel(ACTIVE, "Running timers (Lock Screen)", NotificationManager.IMPORTANCE_DEFAULT);
+    running.setSound(null, null);
+    running.enableVibration(false);
+    running.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+    nm.createNotificationChannel(running);
+
     NotificationChannel alerts =
         new NotificationChannel(
             ALERTS, "Focus and break alerts", NotificationManager.IMPORTANCE_HIGH);
     alerts.enableVibration(true);
+    alerts.enableLights(true);
+    alerts.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
     nm.createNotificationChannel(alerts);
+
+    NotificationChannel reminders =
+        new NotificationChannel(
+            REMINDERS, "Task and habit reminders", NotificationManager.IMPORTANCE_HIGH);
+    reminders.enableVibration(true);
+    reminders.enableLights(true);
+    reminders.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+    nm.createNotificationChannel(reminders);
   }
 
   static boolean exact(Context c) {
@@ -46,7 +63,8 @@ public final class Timers extends BroadcastReceiver {
   static PendingIntent signal(Context c, String action, String token) {
     Intent i = new Intent(c, Timers.class).setAction(ACTION + action);
     i.setData(Uri.fromParts("lifeos", action, token));
-    return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_IMMUTABLE);
+    return PendingIntent.getBroadcast(
+        c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
   }
 
   static String token(JSONObject s) {
@@ -62,16 +80,54 @@ public final class Timers extends BroadcastReceiver {
   }
 
   static PendingIntent open(Context c, String next) {
+    return openRoute(c, "/growth/timer", next, next == null ? 1 : 2);
+  }
+
+  static PendingIntent openRoute(Context c, String route, String next, int requestCode) {
     Intent i =
         new Intent(c, MainActivity.class)
             .setAction(ACTION + "open")
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-    i.putExtra("next", next);
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+    i.putExtra("route", route);
+    if (next != null) i.putExtra("next", next);
     return PendingIntent.getActivity(
         c,
-        next == null ? 1 : 2,
+        requestCode,
         i,
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+
+  @SuppressWarnings("deprecation")
+  static void wakeLockScreen(Context c) {
+    try {
+      PowerManager pm = c.getSystemService(PowerManager.class);
+      if (pm != null && !pm.isInteractive()) {
+        PowerManager.WakeLock wl =
+            pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "lifeos:alert_wake");
+        wl.acquire(3500L);
+      }
+    } catch (Exception ignored) {
+    }
+  }
+
+  static String sendTestLockScreenAlert(Context c) {
+    channels(c);
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    if (!nm.areNotificationsEnabled()) return "denied";
+    Notification n =
+        new Notification.Builder(c, ALERTS)
+            .setSmallIcon(R.drawable.timer)
+            .setContentTitle("LIFE OS · Lock-screen alerts ready")
+            .setContentText("Timer completions and task/habit reminders will appear on your lock screen.")
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(open(c, null))
+            .setAutoCancel(true)
+            .build();
+    nm.notify(TEST_ID, n);
+    return "ok";
   }
 
   static void save(Context c, JSONObject s) throws JSONException {
@@ -97,7 +153,7 @@ public final class Timers extends BroadcastReceiver {
     String label = timed ? ("break".equals(s.optString("phase")) ? "Break" : "Focus") : "Stopwatch";
     long now = System.currentTimeMillis();
     String key = token(s);
-    if (running && timed && due(s) <= now) {
+    if (running && timed && due(s) <= now + 1500L) {
       if (key.equals(prefs(c).getString("delivered", ""))) return;
       String next = "break".equals(s.optString("phase")) ? "Start focus" : "Start break";
       Notification n =
@@ -105,12 +161,15 @@ public final class Timers extends BroadcastReceiver {
               .setSmallIcon(R.drawable.timer)
               .setContentTitle(label + " complete")
               .setContentText("Tap to return to your study timer.")
+              .setCategory(Notification.CATEGORY_ALARM)
+              .setVisibility(Notification.VISIBILITY_PUBLIC)
               .setContentIntent(open(c, null))
               .addAction(0, next, open(c, key))
               .setAutoCancel(true)
               .build();
       nm.cancel(ID);
       nm.notify(ID, n);
+      wakeLockScreen(c);
       prefs(c).edit().putString("delivered", key).apply();
       return;
     }
@@ -126,9 +185,11 @@ public final class Timers extends BroadcastReceiver {
     }
     Notification.Builder b =
         new Notification.Builder(c, ACTIVE)
-            .setContentTitle(label + (running ? " timer" : " paused"))
+            .setContentTitle(label + (running ? " timer running" : " paused"))
+            .setContentText(running ? "Visible on lock screen · Tap to open LIFE OS" : "Resume when you’re ready.")
             .setContentIntent(open(c, null))
             .setSmallIcon(R.drawable.timer)
+            .setCategory(Notification.CATEGORY_PROGRESS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -139,7 +200,6 @@ public final class Timers extends BroadcastReceiver {
           .setUsesChronometer(true)
           .setChronometerCountDown(timed)
           .setShowWhen(true);
-    else b.setContentText("Resume when you’re ready.");
     nm.notify(ID, b.build());
   }
 

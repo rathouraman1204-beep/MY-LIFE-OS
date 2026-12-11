@@ -27,9 +27,15 @@ import { Button, Modal } from '@/components/ui';
 import { useAppStore } from '@/stores/useAppStore';
 import { useSyncStore } from '@/stores/useSyncStore';
 import { useTimerStore } from '@/stores/useTimerStore';
-import { usePreferences } from '@/db/hooks';
+import { usePreferences, useBudgets, useHabits, usePlannerTasks, useTransactions } from '@/db/hooks';
 import { db } from '@/db/database';
 import { clearDemoData } from '@/db/seed';
+import {
+  consumePendingAndroidWidgetToggles,
+  pushAndroidWidgetsAndReminders,
+} from '@/lib/androidBridge';
+import { directAndroid } from '@/lib/androidTimers';
+import { currentMonthIso, todayIso } from '@/lib/dates';
 import { computeElapsedTimerMs, formatTimerClock } from '@/lib/studyMath';
 import { cn } from '@/lib/utils';
 
@@ -56,6 +62,10 @@ const iconButtonClass =
 
 export function AppShell({ children }: { children: ReactNode }) {
   const prefs = usePreferences();
+  const tasks = usePlannerTasks();
+  const habits = useHabits();
+  const transactions = useTransactions();
+  const budgets = useBudgets();
   const location = useLocation();
   const tabsRef = useRef<HTMLElement>(null);
   const { sidebarCollapsed, toggleSidebar, setCommandPaletteOpen, toasts, dismissToast, pushToast } = useAppStore();
@@ -74,6 +84,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isWork = location.pathname === '/work';
   const isHome = location.pathname === '/';
   const hasSectionTabs = section && section.items.length > 1 && location.pathname !== '/finance/quick-expense';
+
+  useEffect(() => {
+    if (!directAndroid) return;
+    const syncWidgets = () => {
+      pushAndroidWidgetsAndReminders({
+        tasks,
+        habits,
+        transactions,
+        budgets,
+        prefs,
+        today: todayIso(prefs.timezone),
+        month: currentMonthIso(prefs.timezone),
+      });
+    };
+    const handleResume = () => {
+      void consumePendingAndroidWidgetToggles().then(() => syncWidgets());
+    };
+    handleResume();
+    window.addEventListener('lifeos-android', handleResume);
+    return () => window.removeEventListener('lifeos-android', handleResume);
+  }, [tasks, habits, transactions, budgets, prefs]);
 
   useEffect(() => {
     const tabs = tabsRef.current;

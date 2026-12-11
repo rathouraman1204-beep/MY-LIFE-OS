@@ -158,10 +158,16 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
       });
     } catch (err) {
       const pendingCount = await db.syncOutbox.count();
+      const extracted =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Sync failed';
       set({
         status: 'error',
         pendingCount,
-        errorMessage: err instanceof Error ? err.message : 'Sync failed',
+        errorMessage: extracted,
       });
     }
   },
