@@ -1,3 +1,5 @@
+import { directAndroid } from '@/lib/androidTimers';
+import { PhoneTimerAlerts } from './PhoneTimerAlerts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import {
@@ -153,6 +155,8 @@ export default function StudyTimerPage() {
           </Button>
         }
       />
+
+      {directAndroid && <PhoneTimerAlerts />}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <KpiCard

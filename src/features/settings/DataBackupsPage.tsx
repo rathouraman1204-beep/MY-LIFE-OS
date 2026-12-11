@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/lib/saveTextFile';
 import React, { useState } from 'react';
 import {
   AlertTriangle,
@@ -42,13 +43,8 @@ export default function DataBackupsPage() {
   const handleExportBackup = async () => {
     const envelope = await exportFullBackup();
     const json = JSON.stringify(envelope, null, 2);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `life-os-backup-${todayIso(prefs.timezone)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const downloaded = saveTextFile(json, 'application/json', `life-os-backup-${todayIso(prefs.timezone)}.json`);
+    if (!downloaded) return;
     pushToast({ title: 'Full JSON backup exported', variant: 'success' });
   };
 

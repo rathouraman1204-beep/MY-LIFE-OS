@@ -1,0 +1,276 @@
+package life.os.mobile;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.json.*;
+
+public class MainActivity extends Activity {
+  private static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST;
+  private WebView web;
+  private String nextToken, exportText;
+  private ValueCallback<Uri[]> fileChoice;
+  private final BroadcastReceiver changed =
+      new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+          refresh();
+        }
+      };
+
+  private boolean local(Uri u) {
+    return "https".equals(u.getScheme()) && HOST.equals(u.getEncodedAuthority());
+  }
+
+  @Override
+  public void onCreate(Bundle saved) {
+    super.onCreate(saved);
+    Timers.channels(this);
+    web = new WebView(this);
+    web.setBackgroundColor(0xff18171c);
+    if (Build.VERSION.SDK_INT >= 35)
+      web.setOnApplyWindowInsetsListener(
+          (v, insets) -> {
+            android.graphics.Insets bars =
+                insets.getInsets(
+                    WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout()
+                        | WindowInsets.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+          });
+    setContentView(web);
+    web.getSettings().setJavaScriptEnabled(true);
+    web.getSettings().setDomStorageEnabled(true);
+    web.getSettings().setAllowFileAccess(false);
+    web.getSettings().setAllowContentAccess(false);
+    web.setWebViewClient(
+        new WebViewClient() {
+          @Override
+          public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            return !local(r.getUrl());
+          }
+
+          @Override
+          public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            if (!local(r.getUrl())) return null;
+            String path = r.getUrl().getPath();
+            if (path == null || path.contains("..")) return missing();
+            String asset = r.isForMainFrame() ? "index.html" : path.substring(1);
+            String mime =
+                android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(asset.substring(asset.lastIndexOf('.') + 1));
+            if (asset.endsWith(".js")) mime = "application/javascript";
+            if (asset.endsWith(".woff2")) mime = "font/woff2";
+            try {
+              InputStream stream = getAssets().open(asset);
+              Map<String, String> headers = new HashMap<>();
+              headers.put(
+                  "Content-Security-Policy",
+                  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src"
+                      + " 'self' data: blob:; connect-src 'self' https: wss:; frame-src 'none';"
+                      + " object-src 'none'; base-uri 'none'; form-action 'none'");
+              return new WebResourceResponse(
+                  mime == null ? "application/octet-stream" : mime,
+                  null,
+                  200,
+                  "OK",
+                  headers,
+                  stream);
+            } catch (IOException e) {
+              return missing();
+            }
+          }
+
+          private WebResourceResponse missing() {
+            return new WebResourceResponse(
+                "text/plain",
+                "UTF-8",
+                404,
+                "Not found",
+                Collections.emptyMap(),
+                new ByteArrayInputStream(new byte[0]));
+          }
+        });
+    web.setWebChromeClient(
+        new WebChromeClient() {
+          @Override
+          public boolean onJsPrompt(
+              WebView v, String url, String message, String value, JsPromptResult result) {
+            if (!local(Uri.parse(url)) || !message.startsWith("lifeos:")) {
+              result.cancel();
+              return true;
+            }
+            try {
+              result.confirm(command(message.substring(7), value));
+            } catch (Exception e) {
+              result.cancel();
+              Toast.makeText(
+                      MainActivity.this, "Could not complete this action", Toast.LENGTH_SHORT)
+                  .show();
+            }
+            return true;
+          }
+
+          @Override
+          public boolean onShowFileChooser(
+              WebView v, ValueCallback<Uri[]> callback, FileChooserParams p) {
+            if (fileChoice != null) fileChoice.onReceiveValue(null);
+            fileChoice = callback;
+            startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*"),
+                3);
+            return true;
+          }
+        });
+    IntentFilter f = new IntentFilter(Timers.ACTION + "changed");
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(changed, f, Context.RECEIVER_NOT_EXPORTED);
+    else registerReceiver(changed, f);
+    boolean fromAlert = (Timers.ACTION + "open").equals(getIntent().getAction());
+    nextToken = fromAlert ? getIntent().getStringExtra("next") : null;
+    web.loadUrl(BASE + (fromAlert ? "/growth/timer" : "/"));
+  }
+
+  private String command(String name, String value) throws JSONException {
+    SharedPreferences p = Timers.prefs(this);
+    switch (name) {
+      case "state":
+        return Timers.read(this).toString();
+      case "write":
+        Timers.save(this, new JSONObject(value));
+        return "";
+      case "next":
+        String next = nextToken;
+        nextToken = null;
+        JSONObject s = Timers.read(this);
+        return next != null
+                && next.equals(Timers.token(s))
+                && "running".equals(s.optString("status"))
+                && Timers.due(s) <= System.currentTimeMillis()
+            ? "yes"
+            : "";
+      case "settings":
+        return new JSONObject()
+            .put("enabled", p.getBoolean("enabled", false))
+            .put("allowed", getSystemService(NotificationManager.class).areNotificationsEnabled())
+            .put("exact", Timers.exact(this))
+            .toString();
+      case "toggle":
+        boolean enable = "on".equals(value);
+        p.edit().putBoolean("enabled", enable).apply();
+        if (enable
+            && Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+          requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+        if (!enable)
+          getSystemService(AlarmManager.class)
+              .cancel(Timers.signal(this, "due", Timers.token(Timers.read(this))));
+        Timers.render(this, Timers.read(this));
+        return "";
+      case "permission":
+        startActivity(
+            new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        return "";
+      case "exact":
+        if (!Timers.exact(this))
+          startActivity(
+              new Intent(
+                  Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                  Uri.parse("package:" + getPackageName())));
+        return "";
+      case "export":
+        JSONObject data = new JSONObject(value);
+        exportText = data.getString("text");
+        startActivityForResult(
+            new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(data.getString("mime"))
+                .putExtra(Intent.EXTRA_TITLE, data.getString("name")),
+            4);
+        return "";
+      default:
+        throw new IllegalArgumentException();
+    }
+  }
+
+  private void refresh() {
+    if (web != null)
+      web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-android'))", null);
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    try {
+      Timers.render(this, Timers.read(this));
+    } catch (JSONException ignored) {
+    }
+    refresh();
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+    super.onRequestPermissionsResult(request, permissions, results);
+    try {
+      Timers.render(this, Timers.read(this));
+    } catch (JSONException ignored) {
+    }
+    refresh();
+  }
+
+  @Override
+  public void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    if (!(Timers.ACTION + "open").equals(i.getAction())) return;
+    nextToken = i.getStringExtra("next");
+    web.evaluateJavascript(
+        "if(location.pathname!='/growth/timer'){history.pushState({},'','/growth/timer');dispatchEvent(new"
+            + " PopStateEvent('popstate'))}dispatchEvent(new Event('lifeos-android'))",
+        null);
+  }
+
+  @Override
+  public void onActivityResult(int req, int res, Intent data) {
+    super.onActivityResult(req, res, data);
+    Uri uri = res == RESULT_OK && data != null ? data.getData() : null;
+    if (req == 3 && fileChoice != null) {
+      fileChoice.onReceiveValue(uri == null ? null : new Uri[] {uri});
+      fileChoice = null;
+    }
+    if (req == 4 && uri != null && exportText != null) {
+      try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+        if (out == null) throw new IOException();
+        out.write(exportText.getBytes(StandardCharsets.UTF_8));
+        Toast.makeText(this, "File saved", Toast.LENGTH_SHORT).show();
+      } catch (IOException e) {
+        Toast.makeText(this, "Could not save file", Toast.LENGTH_LONG).show();
+      }
+    }
+    if (req == 4) exportText = null;
+  }
+
+  @Override
+  public void onBackPressed() {
+    if (web.canGoBack()) web.goBack();
+    else super.onBackPressed();
+  }
+
+  @Override
+  public void onDestroy() {
+    unregisterReceiver(changed);
+    super.onDestroy();
+  }
+}

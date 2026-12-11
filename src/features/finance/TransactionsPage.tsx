@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/lib/saveTextFile';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -252,13 +253,8 @@ export default function TransactionsPage() {
 
   const handleExportCsv = () => {
     const csv = exportTransactionsToCsv(filtered, accountMap);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `life-os-transactions-${filterMonth || 'all'}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const downloaded = saveTextFile(csv, 'text/csv', `life-os-transactions-${filterMonth || 'all'}.csv`);
+    if (!downloaded) return;
     pushToast({ title: `Exported ${filtered.length} transactions to CSV`, variant: 'success' });
   };
 

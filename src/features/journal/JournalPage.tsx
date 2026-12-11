@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/lib/saveTextFile';
 import React, { useMemo, useState } from 'react';
 import { Download, Lock, NotebookPen, Plus, Search, Trash2 } from 'lucide-react';
 import {
@@ -168,13 +169,8 @@ export default function JournalPage() {
       })
       .join('\n');
 
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `life-os-journal-${today}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const downloaded = saveTextFile(md, 'text/markdown', `life-os-journal-${today}.md`);
+    if (!downloaded) return;
     pushToast({ title: 'Journal exported to Markdown', variant: 'success' });
   };
 

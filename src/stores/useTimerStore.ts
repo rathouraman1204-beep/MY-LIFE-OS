@@ -1,3 +1,4 @@
+import { androidCommand, directAndroid, readPhoneTimer, writePhoneTimer } from '@/lib/androidTimers';
 import { create } from 'zustand';
 import { createDefaultActiveTimer, db } from '@/db/database';
 import { computeElapsedTimerMs } from '@/lib/studyMath';
@@ -19,6 +20,7 @@ interface TimerStoreState {
 const LOCAL_STORAGE_KEY = 'life_os_active_timer_v1';
 
 async function persistTimer(timer: ActiveTimerState): Promise<void> {
+  writePhoneTimer(timer);
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(timer));
   } catch {
@@ -44,6 +46,7 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
     }
     const next = loaded ?? createDefaultActiveTimer();
     set({ timer: next, hydrated: true });
+    if (directAndroid) await handlePhoneTimer();
   },
 
   setConfig: async (partial) => {
@@ -116,13 +119,14 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
   completeAndLogSession: async () => {
     const current = get().timer;
     const nowMs = Date.now();
-    const elapsedMs = computeElapsedTimerMs(current, nowMs);
+    const measured = computeElapsedTimerMs(current, nowMs);
+    const elapsedMs = current.mode === 'pomodoro' ? Math.min(measured, current.targetDurationMs) : measured;
     const durationMinutes = Math.max(1, Math.round(elapsedMs / 60_000));
 
     let created: StudySession | null = null;
     if (current.phase === 'focus' && current.subjectId && elapsedMs >= 15_000) {
-      const endedAt = new Date(nowMs).toISOString();
-      const startedAt = new Date(nowMs - elapsedMs).toISOString();
+      const endedAt = new Date(nowMs - (measured - elapsedMs)).toISOString();
+      const startedAt = new Date(Date.parse(endedAt) - elapsedMs).toISOString();
       created = {
         id: generateId(),
         subjectId: current.subjectId,
@@ -166,3 +170,21 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
     return created;
   },
 }));
+
+async function handlePhoneTimer() {
+  const store = useTimerStore.getState();
+  if (!store.hydrated) return;
+  const snapshot = readPhoneTimer();
+  if (snapshot.status && Object.entries(snapshot).some(([key, value]) => store.timer[key as keyof ActiveTimerState] !== value)) {
+    const timer = { ...store.timer, ...snapshot };
+    useTimerStore.setState({ timer });
+    // Native notification controls can change the clock while the WebView sleeps.
+    await persistTimer(timer);
+  }
+  if (androidCommand('next') === 'yes') {
+    await store.completeAndLogSession();
+    await store.start();
+  }
+}
+
+if (directAndroid) window.addEventListener('lifeos-android', () => void handlePhoneTimer());
