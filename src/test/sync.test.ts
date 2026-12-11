@@ -1,7 +1,10 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { createClient } from '@supabase/supabase-js';
+import { describe, expect, it, vi } from 'vitest';
 import { wipeAllData } from '@/db/backup';
 import { db, ensureInitializedDb } from '@/db/database';
+import { useSyncStore } from '@/stores/useSyncStore';
+import * as supabaseClient from '@/sync/supabaseClient';
 import {
   applyRemoteRow,
   enqueueAllLocalRecords,
@@ -56,6 +59,40 @@ describe('Cloud Sync conflict resolution & outbox queue', () => {
 
     expect(outbox.some((item) => item.recordId === 'acc-real')).toBe(true);
     expect(outbox.some((item) => item.recordId === 'acc-demo')).toBe(false);
+  });
+
+  it.each([
+    { status: 403, code: '42501', message: 'permission denied for table life_os_records' },
+    { status: 404, code: 'PGRST205', message: 'Could not find the table public.life_os_records' },
+  ])('explains Supabase error $code and keeps the upload queued for retry', async (failure) => {
+    await wipeAllData();
+    await enqueueAllLocalRecords();
+    const supabaseFetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(failure, { status: failure.status }))
+      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+      .mockResolvedValueOnce(Response.json([]));
+    const client = createClient(`https://example-${failure.status}.test`, 'test-public-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: supabaseFetch },
+    });
+    const clientSpy = vi.spyOn(supabaseClient, 'getSupabaseClient').mockReturnValue(client);
+    const store = useSyncStore.getState();
+    useSyncStore.setState({ userId: 'user-1', lastSyncedAt: null });
+
+    try {
+      await store.syncNow();
+      expect(useSyncStore.getState()).toMatchObject({ status: 'error', pendingCount: 1, lastSyncedAt: null });
+      expect(useSyncStore.getState().errorMessage).toContain(`Could not upload records. ${failure.message}`);
+      expect(useSyncStore.getState().errorMessage).toContain('database setup SQL in step 2');
+      expect(await db.syncOutbox.count()).toBe(1);
+
+      await store.syncNow();
+      expect(useSyncStore.getState()).toMatchObject({ status: 'synced', pendingCount: 0, errorMessage: null });
+    } finally {
+      clientSpy.mockRestore();
+      useSyncStore.setState(store);
+      localStorage.clear();
+    }
   });
 
   it('applies remote upsert and delete without re-enqueuing into syncOutbox', async () => {

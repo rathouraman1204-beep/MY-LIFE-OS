@@ -37,34 +37,23 @@ export interface RemoteSyncRow {
   deleted_at: string | null;
 }
 
-export const SUPABASE_SETUP_SQL = `-- Run this once in your Supabase SQL Editor
-create table if not exists public.life_os_records (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  table_name text not null,
-  record_id text not null,
-  payload jsonb not null,
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
-  primary key (user_id, table_name, record_id)
-);
-
-alter table public.life_os_records enable row level security;
-
-drop policy if exists "Users manage own life_os_records" on public.life_os_records;
-create policy "Users manage own life_os_records"
-  on public.life_os_records
-  for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
-
--- Enable real-time Phone <-> PC sync
-alter publication supabase_realtime add table public.life_os_records;
-`;
-
 const LAST_SYNC_KEY = 'life_os_last_sync_iso_v1';
 
 let isApplyingRemote = false;
 let hooksRegistered = false;
+
+function syncRequestError(operation: 'upload' | 'download', error: { code: string; message: string }): Error {
+  const reason = `Could not ${operation} records. ${error.message}`;
+  switch (error.code) {
+    case '42P01':
+    case 'PGRST205':
+      return new Error(`${reason} Run the database setup SQL in step 2 for this Supabase project, then retry.`);
+    case '42501':
+      return new Error(`${reason} Rerun the database setup SQL in step 2 to restore access, then retry.`);
+    default:
+      return new Error(reason);
+  }
+}
 
 export function getRecordTimestamp(record: Record<string, unknown> | undefined): string {
   if (!record) return '';
@@ -232,7 +221,7 @@ export async function pushOutbox(client: SupabaseClient, userId: string): Promis
     const { error } = await client
       .from('life_os_records')
       .upsert(chunk, { onConflict: 'user_id,table_name,record_id' });
-    if (error) throw error;
+    if (error) throw syncRequestError('upload', error);
   }
 
   await db.transaction('rw', db.syncOutbox, async () => {
@@ -291,7 +280,7 @@ export async function pullRemoteChanges(
   }
 
   const { data, error } = await query;
-  if (error) throw error;
+  if (error) throw syncRequestError('download', error);
 
   let applied = 0;
   let maxUpdatedAt = sinceIso ?? '';

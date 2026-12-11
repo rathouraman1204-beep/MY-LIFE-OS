@@ -70,9 +70,15 @@ npm run preview
 
 ## Privacy & Local Storage Notice
 
-LIFE OS stores all financial records, study logs, habits, goals, and journal entries **locally in your browser's IndexedDB**. No account, paid API, or external telemetry is used.
+LIFE OS stores records in your browser's IndexedDB by default. If you enable cloud sync, your records, including journal entries, also sync to your Supabase project.
 
 > **Important:** Browser-local storage is **not** an encrypted vault and can be wiped if browser site data is cleared. Use **System → Data and Backups** regularly to export verified JSON backups.
+
+### Set up cloud sync
+
+1. In your Supabase project's **SQL Editor**, run [the database setup SQL](./src/sync/supabaseSetup.sql). You can rerun it if the sync table already exists.
+2. In LIFE OS, open **System → Cloud Sync**. Save the same Supabase Project URL and publishable or anon key on both devices, then sign in with the same LIFE OS account.
+3. If you're already signed in and the first sync failed, run the setup SQL in the connected Supabase project, then select **Sync Now (Full Two-Way)**. Failed uploads stay queued for retry.
 
 ---
 
@@ -87,7 +93,6 @@ LIFE OS stores all financial records, study logs, habits, goals, and journal ent
 
 ## Future Development Roadmap
 
-- **Optional Cloud Sync & Auth Adapter:** Implement a Supabase sync queue (`syncQueue` table in Dexie v2) behind the repository layer for multi-device sync while keeping offline-first reads/writes.
 - **Optional Passphrase Encryption:** Client-side WebCrypto (`AES-GCM`) encryption for exported backups and optional journal lock.
 - **Automated Recurring Posting Prompt:** One-click "Post Due Recurring Transactions" banner at the start of each month.
 - **Optional Local/BYO AI Insights Provider:** Plug in a local WebLLM or user-supplied API key behind `InsightsProvider` (`src/lib/insights.ts`) to complement the deterministic engine.

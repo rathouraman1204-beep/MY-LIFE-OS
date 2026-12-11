@@ -134,7 +134,7 @@ export function OnboardingModal({ open }: { open: boolean }) {
             Local-First Privacy & Storage Notice
           </div>
           <p>
-            Your finances, study logs, habits, and private journal stay strictly in your browser&apos;s IndexedDB—no account or external API is used. Browser-local storage is not an encrypted vault and can be cleared if site data is wiped; export regular backups under <strong>System → Data and Backups</strong>.
+            Your records stay in this browser by default. If you enable cloud sync, your records, including journal entries, also sync to your Supabase project. Clearing site data can erase your local copy. Export backups under <strong>System → Data and Backups</strong>.
           </p>
         </div>
 

@@ -27,7 +27,8 @@ import {
   getSupabaseConfig,
   saveSupabaseConfig,
 } from '@/sync/supabaseClient';
-import { enqueueAllLocalRecords, SUPABASE_SETUP_SQL } from '@/sync/syncEngine';
+import { enqueueAllLocalRecords } from '@/sync/syncEngine';
+import supabaseSetupSql from '@/sync/supabaseSetup.sql?raw';
 
 export default function CloudSyncPage() {
   const pushToast = useAppStore((s) => s.pushToast);
@@ -96,11 +97,7 @@ export default function CloudSyncPage() {
 
       await enqueueAllLocalRecords();
       await refreshSessionAndSubscribe();
-      pushToast({
-        title: 'Connected & synced!',
-        description: 'Your PC and phone will now stay in sync automatically.',
-        variant: 'success',
-      });
+      pushToast({ title: 'Signed in to cloud sync', variant: 'success' });
     } finally {
       setAuthLoading(false);
     }
@@ -114,7 +111,7 @@ export default function CloudSyncPage() {
   };
 
   const copySql = async () => {
-    await navigator.clipboard.writeText(SUPABASE_SETUP_SQL);
+    await navigator.clipboard.writeText(supabaseSetupSql);
     pushToast({ title: 'SQL schema copied to clipboard', variant: 'success' });
   };
 
@@ -169,7 +166,7 @@ export default function CloudSyncPage() {
         <Card>
           <CardHeader
             title="2. One-Time Supabase Database Setup (Free Tier)"
-            subtitle="Run this SQL once in your Supabase project → SQL Editor"
+            subtitle="Run this SQL in the SQL Editor for the project you connect below. You can rerun it to repair a sync setup error."
             action={
               <Button size="sm" variant="secondary" onClick={copySql}>
                 <Copy className="h-3.5 w-3.5" /> Copy SQL
@@ -177,7 +174,7 @@ export default function CloudSyncPage() {
             }
           />
           <pre className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[11px] font-mono text-[var(--text-secondary)]">
-            {SUPABASE_SETUP_SQL}
+            {supabaseSetupSql}
           </pre>
         </Card>
 
@@ -254,11 +251,11 @@ export default function CloudSyncPage() {
                 </div>
 
                 {errorMessage && (
-                  <p className="text-xs text-[var(--danger)]">Error: {errorMessage}</p>
+                  <p role="alert" className="text-xs text-[var(--danger)]">{errorMessage}</p>
                 )}
 
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => void syncNow(true)}>
+                  <Button size="sm" disabled={status === 'syncing'} onClick={() => void syncNow(true)}>
                     <RefreshCw className="h-3.5 w-3.5" /> Sync Now (Full Two-Way)
                   </Button>
                   <Button size="sm" variant="secondary" onClick={handleSignOut}>

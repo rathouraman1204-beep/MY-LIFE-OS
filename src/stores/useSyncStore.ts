@@ -121,7 +121,7 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
     });
 
     realtimeChannel = subscribeToRealtimeSync(client, user.id, () => {
-      set({ lastSyncedAt: new Date().toISOString(), status: 'synced' });
+      if (get().status === 'synced') set({ lastSyncedAt: new Date().toISOString() });
     });
 
     await get().syncNow(true);
