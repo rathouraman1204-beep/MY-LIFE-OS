@@ -1,3 +1,4 @@
+import { WeeklySpending } from './WeeklySpending';
 import { saveTextFile } from '@/lib/saveTextFile';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -342,6 +343,12 @@ export default function TransactionsPage() {
           </div>
         </dl>
       </Card>
+
+      {prefs.visualStyle && prefs.visualStyle !== 'classic' && filterMonth === currentMonthIso(prefs.timezone) && (
+        <div className="mb-4">
+          <WeeklySpending today={todayIso(prefs.timezone)} transactions={transactions} currency={prefs.currency} />
+        </div>
+      )}
 
       {/* Filters Bar */}
       <Card className="mb-4 p-3 sm:p-4">

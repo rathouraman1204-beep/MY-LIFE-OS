@@ -13,7 +13,8 @@ import {
 import { db } from '@/db/database';
 import { usePreferences } from '@/db/hooks';
 import { useAppStore } from '@/stores/useAppStore';
-import type { AccentColor, ThemeMode } from '@/types/domain';
+import { Appearance } from './Appearance';
+import type { AccentColor } from '@/types/domain';
 
 export default function SettingsPage() {
   const prefs = usePreferences();
@@ -23,7 +24,6 @@ export default function SettingsPage() {
   const [tagline, setTagline] = useState(prefs.tagline);
   const [currency, setCurrency] = useState(prefs.currency);
   const [timezone, setTimezone] = useState(prefs.timezone);
-  const [theme, setTheme] = useState<ThemeMode>(prefs.theme);
   const [accentColor, setAccentColor] = useState<AccentColor>(prefs.accentColor);
   const [studyTarget, setStudyTarget] = useState(String(prefs.dailyStudyTargetMinutes));
   const [efMonths, setEfMonths] = useState(String(prefs.emergencyFundMonthsTarget));
@@ -37,7 +37,6 @@ export default function SettingsPage() {
     setTagline(prefs.tagline);
     setCurrency(prefs.currency);
     setTimezone(prefs.timezone);
-    setTheme(prefs.theme);
     setAccentColor(prefs.accentColor);
     setStudyTarget(String(prefs.dailyStudyTargetMinutes));
     setEfMonths(String(prefs.emergencyFundMonthsTarget));
@@ -45,7 +44,9 @@ export default function SettingsPage() {
     setNotificationsEnabled(prefs.notificationsEnabled);
     setExpenseCats(prefs.customExpenseCategories.join('\n'));
     setTaskCats(prefs.customTaskCategories.join('\n'));
-  }, [prefs]);
+  }, [prefs.profileName, prefs.tagline, prefs.currency, prefs.timezone, prefs.accentColor,
+    prefs.dailyStudyTargetMinutes, prefs.emergencyFundMonthsTarget, prefs.reducedMotion,
+    prefs.notificationsEnabled, prefs.customExpenseCategories.join('\n'), prefs.customTaskCategories.join('\n')]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +55,6 @@ export default function SettingsPage() {
       tagline: tagline.trim() || 'Architect Your Future.',
       currency,
       timezone,
-      theme,
       accentColor,
       dailyStudyTargetMinutes: Math.max(15, Math.min(720, Number(studyTarget) || 120)),
       emergencyFundMonthsTarget: Math.max(1, Math.min(36, Number(efMonths) || 6)),
@@ -77,7 +77,7 @@ export default function SettingsPage() {
     <div>
       <PageHeader
         title="Settings & Personalization"
-        subtitle="Configure profile identity, currency, timezone, visual tokens, targets, and categories."
+        subtitle="Manage your profile, appearance and daily targets."
       />
 
       <form onSubmit={handleSave} className="space-y-5 max-w-4xl">
@@ -114,15 +114,9 @@ export default function SettingsPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Appearance & Accessibility" subtitle="Theme, accent color, and motion preferences" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Theme Mode">
-              <Select value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}>
-                <option value="dark">Deep Charcoal (Dark)</option>
-                <option value="light">Clean Paper (Light)</option>
-                <option value="system">System Preference</option>
-              </Select>
-            </Field>
+          <CardHeader title="Appearance" subtitle="Style and display changes save immediately." />
+          <Appearance />
+          {(!prefs.visualStyle || prefs.visualStyle === 'classic') && <div className="mt-4">
             <Field label="Accent Color">
               <Select
                 value={accentColor}
@@ -135,7 +129,7 @@ export default function SettingsPage() {
                 <option value="rose">Rose</option>
               </Select>
             </Field>
-          </div>
+          </div>}
           <div className="mt-4 flex flex-col sm:flex-row gap-4 text-xs">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -143,7 +137,7 @@ export default function SettingsPage() {
                 checked={reducedMotion}
                 onChange={(e) => setReducedMotion(e.target.checked)}
               />
-              Enable reduced motion (recommended for low-spec hardware)
+              Reduce motion
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input

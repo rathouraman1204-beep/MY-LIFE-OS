@@ -10,14 +10,13 @@ import {
   Grid2X2,
   House,
   Layers3,
-  Moon,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   ReceiptText,
   RefreshCw,
   Search,
-  Sun,
   Timer,
   Wallet,
   X,
@@ -28,7 +27,7 @@ import { useAppStore } from '@/stores/useAppStore';
 import { useSyncStore } from '@/stores/useSyncStore';
 import { useTimerStore } from '@/stores/useTimerStore';
 import { usePreferences, useBudgets, useHabits, usePlannerTasks, useTransactions } from '@/db/hooks';
-import { db } from '@/db/database';
+import { Appearance } from '@/features/settings/Appearance';
 import { clearDemoData } from '@/db/seed';
 import {
   consumePendingAndroidWidgetToggles,
@@ -69,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const tabsRef = useRef<HTMLElement>(null);
   const { sidebarCollapsed, toggleSidebar, setCommandPaletteOpen, toasts, dismissToast, pushToast } = useAppStore();
-  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add'; locationKey: string } | null>(null);
+  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add' | 'appearance'; locationKey: string } | null>(null);
   const panel = openPanel?.locationKey === location.key ? openPanel.type : null;
   const timer = useTimerStore((s) => s.timer);
   const syncStatus = useSyncStore((s) => s.status);
@@ -79,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const currentItem = ALL_NAV_ITEMS.find((item) => item.path === location.pathname);
   const section = NAV_SECTIONS.find((group) => group.items.some((item) => item.path === location.pathname))
     ?? (location.pathname.startsWith('/finance/') ? NAV_SECTIONS.find((group) => group.title === 'FINANCE') : undefined);
-  const title = location.pathname === '/' ? 'Home' : currentItem?.label ?? 'Quick Expense';
+  const title = location.pathname === '/' ? 'Today' : currentItem?.label ?? 'Quick Expense';
   const isMoney = location.pathname.startsWith('/finance/');
   const isWork = location.pathname === '/work';
   const isHome = location.pathname === '/';
@@ -143,20 +142,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.clearInterval(interval);
   }, [timer]);
 
-  async function toggleTheme() {
-    const isDark = document.documentElement.classList.contains('dark');
-    await db.preferences.update('default', {
-      theme: isDark ? 'light' : 'dark',
-      updatedAt: new Date().toISOString(),
-    });
-  }
-
   function openSearch() {
     setOpenPanel(null);
     setCommandPaletteOpen(true);
   }
 
-  function showPanel(type: 'more' | 'add') {
+  function showPanel(type: 'more' | 'add' | 'appearance') {
     setOpenPanel({ type, locationKey: location.key });
   }
 
@@ -203,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   )}
                 >
                   <Icon size={16} className="shrink-0" />
-                  {!sidebarCollapsed && <span className="truncate">{path === '/' ? 'Home' : label}</span>}
+                  {!sidebarCollapsed && <span className="truncate">{path === '/' ? 'Today' : label}</span>}
                 </NavLink>
               ))}
             </div>
@@ -254,8 +245,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : <CloudOff size={18} className={syncStatus === 'error' ? 'text-[var(--danger)]' : undefined} />}
                 <span className="hidden text-xs font-bold xl:inline">{SYNC_STATUS[syncStatus]}</span>
               </Link>
-              <button type="button" onClick={toggleTheme} aria-label="Toggle color theme" className={cn(iconButtonClass, 'max-sm:w-10')}>
-                {prefs.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+              <button type="button" onClick={() => showPanel('appearance')} aria-label="Change appearance" aria-haspopup="dialog" className={cn(iconButtonClass, 'max-sm:w-10')}>
+                {isHome ? <span className="profile-initial">{prefs.profileName.trim().slice(0, 1).toUpperCase() || 'A'}</span> : <Palette size={18} />}
               </button>
               <Button size="sm" onClick={() => showPanel('add')} className="hidden lg:inline-flex">
                 <Plus size={16} /> Quick add
@@ -288,14 +279,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav aria-label="Mobile navigation" className="app-dock no-print fixed z-40 grid grid-cols-5 items-center gap-0.5 rounded-[1.35rem] border border-[var(--border-strong)] p-1.5 backdrop-blur-xl lg:hidden">
           <Link to="/" aria-current={isHome ? 'page' : undefined} className={cn(dockItemClass, isHome && dockActiveClass)}>
-            <House size={19} strokeWidth={isHome ? 2.5 : 1.8} /> Home
+            <House size={19} strokeWidth={isHome ? 2.5 : 1.8} /> Today
           </Link>
           <Link to="/finance/transactions" aria-current={isMoney ? 'page' : undefined} className={cn(dockItemClass, isMoney && dockActiveClass)}>
             <Wallet size={19} strokeWidth={isMoney ? 2.5 : 1.8} /> Money
           </Link>
           <button type="button" aria-label="Quick add" aria-haspopup="dialog" onClick={() => showPanel('add')} className={cn(dockItemClass, 'cursor-pointer gap-1')}>
-            <span className="grid size-8 place-items-center rounded-[0.7rem] bg-[var(--accent)] text-[var(--accent-foreground)]"><Plus size={20} strokeWidth={2.3} /></span>
-            Add
+            <span className="dock-add grid size-8 place-items-center rounded-[0.7rem] bg-[var(--accent)] text-[var(--accent-foreground)]"><Plus size={20} strokeWidth={2.3} /></span>
+            <span className="dock-add-label">Add</span>
           </button>
           <Link to="/work" aria-current={isWork ? 'page' : undefined} className={cn(dockItemClass, isWork && dockActiveClass)}>
             <Briefcase size={19} strokeWidth={isWork ? 2.5 : 1.8} /> Work
@@ -305,6 +296,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </nav>
       </div>
+
+      <Modal open={panel === 'appearance'} onClose={() => setOpenPanel(null)} title="Appearance" placement="sheet" maxWidthClass="max-w-md">
+        <Appearance />
+      </Modal>
 
       <Modal open={panel === 'add'} onClose={() => setOpenPanel(null)} title="Quick add" placement="sheet" maxWidthClass="max-w-md">
         <div className="divide-y divide-[var(--border-subtle)]">

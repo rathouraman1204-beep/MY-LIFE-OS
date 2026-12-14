@@ -4,7 +4,7 @@ import { Button, Field, Input, Select } from '@/components/ui';
 import { db } from '@/db/database';
 import { seedDemoData } from '@/db/seed';
 import { useAppStore } from '@/stores/useAppStore';
-import type { AccentColor, ThemeMode } from '@/types/domain';
+import type { ThemeMode } from '@/types/domain';
 
 export function OnboardingModal({ open }: { open: boolean }) {
   const pushToast = useAppStore((s) => s.pushToast);
@@ -12,13 +12,14 @@ export function OnboardingModal({ open }: { open: boolean }) {
   const [currency, setCurrency] = useState('INR');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [theme, setTheme] = useState<ThemeMode>('dark');
-  const [accentColor, setAccentColor] = useState<AccentColor>('indigo');
+  const [error, setError] = useState('');
   const [studyTarget, setStudyTarget] = useState('120');
   const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
 
   const finishSetup = async (withDemo: boolean) => {
+    setError('');
     setSubmitting(true);
     try {
       const cleanName = name.trim() || 'Explorer';
@@ -28,7 +29,7 @@ export function OnboardingModal({ open }: { open: boolean }) {
         currency,
         timezone,
         theme,
-        accentColor,
+        visualStyle: theme === 'light' ? 'daylight' : 'dusk',
         dailyStudyTargetMinutes: targetMins,
         onboardingCompleted: true,
         updatedAt: new Date().toISOString(),
@@ -43,9 +44,15 @@ export function OnboardingModal({ open }: { open: boolean }) {
       } else {
         pushToast({
           title: `Welcome, ${cleanName}`,
-          description: 'Your clean local-first Personal Operating System is ready.',
+          description: 'Your workspace is ready.',
           variant: 'success',
         });
+      }
+    } catch {
+      if ((await db.preferences.get('default').catch(() => undefined))?.onboardingCompleted) {
+        pushToast({ title: 'Could not load demo data', variant: 'danger' });
+      } else {
+        setError('Could not save your settings. Check your browser storage and try again.');
       }
     } finally {
       setSubmitting(false);
@@ -55,18 +62,9 @@ export function OnboardingModal({ open }: { open: boolean }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
       <div className="w-full max-w-xl rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)] text-white font-bold">
-            L
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-[var(--text-primary)]">
-              Welcome to LIFE OS
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Architect Your Future. Turn ambition into measurable progress.
-            </p>
-          </div>
+        <div className="welcome-art" data-style={theme === 'light' ? 'daylight' : 'dusk'}>
+          <h1 className="text-2xl font-extrabold tracking-tight">Welcome to LIFE OS</h1>
+          <p className="mt-1 text-sm font-semibold">Set up your daily workspace.</p>
         </div>
 
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -107,40 +105,26 @@ export function OnboardingModal({ open }: { open: boolean }) {
             />
           </Field>
 
-          <Field label="Appearance">
-            <Select value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}>
-              <option value="dark">Deep Charcoal (Dark)</option>
-              <option value="light">Clean Paper (Light)</option>
-            </Select>
-          </Field>
-
-          <Field label="Accent Color">
-            <Select
-              value={accentColor}
-              onChange={(e) => setAccentColor(e.target.value as AccentColor)}
-            >
-              <option value="indigo">Indigo</option>
-              <option value="emerald">Emerald</option>
-              <option value="cyan">Cyan</option>
-              <option value="amber">Amber</option>
-              <option value="rose">Rose</option>
-            </Select>
-          </Field>
+          <div className="appearance-options sm:col-span-2" role="group" aria-label="Appearance" style={{gridTemplateColumns: '1fr 1fr'}}>
+            <button type="button" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>Dusk</button>
+            <button type="button" aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>Daylight</button>
+          </div>
         </div>
 
         <div className="mt-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-xs text-[var(--text-secondary)] space-y-1.5">
           <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
             <ShieldAlert className="h-4 w-4 text-[var(--warning)]" />
-            Local-First Privacy & Storage Notice
+            Where your data lives
           </div>
           <p>
-            Your records stay in this browser by default. If you enable cloud sync, your records, including journal entries, also sync to your Supabase project. Clearing site data can erase your local copy. Export backups under <strong>System → Data and Backups</strong>.
+            Clearing browser data can erase local records. Export a backup under <strong>System → Data and Backups</strong>. Optional cloud sync copies your records, including journals, to your Supabase project.
           </p>
         </div>
 
+        {error && <p role="alert" className="mt-4 text-sm text-[var(--danger)]">{error}</p>}
         <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-end">
           <Button
-            variant="secondary"
+            variant="primary"
             disabled={submitting}
             onClick={() => finishSetup(false)}
           >
@@ -148,7 +132,7 @@ export function OnboardingModal({ open }: { open: boolean }) {
             Start Clean Workspace
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
             disabled={submitting}
             onClick={() => finishSetup(true)}
           >

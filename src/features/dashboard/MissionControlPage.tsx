@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { TodaySummary } from './TodaySummary';
+import { WeeklySpending } from '@/features/finance/WeeklySpending';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
@@ -121,6 +123,16 @@ export default function MissionControlPage() {
   const [selectedAgendaDay, setSelectedAgendaDay] = useState<string>();
   const [overviewGroup, setOverviewGroup] = useState<OverviewGroup>('Highlights');
 
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setClock(new Date());
+    const interval = window.setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
   const today = todayIso(prefs.timezone);
   const month = currentMonthIso(prefs.timezone);
   const greeting = getTimeGreeting(prefs.timezone);
@@ -788,94 +800,109 @@ export default function MissionControlPage() {
     }
   };
 
+  const classic = !prefs.visualStyle || prefs.visualStyle === 'classic';
+  const weekPicker = (
+    <div className="agenda-week grid grid-cols-7 gap-1 pt-3" aria-label="Choose a day">
+      {weekDates.map((day) => (
+        <button key={day} type="button" onClick={() => setSelectedAgendaDay(day)}
+          aria-label={formatReadableDate(day, { weekday: 'long' })}
+          aria-current={day === today ? 'date' : undefined} aria-pressed={day === agendaDate} aria-controls="home-agenda"
+          className="home-week-day relative flex min-h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 hover:bg-[var(--accent-soft)]">
+          <span className="text-[10px] font-extrabold">{formatReadableDate(day, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
+          <span className="text-base leading-tight font-extrabold tabular-nums">{Number(day.slice(-2))}</span>
+          <span aria-hidden className={cn('absolute bottom-1.5 size-[3px] rounded-full bg-current', !taskDates.has(day) && 'invisible')} />
+        </button>
+      ))}
+    </div>
+  );
+
   const completedTasks = agenda.filter((task) => task.status === 'done').length;
   const plannerUrl = `/planning/daily?date=${agendaDate}`;
 
   return (
     <div>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <section aria-label="Your week" className="home-hero flex min-h-[15.5rem] flex-col justify-between gap-5 rounded-[1.55rem] px-5 py-5 sm:min-h-[18rem] sm:px-8 sm:py-8">
-          <div>
-            <p className="mb-3 text-xs font-extrabold tracking-[0.09em] text-[var(--home-muted)] uppercase">
-              {formatReadableDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: undefined })}
-            </p>
-            <h1 className="home-title max-w-[13ch] break-words text-[clamp(2.5rem,7.2vw,4.5rem)]">
-              {greeting},<br />{prefs.profileName}.
-            </h1>
-          </div>
-          <div className="grid max-w-[29rem] grid-cols-7 gap-1.5 border-t border-[color-mix(in_srgb,var(--home-muted)_25%,transparent)] pt-3" aria-label="Choose a day">
-            {weekDates.map((day) => (
-              <button key={day} type="button" onClick={() => setSelectedAgendaDay(day)}
-                aria-label={formatReadableDate(day, { weekday: 'long' })}
-                aria-current={day === today ? 'date' : undefined} aria-pressed={day === agendaDate} aria-controls="home-agenda"
-                className="home-week-day relative flex min-h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 hover:bg-[var(--home-fold)]">
-                <span className="text-[10px] font-extrabold">{formatReadableDate(day, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
-                <span className="text-base leading-tight font-extrabold tabular-nums">{Number(day.slice(-2))}</span>
-                <span aria-hidden className={cn('absolute bottom-1.5 size-[3px] rounded-full bg-current', !taskDates.has(day) && 'invisible')} />
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <nav aria-label="Daily shortcuts" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:col-span-2 xl:row-start-2">
-          {SHORTCUTS.map(({ label, detail, to, icon: Icon, tone }) => (
-            <Link key={label} to={to} data-tone={tone}
-              className="home-shortcut flex min-h-[4.6rem] min-w-0 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--shadow-card)] transition-colors sm:min-h-[5.2rem] sm:p-3.5">
-              <span className="shortcut-icon grid size-9 shrink-0 place-items-center rounded-xl sm:size-11"><Icon size={19} strokeWidth={1.85} /></span>
-              <span className="min-w-0">
-                <span className="block text-[0.8rem] leading-tight font-extrabold tracking-tight sm:text-sm">{label}</span>
-                <span className="mt-0.5 block text-[11px] leading-tight text-[var(--text-muted)] sm:text-xs">{detail}</span>
-              </span>
-              <ArrowUpRight size={15} className="ml-auto hidden shrink-0 text-[var(--text-muted)] 2xl:block" />
-            </Link>
-          ))}
-        </nav>
-
-        <section id="home-agenda" aria-labelledby="agenda-title" className="flex min-w-0 flex-col rounded-[1.55rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6 xl:col-start-2 xl:row-start-1">
-          <div className="flex items-start justify-between gap-3">
+      <div className={classic ? 'grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]' : 'today-layout'}>
+        {classic ? <>
+          <section aria-label="Your week" className="home-hero flex min-h-[15.5rem] flex-col justify-between gap-5 rounded-[1.55rem] px-5 py-5 sm:min-h-[18rem] sm:px-8 sm:py-8">
             <div>
-              <h2 id="agenda-title" className="text-lg font-extrabold tracking-tight">
-                {agendaDate === today ? 'Today’s agenda' : `${formatReadableDate(agendaDate, { weekday: 'long', year: undefined })}`}
-              </h2>
-              {agenda.length > 0 && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{completedTasks} of {agenda.length} done</p>}
+              <p className="mb-3 text-xs font-extrabold tracking-[0.09em] text-[var(--home-muted)] uppercase">
+                {formatReadableDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: undefined })}
+              </p>
+              <h1 className="home-title max-w-[13ch] break-words text-[clamp(2.5rem,7.2vw,4.5rem)]">
+                {greeting},<br />{prefs.profileName}.
+              </h1>
             </div>
-            <Link to={plannerUrl} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-extrabold text-[var(--accent)] hover:bg-[var(--accent-soft)]">
-              Planner <ArrowUpRight size={14} />
-            </Link>
-          </div>
-          {agenda.length === 0 ? (
-            <div className="mt-4 flex min-h-[8.5rem] flex-1 flex-col items-start justify-center rounded-2xl bg-[var(--bg-elevated)] px-4 py-4">
-              <CalendarClock size={23} strokeWidth={1.6} className="mb-2 text-[var(--accent)]" />
-              <p className="text-sm font-extrabold">Nothing scheduled.</p>
-              <Link to={`${plannerUrl}&new=1`} className="mt-1 flex min-h-9 items-center gap-1 text-xs font-extrabold text-[var(--accent)] hover:underline">
-                <Plus size={14} /> Add a task
+            {weekPicker}
+          </section>
+
+          <nav aria-label="Daily shortcuts" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:col-span-2 xl:row-start-2">
+            {SHORTCUTS.map(({ label, detail, to, icon: Icon, tone }) => (
+              <Link key={label} to={to} data-tone={tone}
+                className="home-shortcut flex min-h-[4.6rem] min-w-0 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--shadow-card)] transition-colors sm:min-h-[5.2rem] sm:p-3.5">
+                <span className="shortcut-icon grid size-9 shrink-0 place-items-center rounded-xl sm:size-11"><Icon size={19} strokeWidth={1.85} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[0.8rem] leading-tight font-extrabold tracking-tight sm:text-sm">{label}</span>
+                  <span className="mt-0.5 block text-[11px] leading-tight text-[var(--text-muted)] sm:text-xs">{detail}</span>
+                </span>
+                <ArrowUpRight size={15} className="ml-auto hidden shrink-0 text-[var(--text-muted)] 2xl:block" />
+              </Link>
+            ))}
+          </nav>
+        </> : (
+          <TodaySummary prefs={prefs} today={today} clock={clock} tasks={tasks} greeting={greeting}
+            studyMinutes={todayStudyMins} transactions={transactions} />
+        )}
+
+        <div className={classic ? 'contents' : 'grid min-w-0 gap-5'}>
+          <section id="home-agenda" aria-labelledby="agenda-title"
+            className={cn('flex min-w-0 flex-col rounded-[1.55rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6', classic && 'xl:col-start-2 xl:row-start-1')}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="agenda-title" className="text-lg font-extrabold tracking-tight">
+                  {agendaDate === today ? 'Today’s agenda' : `${formatReadableDate(agendaDate, { weekday: 'long', year: undefined })}`}
+                </h2>
+                {agenda.length > 0 && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{completedTasks} of {agenda.length} done</p>}
+              </div>
+              <Link to={plannerUrl} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-extrabold text-[var(--accent)] hover:bg-[var(--accent-soft)]">
+                Planner <ArrowUpRight size={14} />
               </Link>
             </div>
-          ) : (
-            <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
-              {agenda.slice(0, 4).map((task) => {
-                const done = task.status === 'done';
-                return (
-                  <li key={task.id} className="flex min-h-11 items-center justify-between gap-2">
-                    <button type="button" aria-pressed={done} onClick={() => void toggleTaskDone(task.id, task.status)}
-                      className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg text-left text-sm font-bold">
-                      {done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
-                        : <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />}
-                      <span className={cn('truncate', done && 'line-through text-[var(--text-muted)]')}>{task.title}</span>
-                    </button>
-                    {task.startTime && (
-                      <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
-                        {task.startTime}{task.endTime ? `–${task.endTime}` : ''}
-                        {task.crossesMidnight && <span aria-label="Ends the next day"> +1</span>}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-              {agenda.length > 4 && <li className="pt-2"><Link to={plannerUrl} className="text-xs font-bold text-[var(--accent)] hover:underline">See all {agenda.length} tasks</Link></li>}
-            </ul>
-          )}
-        </section>
+            {!classic && weekPicker}
+            {agenda.length === 0 ? (
+              <div className="mt-4 flex min-h-[8.5rem] flex-1 flex-col items-start justify-center rounded-2xl bg-[var(--bg-elevated)] px-4 py-4">
+                <CalendarClock size={23} strokeWidth={1.6} className="mb-2 text-[var(--accent)]" />
+                <p className="text-sm font-extrabold">Nothing scheduled.</p>
+                <Link to={`${plannerUrl}&new=1`} className="mt-1 flex min-h-9 items-center gap-1 text-xs font-extrabold text-[var(--accent)] hover:underline">
+                  <Plus size={14} /> Add a task
+                </Link>
+              </div>
+            ) : (
+              <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
+                {agenda.slice(0, 4).map((task) => {
+                  const done = task.status === 'done';
+                  return (
+                    <li key={task.id} className="flex min-h-11 items-center justify-between gap-2">
+                      <button type="button" aria-pressed={done} onClick={() => void toggleTaskDone(task.id, task.status)}
+                        className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg text-left text-sm font-bold">
+                        {done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
+                          : <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />}
+                        <span className={cn('truncate', done && 'line-through text-[var(--text-muted)]')}>{task.title}</span>
+                      </button>
+                      {task.startTime && (
+                        <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
+                          {task.startTime}{task.endTime ? `–${task.endTime}` : ''}
+                          {task.crossesMidnight && <span aria-label="Ends the next day"> +1</span>}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+                {agenda.length > 4 && <li className="pt-2"><Link to={plannerUrl} className="text-xs font-bold text-[var(--accent)] hover:underline">See all {agenda.length} tasks</Link></li>}
+              </ul>
+            )}
+          </section>
+          {!classic && <WeeklySpending today={today} transactions={transactions} currency={prefs.currency} />}
+        </div>
       </div>
 
       <section aria-labelledby="home-overview" className="mt-7 border-t border-[var(--border-subtle)] pt-5 sm:mt-9 sm:pt-6">

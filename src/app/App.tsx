@@ -136,7 +136,10 @@ export function App() {
       const theme = prefs.theme === 'system' ? systemTheme.matches ? 'light' : 'dark' : prefs.theme;
       root.classList.remove('dark', 'light');
       root.classList.add(theme);
-      root.setAttribute('data-accent', prefs.accentColor || 'indigo');
+      root.dataset.style = prefs.visualStyle ?? 'classic';
+      root.dataset.glass = prefs.glassLevel ?? 'subtle';
+      root.dataset.accent = root.dataset.style === 'classic' ? prefs.accentColor : 'indigo';
+      root.toggleAttribute('data-reduce-motion', prefs.reducedMotion);
       const canvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
     };
@@ -144,7 +147,7 @@ export function App() {
     if (prefs.theme !== 'system') return;
     systemTheme.addEventListener('change', applyTheme);
     return () => systemTheme.removeEventListener('change', applyTheme);
-  }, [prefs.theme, prefs.accentColor]);
+  }, [prefs.theme, prefs.accentColor, prefs.visualStyle, prefs.glassLevel, prefs.reducedMotion]);
 
   if (!ready) {
     return (

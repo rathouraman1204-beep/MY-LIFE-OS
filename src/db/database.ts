@@ -69,6 +69,7 @@ export function createDefaultPreferences(): UserPreferences {
     currency: 'INR',
     timezone: 'Asia/Kolkata',
     theme: 'dark',
+    visualStyle: 'dusk',
     accentColor: 'indigo',
     dailyStudyTargetMinutes: 120,
     emergencyFundMonthsTarget: 6,
