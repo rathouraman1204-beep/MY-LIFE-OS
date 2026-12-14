@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -10,6 +11,8 @@ import {
   Grid2X2,
   House,
   Layers3,
+  AlignLeft,
+  ChevronDown,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -68,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const tabsRef = useRef<HTMLElement>(null);
   const { sidebarCollapsed, toggleSidebar, setCommandPaletteOpen, toasts, dismissToast, pushToast } = useAppStore();
-  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add' | 'appearance'; locationKey: string } | null>(null);
+  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add' | 'appearance' | 'section'; locationKey: string } | null>(null);
   const panel = openPanel?.locationKey === location.key ? openPanel.type : null;
   const timer = useTimerStore((s) => s.timer);
   const syncStatus = useSyncStore((s) => s.status);
@@ -84,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isHome = location.pathname === '/';
   const hasSectionTabs = section && section.items.length > 1 && location.pathname !== '/finance/quick-expense';
 
+  const sectionLabel = section?.title === 'FINANCE' ? 'Money' : section?.title.toLowerCase().replace(/^./, c => c.toUpperCase());
   useEffect(() => {
     if (!directAndroid) return;
     const syncWidgets = () => {
@@ -147,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setCommandPaletteOpen(true);
   }
 
-  function showPanel(type: 'more' | 'add' | 'appearance') {
+  function showPanel(type: 'more' | 'add' | 'appearance' | 'section') {
     setOpenPanel({ type, locationKey: location.key });
   }
 
@@ -157,10 +161,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const dockItemClass = 'flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-extrabold text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
-  const dockActiveClass = 'bg-[var(--accent-soft)] text-[var(--accent)]';
+  const dockActiveClass = 'is-active';
+  const marker = <motion.span aria-hidden className="dock-marker" layoutId="dock-marker"
+    transition={{ type: 'spring', stiffness: 440, damping: 34 }} />;
 
   return (
-    <div className="flex min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="app-shell flex min-h-dvh text-[var(--text-primary)]" data-page={location.pathname}>
+      <div className="wallpaper no-print" aria-hidden />
       <aside className={cn(
         'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-rail)] lg:flex',
         sidebarCollapsed ? 'w-[4.5rem]' : 'w-[14rem] xl:w-[15rem]',
@@ -208,22 +215,30 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-topbar sticky top-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-xl">
+        <header className="app-topbar relative z-30">
           <div className="mx-auto flex h-[3.75rem] w-full max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-7 lg:h-[4.25rem]">
-            <Link to="/" aria-label="LIFE OS home" className="flex shrink-0 items-center gap-2 lg:hidden">
-              <span className="brand-mark"><Layers3 size={19} strokeWidth={1.75} /></span>
-              <span className="text-sm font-extrabold tracking-tight">LIFE OS</span>
-            </Link>
+            {hasSectionTabs ? (
+              <button type="button" aria-haspopup="dialog" aria-label={`Browse ${sectionLabel} pages`}
+                className="menu-trigger section-trigger lg:hidden" onClick={() => showPanel('section')}>
+                <span>{sectionLabel}</span><ChevronDown size={17} />
+              </button>
+            ) : (
+              <button type="button" aria-haspopup="dialog" aria-label="Open all pages"
+                className="menu-trigger lg:hidden" onClick={() => showPanel('more')}>
+                <AlignLeft size={21} />
+              </button>
+            )}
             <div className="hidden min-w-0 items-center gap-2 text-xs font-bold lg:flex">
               {hasSectionTabs && <span className="text-[var(--text-muted)]">{section.title.toLowerCase().replace(/^./, (c) => c.toUpperCase())} /</span>}
               <span className="truncate text-sm">{title}</span>
             </div>
-            <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
+            <div className="header-tools flex min-w-0 items-center gap-0.5 sm:gap-2">
               {liveTimerText && (
                 <Link to="/growth/timer" title="Active study timer" className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-2 py-1.5 text-xs font-extrabold text-[var(--accent)]">
                   <Timer size={15} /><span className="tabular-nums">{liveTimerText}</span>
                 </Link>
               )}
+              <div className="header-cluster">
               <button
                 type="button"
                 onClick={openSearch}
@@ -245,6 +260,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : <CloudOff size={18} className={syncStatus === 'error' ? 'text-[var(--danger)]' : undefined} />}
                 <span className="hidden text-xs font-bold xl:inline">{SYNC_STATUS[syncStatus]}</span>
               </Link>
+              </div>
               <button type="button" onClick={() => showPanel('appearance')} aria-label="Change appearance" aria-haspopup="dialog" className={cn(iconButtonClass, 'max-sm:w-10')}>
                 {isHome ? <span className="profile-initial">{prefs.profileName.trim().slice(0, 1).toUpperCase() || 'A'}</span> : <Palette size={18} />}
               </button>
@@ -264,7 +280,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main id="main-content" className="app-main print-container mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-7 sm:pt-7">
           {hasSectionTabs && (
-            <nav ref={tabsRef} aria-label={`${section.title.toLowerCase()} pages`} className="section-tabs no-print -mx-1 mb-6 flex gap-1.5 overflow-x-auto px-1 py-1 sm:mb-7">
+            <nav ref={tabsRef} aria-label={`${section.title.toLowerCase()} pages`} className="section-tabs no-print -mx-1 mb-6 hidden lg:flex gap-1.5 overflow-x-auto px-1 py-1 sm:mb-7">
               {section.items.map((item) => (
                 <NavLink key={item.path} to={item.path} end className={({ isActive }) => cn(
                   'flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-extrabold',
@@ -279,20 +295,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav aria-label="Mobile navigation" className="app-dock no-print fixed z-40 grid grid-cols-5 items-center gap-0.5 rounded-[1.35rem] border border-[var(--border-strong)] p-1.5 backdrop-blur-xl lg:hidden">
           <Link to="/" aria-current={isHome ? 'page' : undefined} className={cn(dockItemClass, isHome && dockActiveClass)}>
-            <House size={19} strokeWidth={isHome ? 2.5 : 1.8} /> Today
+            {isHome && marker}<House size={21} strokeWidth={isHome ? 2.5 : 1.8} /> Today
           </Link>
           <Link to="/finance/transactions" aria-current={isMoney ? 'page' : undefined} className={cn(dockItemClass, isMoney && dockActiveClass)}>
-            <Wallet size={19} strokeWidth={isMoney ? 2.5 : 1.8} /> Money
+            {isMoney && marker}<Wallet size={21} strokeWidth={isMoney ? 2.5 : 1.8} /> Money
           </Link>
           <button type="button" aria-label="Quick add" aria-haspopup="dialog" onClick={() => showPanel('add')} className={cn(dockItemClass, 'cursor-pointer gap-1')}>
             <span className="dock-add grid size-8 place-items-center rounded-[0.7rem] bg-[var(--accent)] text-[var(--accent-foreground)]"><Plus size={20} strokeWidth={2.3} /></span>
             <span className="dock-add-label">Add</span>
           </button>
           <Link to="/work" aria-current={isWork ? 'page' : undefined} className={cn(dockItemClass, isWork && dockActiveClass)}>
-            <Briefcase size={19} strokeWidth={isWork ? 2.5 : 1.8} /> Work
+            {isWork && marker}<Briefcase size={21} strokeWidth={isWork ? 2.5 : 1.8} /> Work
           </Link>
           <button type="button" aria-haspopup="dialog" onClick={() => showPanel('more')} className={cn(dockItemClass, 'cursor-pointer', !isHome && !isMoney && !isWork && dockActiveClass)}>
-            <Grid2X2 size={18} strokeWidth={1.8} /> More
+            {!isHome && !isMoney && !isWork && marker}<Grid2X2 size={20} strokeWidth={1.8} /> More
           </button>
         </nav>
       </div>
@@ -302,7 +318,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Modal>
 
       <Modal open={panel === 'add'} onClose={() => setOpenPanel(null)} title="Quick add" placement="sheet" maxWidthClass="max-w-md">
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="quick-grid">
           {QUICK_ACTIONS.map(({ label, detail, path, icon: Icon, tone }) => (
             <Link key={path} to={path} onClick={() => setOpenPanel(null)} data-tone={tone} className="home-shortcut flex items-center gap-3 rounded-lg px-1.5 py-2.5 hover:bg-[var(--bg-elevated)]">
               <span className="shortcut-icon grid size-10 shrink-0 place-items-center rounded-xl"><Icon size={18} /></span>
@@ -316,11 +332,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </Modal>
 
+      {section && <Modal open={panel === 'section'} onClose={() => setOpenPanel(null)} title={sectionLabel ?? 'Pages'} placement="sheet" maxWidthClass="max-w-md">
+        <nav className="section-menu" aria-label={sectionLabel}>
+          {section.items.map(({ path, label, icon: Icon }) => (
+            <NavLink key={path} to={path} end onClick={() => setOpenPanel(null)}>
+              <Icon size={19} />{label}<ArrowUpRight size={16} />
+            </NavLink>
+          ))}
+        </nav>
+      </Modal>}
+
       <Modal open={panel === 'more'} onClose={() => setOpenPanel(null)} title="All pages" placement="sheet">
         <button type="button" onClick={openSearch} className="mb-4 flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-bold text-[var(--text-secondary)]">
           <Search size={17} /> Search pages
         </button>
-        <div className="space-y-4">
+        <div className="page-menu space-y-4">
           <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Daily pages">
             {PINNED_PAGES.map((path) => {
               const item = ALL_NAV_ITEMS.find((page) => page.path === path);

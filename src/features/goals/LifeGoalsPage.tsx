@@ -232,8 +232,7 @@ export default function LifeGoalsPage() {
   return (
     <div>
       <PageHeader
-        title="Life Goals & Roadmap"
-        subtitle="Connect short-term sprints to long-term financial, educational, and career milestones."
+        title="Goals"
         actions={
           <>
             <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">

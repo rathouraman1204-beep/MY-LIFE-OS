@@ -14,19 +14,6 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
-  const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
-    primary:
-      'bg-[var(--accent)] text-[var(--accent-foreground)] hover:opacity-90 border border-transparent shadow-xs',
-    secondary:
-      'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)]',
-    outline:
-      'bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-[var(--border-strong)]',
-    ghost:
-      'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent',
-    danger:
-      'bg-[var(--danger-soft)] text-[var(--danger)] hover:border-[var(--danger)] border border-transparent',
-  };
-
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
     sm: 'min-h-9 px-3 py-1.5 text-xs rounded-xl gap-1.5 max-sm:min-h-10',
     md: 'min-h-10 px-3.5 py-2 text-sm rounded-xl gap-2 max-sm:min-h-11',
@@ -36,9 +23,10 @@ export function Button({
   return (
     <button
       type={type}
+      data-variant={variant}
       className={cn(
         'inline-flex max-w-full items-center justify-center text-center font-bold leading-tight transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
-        variants[variant],
+        'ui-button',
         sizes[size],
         className,
       )}
@@ -55,7 +43,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'min-w-0 rounded-[1.2rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 shadow-[var(--shadow-card)]',
+        'ui-card min-w-0 p-4 sm:p-5',
         className,
       )}
       {...props}
@@ -77,7 +65,7 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('flex items-start justify-between gap-3 mb-3.5', className)}>
+    <div className={cn('card-heading flex flex-wrap items-start justify-between gap-3 mb-3.5', className)}>
       <div className="min-w-0">
         <h3 className="text-[0.95rem] leading-snug font-extrabold text-[var(--text-primary)] tracking-tight">
           {title}
@@ -110,7 +98,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
+        'ui-badge inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
         styles[variant],
         className,
       )}
@@ -132,7 +120,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block space-y-1.5">
+    <label className="ui-field block min-w-0 space-y-1.5">
       <span className="block text-[0.825rem] font-bold text-[var(--text-secondary)]">{label}</span>
       {children}
       {hint && !error && <span className="block text-xs leading-relaxed text-[var(--text-muted)]">{hint}</span>}
@@ -142,7 +130,7 @@ export function Field({
 }
 
 const inputBase =
-  'min-w-0 w-full min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-2 focus:outline-offset-0 transition-colors';
+  'ui-input min-w-0 max-w-full w-full min-h-11 px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]';
 
 export function Input({ className, ...props }: React.ComponentPropsWithRef<'input'>) {
   return <input className={cn(inputBase, className)} {...props} />;
@@ -173,7 +161,7 @@ export function ProgressBar({
   return (
     <div
       className={cn(
-        'h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]',
+        'ui-progress h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]',
         className,
       )}
     >
@@ -197,7 +185,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl bg-[var(--bg-elevated)] px-5 py-7 text-center">
+    <div className="ui-empty flex flex-col items-center justify-center px-5 py-7 text-center">
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
         {icon}
       </div>
@@ -242,7 +230,7 @@ export function Modal({
       aria-labelledby={titleId}
       className={cn(
         'app-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] overflow-hidden rounded-[1.35rem] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-raised)]',
-        placement === 'sheet' && 'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:rounded-b-none max-sm:border-b-0',
+        placement === 'sheet' && 'dialog-sheet',
         maxWidthClass,
       )}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
@@ -251,7 +239,7 @@ export function Modal({
       }}
     >
       <div className="flex max-h-[min(90dvh,52rem)] flex-col">
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
+        <div className="dialog-title flex items-start justify-between gap-3 px-5 pt-4">
           <div>
             <h2 id={titleId} className="pt-1 text-lg font-extrabold tracking-tight">{title}</h2>
             {description && (
@@ -283,7 +271,7 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+    <div className="page-heading mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7">
       <div className="min-w-0">
         <h1 className="text-[1.65rem] leading-tight tracking-[-0.035em] sm:text-[2rem] font-extrabold text-[var(--text-primary)]">
           {title}
@@ -292,7 +280,7 @@ export function PageHeader({
           <p className="mt-1 max-w-prose text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">{subtitle}</p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -318,7 +306,7 @@ export function KpiCard({
     accent: 'text-[var(--accent)]',
   };
   return (
-    <Card className="p-4">
+    <Card className="kpi p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-[var(--text-secondary)]">{label}</span>
         {icon && <span className="text-[var(--text-muted)]">{icon}</span>}

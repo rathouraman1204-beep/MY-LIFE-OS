@@ -59,14 +59,15 @@ function RouteSkeleton() {
 
 function AnimatedRoutes() {
   const location = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   return (
     <AnimatePresence mode="wait">
       <motion.div
         key={location.pathname}
-        initial={{ opacity: 0, y: 4 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.14 }}
+        exit={{ opacity: 0, transition: { duration: 0.08 } }}
+        transition={{ y: { type: 'spring', stiffness: 420, damping: 34 }, opacity: { duration: 0.16 } }}
       >
         <Suspense fallback={<RouteSkeleton />}>
           <Routes location={location}>

@@ -821,41 +821,12 @@ export default function MissionControlPage() {
 
   return (
     <div>
-      <div className={classic ? 'grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]' : 'today-layout'}>
-        {classic ? <>
-          <section aria-label="Your week" className="home-hero flex min-h-[15.5rem] flex-col justify-between gap-5 rounded-[1.55rem] px-5 py-5 sm:min-h-[18rem] sm:px-8 sm:py-8">
-            <div>
-              <p className="mb-3 text-xs font-extrabold tracking-[0.09em] text-[var(--home-muted)] uppercase">
-                {formatReadableDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: undefined })}
-              </p>
-              <h1 className="home-title max-w-[13ch] break-words text-[clamp(2.5rem,7.2vw,4.5rem)]">
-                {greeting},<br />{prefs.profileName}.
-              </h1>
-            </div>
-            {weekPicker}
-          </section>
-
-          <nav aria-label="Daily shortcuts" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:col-span-2 xl:row-start-2">
-            {SHORTCUTS.map(({ label, detail, to, icon: Icon, tone }) => (
-              <Link key={label} to={to} data-tone={tone}
-                className="home-shortcut flex min-h-[4.6rem] min-w-0 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--shadow-card)] transition-colors sm:min-h-[5.2rem] sm:p-3.5">
-                <span className="shortcut-icon grid size-9 shrink-0 place-items-center rounded-xl sm:size-11"><Icon size={19} strokeWidth={1.85} /></span>
-                <span className="min-w-0">
-                  <span className="block text-[0.8rem] leading-tight font-extrabold tracking-tight sm:text-sm">{label}</span>
-                  <span className="mt-0.5 block text-[11px] leading-tight text-[var(--text-muted)] sm:text-xs">{detail}</span>
-                </span>
-                <ArrowUpRight size={15} className="ml-auto hidden shrink-0 text-[var(--text-muted)] 2xl:block" />
-              </Link>
-            ))}
-          </nav>
-        </> : (
-          <TodaySummary prefs={prefs} today={today} clock={clock} tasks={tasks} greeting={greeting}
-            studyMinutes={todayStudyMins} transactions={transactions} />
-        )}
-
-        <div className={classic ? 'contents' : 'grid min-w-0 gap-5'}>
+      <div className="today-layout">
+        <TodaySummary prefs={prefs} today={today} clock={clock} tasks={tasks} greeting={greeting}
+          studyMinutes={todayStudyMins} transactions={transactions} />
+        <div className="grid min-w-0 gap-4">
           <section id="home-agenda" aria-labelledby="agenda-title"
-            className={cn('flex min-w-0 flex-col rounded-[1.55rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6', classic && 'xl:col-start-2 xl:row-start-1')}>
+            className="ui-card flex min-w-0 flex-col p-4 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="agenda-title" className="text-lg font-extrabold tracking-tight">
@@ -867,7 +838,7 @@ export default function MissionControlPage() {
                 Planner <ArrowUpRight size={14} />
               </Link>
             </div>
-            {!classic && weekPicker}
+            {weekPicker}
             {agenda.length === 0 ? (
               <div className="mt-4 flex min-h-[8.5rem] flex-1 flex-col items-start justify-center rounded-2xl bg-[var(--bg-elevated)] px-4 py-4">
                 <CalendarClock size={23} strokeWidth={1.6} className="mb-2 text-[var(--accent)]" />
@@ -901,10 +872,23 @@ export default function MissionControlPage() {
               </ul>
             )}
           </section>
-          {!classic && <WeeklySpending today={today} transactions={transactions} currency={prefs.currency} />}
+          <WeeklySpending today={today} transactions={transactions} currency={prefs.currency} />
         </div>
       </div>
 
+      {classic && <nav aria-label="Daily shortcuts" className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {SHORTCUTS.map(({ label, detail, to, icon: Icon, tone }) => (
+              <Link key={label} to={to} data-tone={tone}
+                className="home-shortcut flex min-h-[4.6rem] min-w-0 items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--shadow-card)] transition-colors sm:min-h-[5.2rem] sm:p-3.5">
+                <span className="shortcut-icon grid size-9 shrink-0 place-items-center rounded-xl sm:size-11"><Icon size={19} strokeWidth={1.85} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[0.8rem] leading-tight font-extrabold tracking-tight sm:text-sm">{label}</span>
+                  <span className="mt-0.5 block text-[11px] leading-tight text-[var(--text-muted)] sm:text-xs">{detail}</span>
+                </span>
+                <ArrowUpRight size={15} className="ml-auto hidden shrink-0 text-[var(--text-muted)] 2xl:block" />
+              </Link>
+            ))}
+      </nav>}
       <section aria-labelledby="home-overview" className="mt-7 border-t border-[var(--border-subtle)] pt-5 sm:mt-9 sm:pt-6">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="home-overview" className="text-xl font-extrabold tracking-[-0.03em] sm:text-2xl">Overview</h2>

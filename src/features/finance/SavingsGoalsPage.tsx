@@ -135,8 +135,7 @@ export default function SavingsGoalsPage() {
   return (
     <div>
       <PageHeader
-        title="Savings Goals"
-        subtitle="Plan emergency reserves, education funds, hardware upgrades, and long-term milestones."
+        title="Savings goals"
         actions={
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="h-3.5 w-3.5" /> New Savings Goal

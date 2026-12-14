@@ -177,8 +177,8 @@ export default function JournalPage() {
   return (
     <div>
       <PageHeader
-        title="Private Journal & Reflections"
-        subtitle="100% local IndexedDB storage—journal entries never leave your browser."
+        title="Journal"
+        subtitle="Entries sync with your account when cloud sync is on."
         actions={
           <>
             <Badge variant="success">

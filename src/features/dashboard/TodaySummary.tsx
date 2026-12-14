@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, Briefcase, CalendarPlus, Play, Plus, Timer, Wallet } from 'lucide-react';
+import { BookOpen, Briefcase, CalendarPlus, ChevronRight, Clock3, Play, Plus, Timer, Wallet } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '@/db/database';
 import { todaySchedule } from './todaySchedule';
@@ -60,31 +60,31 @@ export function TodaySummary({ prefs, today, clock, tasks, transactions, greetin
     <section aria-label="Today" className="today-summary">
       <div className="today-art">
         <p className="today-date">{formatReadableDate(today, { weekday: 'long', year: undefined })}</p>
-        <h1>{greeting},<br />{prefs.profileName}</h1>
-        <div className="next-up">
-          <div className="min-w-0">
-            <p className="today-date">{active ? timer.status : task ? timeLabel : 'Today'}</p>
-            <h2>{active ? timerTitle : task?.title ?? 'Your day is open'}</h2>
-            {!active && task?.startTime && <p className="mt-1 text-sm font-semibold">{timeRange(task.startTime, task.endTime)}</p>}
-          </div>
-          {active || focusTask ? (
-            <button type="button" onClick={startFocus} className="today-action">
-              {active ? <Timer size={16} /> : <Play size={15} fill="currentColor" />}
-              {active || timer.phase === 'break' ? 'Open timer' : 'Start focus'}
-            </button>
-          ) : (
-            <Link className="today-action" to={task ? '/planning/daily?date=' + task.date : '/planning/daily?new=1'}>
-              <CalendarPlus size={16} /> {task ? 'View in planner' : 'Plan today'}
-            </Link>
-          )}
+        <h1>{greeting},<br /><strong>{prefs.profileName}</strong></h1>
+      </div>
+      <div className="next-up ui-card">
+        <div className="min-w-0">
+          <p className="today-date">{active ? timer.status : task ? timeLabel : 'Today'}</p>
+          <h2>{active ? timerTitle : task?.title ?? 'Your day is open'}</h2>
+          {!active && task?.startTime && <p className="next-time"><Clock3 size={14} />{timeRange(task.startTime, task.endTime)}</p>}
         </div>
+        {active || focusTask ? (
+          <button type="button" onClick={startFocus} className="today-action">
+            {active ? <Timer size={16} /> : <Play size={15} fill="currentColor" />}
+            {active || timer.phase === 'break' ? 'Open timer' : 'Start focus'}
+          </button>
+        ) : (
+          <Link className="today-action" to={task ? '/planning/daily?date=' + task.date : '/planning/daily?new=1'}>
+            <CalendarPlus size={16} /> {task ? 'View in planner' : 'Plan today'}
+          </Link>
+        )}
       </div>
-      <div className="today-details">
-        <Link to={shiftToday || shift ? '/work' : '/work?log=today'}><Briefcase />{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong></Link>
-        <Link to="/finance/transactions"><Wallet />Spent today<strong>{formatMoney(spending, prefs.currency)}</strong></Link>
-        <Link to="/growth/timer"><BookOpen />Study time<strong>{studyMinutes} / {prefs.dailyStudyTargetMinutes} min</strong></Link>
-        <Link className="today-expense" to="/finance/quick-expense"><Plus /> Add expense</Link>
+      <div className="today-details ui-card">
+        <Link to={shiftToday || shift ? '/work' : '/work?log=today'}><span><Briefcase /></span>{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong><ChevronRight size={15} /></Link>
+        <Link to="/finance/transactions"><span><Wallet /></span>Spent today<strong>{formatMoney(spending, prefs.currency)}</strong><ChevronRight size={15} /></Link>
+        <Link to="/growth/timer"><span><BookOpen /></span>Study time<strong>{studyMinutes} / {prefs.dailyStudyTargetMinutes} min</strong><ChevronRight size={15} /></Link>
       </div>
+      <Link className="today-expense" to="/finance/quick-expense"><Plus /> Add expense</Link>
     </section>
   );
 }

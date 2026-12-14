@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronLeft, ChevronRight, Plus, Settings2, Wallet } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, Input, KpiCard, PageHeader } from '@/components/ui';
+import { Button, Card, Input, PageHeader } from '@/components/ui';
 import { db } from '@/db/database';
 import { usePreferences } from '@/db/hooks';
 import { addMonthsIso, formatMonthLabel, formatReadableDate, getDaysInMonth, todayIso } from '@/lib/dates';
@@ -77,6 +77,7 @@ export default function WorkPayPage() {
   const yearPaidLeave = (yearDays ?? []).reduce((sum, entry) => sum + (entry.status === 'paid_leave' ? entry.units : 0), 0);
   const allowance = settings?.annualPaidLeaveDays;
   const remaining = allowance === undefined ? null : allowance - yearPaidLeave;
+  const leaveDays = monthPaidLeave + monthUnpaidLeave;
   const grossPay = Array.from(payByCurrency, ([currency, amount]) => formatMoney(amount, currency));
   const firstWeekday = new Date(`${month}-01T00:00:00Z`).getUTCDay();
   const daysInMonth = getDaysInMonth(month);
@@ -85,11 +86,10 @@ export default function WorkPayPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
-        title="Work & Pay"
-        subtitle="Shifts, leave and pay estimates"
+        title="Work & pay"
         actions={<>
           <Button size="sm" variant="secondary" onClick={() => setShowSettings(true)} disabled={settings === null}>
-            <Settings2 className="h-4 w-4" /> Pay & leave settings
+            <Settings2 className="h-4 w-4" /> Pay settings
           </Button>
           <Button size="sm" onClick={() => { setSelectedMonth(today.slice(0, 7)); setEditDate(today); }}>
             <Plus className="h-4 w-4" /> Log today
@@ -97,25 +97,25 @@ export default function WorkPayPage() {
         </>}
       />
 
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{formatMonthLabel(month)}</h2>
-        <Link to="/system/sync" className="text-right text-xs font-medium text-[var(--text-secondary)] hover:underline">
-          {SYNC_LABELS[syncStatus]}
-        </Link>
-      </div>
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <section aria-label="Estimated gross pay" className="col-span-2 min-w-0 rounded-[1.2rem] border border-[var(--border-subtle)] bg-[var(--tile-work)] p-4 text-[var(--tile-work-ink)] sm:col-span-3 lg:col-span-1">
-          <div className="flex items-center gap-2 text-sm font-extrabold"><Wallet size={16} /> Estimated gross pay</div>
-          <div className="mt-1 break-words text-3xl font-extrabold tracking-tight tabular-nums">{grossPay.length ? grossPay.join(' + ') : (!ready || unpricedDays ? '—' : formatMoney(0, prefs.currency))}</div>
-          <p className="mt-1 text-xs">{unpricedDays ? `${unpricedDays} ${unpricedDays === 1 ? 'day needs' : 'days need'} a rate or shift hours` : 'From logged days'}</p>
+      <Card className="work-balance mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+          <h2>{formatMonthLabel(month)}</h2>
+          <Link to="/system/sync" className="text-[var(--text-secondary)] hover:underline">{SYNC_LABELS[syncStatus]}</Link>
+        </div>
+        <section aria-label="Estimated gross pay" className="mt-4">
+          <div className="flex items-center gap-2 text-sm"><Wallet size={16} />Estimated gross pay</div>
+          <div className="statement-value">{grossPay.length ? grossPay.join(' + ') : (!ready || unpricedDays ? '—' : formatMoney(0, prefs.currency))}</div>
+          {!!unpricedDays && <p className="text-xs">{unpricedDays} {unpricedDays === 1 ? 'day needs' : 'days need'} a rate or shift hours</p>}
         </section>
-        <KpiCard label="Worked days" value={ready ? String(workedDays) : '—'}
-          subtext={`${Math.floor(scheduledMinutes / 60)}h ${scheduledMinutes % 60}m logged`} />
-        <KpiCard label="Leave this month" value={ready ? String(monthPaidLeave + monthUnpaidLeave) : '—'}
-          subtext={`${monthPaidLeave} paid · ${monthUnpaidLeave} unpaid`} />
-        <KpiCard label={`Paid leave left · ${year}`} value={ready && remaining !== null ? String(remaining) : '—'}
-          subtext={allowance === undefined ? `${yearPaidLeave} used · set your allowance` : `${yearPaidLeave} used of ${allowance}`} />
-      </div>
+        <dl className="pay-metrics">
+          <div><dt>Worked</dt><dd>{ready ? workedDays : '—'} {workedDays === 1 ? 'day' : 'days'}</dd>
+            <dd>{Math.floor(scheduledMinutes / 60)}h {scheduledMinutes % 60}m</dd></div>
+          <div><dt>Leave</dt><dd>{ready ? leaveDays : '—'} {leaveDays === 1 ? 'day' : 'days'}</dd>
+            <dd>{monthPaidLeave} paid · {monthUnpaidLeave} unpaid</dd></div>
+          <div><dt>Paid left · {year}</dt><dd>{ready && remaining !== null ? remaining : '—'}</dd>
+            <dd>{yearPaidLeave} used{allowance !== undefined ? ` of ${allowance}` : ''}</dd></div>
+        </dl>
+      </Card>
 
       <div className="grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card className="p-3 sm:p-4">
@@ -130,7 +130,7 @@ export default function WorkPayPage() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <div className="grid grid-cols-7 gap-1 sm:gap-2">
+          <div className="work-grid grid grid-cols-7 gap-1 sm:gap-2">
             {WEEKDAYS.map((day) => <div key={day} className="pb-1 text-center text-[11px] text-[var(--text-muted)]">{day}</div>)}
             {Array.from({ length: firstWeekday }, (_, index) => <div key={`empty-${index}`} aria-hidden />)}
             {Array.from({ length: daysInMonth }, (_, index) => {
@@ -141,7 +141,7 @@ export default function WorkPayPage() {
                 <button key={date} type="button" onClick={() => setEditDate(date)}
                   aria-label={`${formatReadableDate(date)}, ${status?.label ?? 'no entry'}`} aria-current={date === today ? 'date' : undefined}
                   className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center rounded-lg border text-sm font-semibold hover:border-[var(--accent)]',
-                    status?.color ?? 'bg-[var(--bg-surface)] text-[var(--text-primary)]',
+                    status?.color ?? 'text-[var(--text-primary)]',
                     date === today ? 'border-[var(--accent)]' : 'border-[var(--border-subtle)]')}>
                   {index + 1}
                   {status && <span className="max-w-full truncate px-0.5 text-[9px] sm:text-[11px]">{status.short}</span>}

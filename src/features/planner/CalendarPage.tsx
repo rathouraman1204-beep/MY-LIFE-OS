@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Badge, Button, Card, PageHeader } from '@/components/ui';
 import {
@@ -9,12 +9,11 @@ import {
   usePreferences,
   useProjects,
 } from '@/db/hooks';
-import { addMonthsIso, currentMonthIso, formatMonthLabel, getDaysInMonth, todayIso } from '@/lib/dates';
+import { addMonthsIso, currentMonthIso, formatMonthLabel, formatReadableDate, getDaysInMonth, todayIso } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
 export default function CalendarPage() {
   const prefs = usePreferences();
-  const navigate = useNavigate();
   const tasks = usePlannerTasks();
   const goals = useGoals();
   const projects = useProjects();
@@ -63,13 +62,13 @@ export default function CalendarPage() {
   return (
     <div>
       <PageHeader
-        title="Monthly Calendar"
-        subtitle="Unified view of scheduled blocks, EMI due dates, project deadlines, and goal milestones."
+        title="Calendar"
         actions={
           <div className="flex items-center gap-2">
             <Button
               size="sm"
               variant="secondary"
+              aria-label="Previous month"
               onClick={() => setMonth((m) => addMonthsIso(m, -1))}
             >
               <ChevronLeft className="h-4 w-4" />
@@ -80,6 +79,7 @@ export default function CalendarPage() {
             <Button
               size="sm"
               variant="secondary"
+              aria-label="Next month"
               onClick={() => setMonth((m) => addMonthsIso(m, 1))}
             >
               <ChevronRight className="h-4 w-4" />
@@ -95,7 +95,7 @@ export default function CalendarPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+        <div className="month-grid grid grid-cols-7 gap-1 sm:gap-2">
           {gridDays.map((cell, idx) => {
             if (!cell.date) {
               return <div key={idx} className="min-h-[82px] rounded-lg bg-transparent" />;
@@ -103,9 +103,11 @@ export default function CalendarPage() {
             const items = eventsByDate.get(cell.date) ?? [];
             const isToday = cell.date === today;
             return (
-              <div
+              <Link
                 key={cell.date}
-                onClick={() => navigate('/planning/daily')}
+                to={`/planning/daily?date=${cell.date}`}
+                aria-current={isToday ? 'date' : undefined}
+                aria-label={`${formatReadableDate(cell.date)}, ${items.length} events`}
                 className={cn(
                   'min-h-[84px] rounded-lg border p-1.5 cursor-pointer transition-colors hover:border-[var(--border-strong)]',
                   isToday
@@ -145,7 +147,7 @@ export default function CalendarPage() {
                     </div>
                   )}
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>

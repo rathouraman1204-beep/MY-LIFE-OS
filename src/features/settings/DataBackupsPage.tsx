@@ -97,8 +97,7 @@ export default function DataBackupsPage() {
   return (
     <div>
       <PageHeader
-        title="Data, Privacy & Backups"
-        subtitle="Export verified JSON snapshots, restore backups, manage demo data, or reset storage."
+        title="Data & backups"
       />
 
       <div className="space-y-5 max-w-4xl">

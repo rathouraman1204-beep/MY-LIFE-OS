@@ -10,7 +10,6 @@ import {
   EmptyState,
   Field,
   Input,
-  KpiCard,
   Modal,
   PageHeader,
   ProgressBar,
@@ -138,8 +137,7 @@ export default function StudyTimerPage() {
   return (
     <div>
       <PageHeader
-        title="Focus & Study Timer"
-        subtitle="Timestamp-backed Pomodoro & Stopwatch timer that persists cleanly across browser reloads."
+        title="Focus"
         actions={
           <Button
             size="sm"
@@ -151,40 +149,21 @@ export default function StudyTimerPage() {
               setManualOpen(true);
             }}
           >
-            <Plus className="h-3.5 w-3.5" /> Log Manual Session
+            <Plus className="h-3.5 w-3.5" /> Log time
           </Button>
         }
       />
 
       {directAndroid && <PhoneTimerAlerts />}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <KpiCard
-          label="Studied Today"
-          value={`${todayMinutes} mins`}
-          subtext={`Daily target: ${prefs.dailyStudyTargetMinutes}m (${dailyGoalPct}%)`}
-          tone="success"
-        />
-        <KpiCard
-          label="Timer Persistence"
-          value={timer.status === 'idle' ? 'Ready' : timer.status === 'running' ? 'Running (Saved)' : 'Paused (Saved)'}
-          subtext="Calculated via epoch timestamps"
-          tone="accent"
-        />
-        <KpiCard
-          label="Total Logged Sessions"
-          value={String(sessions.length)}
-          subtext="Tracked across all subjects"
-        />
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <Card className="lg:col-span-2">
+        <Card className="focus-panel lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-            <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">
+            <div className="segmented">
               {(['pomodoro', 'stopwatch'] as const).map((m) => (
                 <button
                   key={m}
+                  aria-pressed={timer.mode === m}
                   type="button"
                   disabled={timer.status !== 'idle'}
                   onClick={() =>
@@ -208,7 +187,7 @@ export default function StudyTimerPage() {
             {timer.mode === 'pomodoro' && (
               <div className="flex items-center gap-2 text-xs">
                 <Badge variant={timer.phase === 'focus' ? 'accent' : 'success'}>
-                  {timer.phase === 'focus' ? 'Focus Phase' : 'Break Phase'}
+                  {timer.phase === 'focus' ? 'Focus' : 'Break'}
                 </Badge>
                 <button
                   type="button"
@@ -229,20 +208,25 @@ export default function StudyTimerPage() {
             )}
           </div>
 
-          <div className="py-8 text-center">
-            <div className="font-mono-num text-5xl sm:text-6xl font-semibold tracking-tight text-[var(--text-primary)]">
-              {formatTimerClock(displayMs)}
+          <div className="focus-clock text-center">
+            <div className="focus-dial">
+              <svg viewBox="0 0 220 220" aria-hidden>
+                <circle cx="110" cy="110" r="104" stroke="var(--border-subtle)" />
+                <circle cx="110" cy="110" r="95" stroke="var(--border-strong)" strokeDasharray="1 8.95" />
+                <circle cx="110" cy="110" r="104" stroke="var(--metal)" strokeWidth="4"
+                  strokeLinecap="round" pathLength="100" strokeDasharray="100"
+                  strokeDashoffset={timer.mode === 'pomodoro' && timer.targetDurationMs
+                    ? 100 * (1 - displayMs / timer.targetDurationMs) : 100 - (elapsedMs % 60000) / 600} />
+              </svg>
+              <span>{timer.status === 'idle' ? 'Ready' : timer.status}</span>
+              <strong className="font-mono-num" data-long={displayMs >= 3600000}>{formatTimerClock(displayMs)}</strong>
+              <span>{timer.subjectId ? subjectMap.get(timer.subjectId)?.name : 'Free session'}</span>
             </div>
-            <p className="mt-2 text-xs text-[var(--text-muted)]">
-              {timer.subjectId
-                ? `Subject: ${subjectMap.get(timer.subjectId)?.name ?? 'Selected'}`
-                : 'Add a subject in Learning Centre to link sessions'}
-            </p>
-
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {!timer.subjectId && <p className="text-xs">Choose a subject to save your study time.</p>}
+            <div className="flex flex-wrap justify-center gap-2">
               {timer.status === 'idle' && (
                 <Button size="lg" onClick={() => start()}>
-                  <Play className="h-4 w-4" /> Start {timer.mode === 'pomodoro' ? timer.phase : 'Timer'}
+                  <Play className="h-4 w-4" /> Start {timer.mode === 'pomodoro' ? timer.phase : 'timer'}
                 </Button>
               )}
               {timer.status === 'running' && (
@@ -268,6 +252,10 @@ export default function StudyTimerPage() {
             </div>
           </div>
 
+          <div className="flex flex-wrap justify-between gap-2 pb-4 text-xs font-semibold">
+            <span>Today · {todayMinutes} / {prefs.dailyStudyTargetMinutes} min</span>
+            <span>{sessions.length} {sessions.length === 1 ? 'session' : 'sessions'} in total</span>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[var(--border-subtle)] pt-4">
             <Field label="Subject">
               <Select

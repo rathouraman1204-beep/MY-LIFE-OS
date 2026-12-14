@@ -137,8 +137,8 @@ export default function HabitsPage() {
   return (
     <div>
       <PageHeader
-        title="Habit Management"
-        subtitle="Built around sustainable consistency—rest days preserve streaks without burnout."
+        title="Habits"
+        subtitle="Rest days keep your streaks intact."
         actions={
           <>
             <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer mr-2">
@@ -156,7 +156,7 @@ export default function HabitsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-3 mb-5">
         <KpiCard
           label="Today's Habits"
           value={`${completedToday} / ${activeHabits.length}`}
@@ -169,11 +169,6 @@ export default function HabitsPage() {
           value={`${avgWeeklyPct}%`}
           subtext="Average across active habits"
           tone="accent"
-        />
-        <KpiCard
-          label="Sustainable Design"
-          value="Rest-Safe"
-          subtext="Use 'Rest Day' to protect streaks thoughtfully"
         />
       </div>
 

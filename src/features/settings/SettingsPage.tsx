@@ -76,13 +76,15 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader
-        title="Settings & Personalization"
-        subtitle="Manage your profile, appearance and daily targets."
+        title="Settings"
       />
 
       <form onSubmit={handleSave} className="space-y-5 max-w-4xl">
         <Card>
-          <CardHeader title="Profile & Regional" subtitle="Localization and personal identity" />
+          <div className="mb-5 flex items-center gap-3">
+            <span className="profile-initial">{profileName.trim()[0]?.toUpperCase() || 'A'}</span>
+            <h2 className="text-lg font-semibold">Your profile</h2>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Profile Name">
               <Input

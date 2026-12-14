@@ -33,6 +33,7 @@ import {
   getWeekBounds,
   timeToMinutes,
   todayIso,
+  formatReadableDate,
 } from '@/lib/dates';
 import { cn, generateId } from '@/lib/utils';
 import { useAppStore } from '@/stores/useAppStore';
@@ -210,8 +211,7 @@ export default function DailyPlannerPage() {
   return (
     <div>
       <PageHeader
-        title="Daily & Weekly Planner"
-        subtitle="Time-block tasks, study sessions, and overnight shifts crossing midnight with overlap detection."
+        title="Planner"
         actions={
           <>
             <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">
@@ -318,7 +318,7 @@ export default function DailyPlannerPage() {
       ) : (
         <Card>
           <CardHeader
-            title={`Schedule for ${selectedDate}`}
+            title={formatReadableDate(selectedDate, { weekday: 'long', year: undefined })}
             subtitle={`${dayTasks.filter((t) => t.status === 'done').length}/${dayTasks.length} completed`}
           />
           <div className="space-y-2.5">
@@ -333,7 +333,7 @@ export default function DailyPlannerPage() {
                 <div
                   key={task.id}
                   className={cn(
-                    'flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5',
+                    'schedule-entry flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3',
                     hasConflict
                       ? 'border-[var(--warning)] bg-[var(--warning-soft)]/40'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]',
@@ -343,7 +343,9 @@ export default function DailyPlannerPage() {
                     <button
                       type="button"
                       onClick={() => toggleStatus(task)}
-                      className="mt-0.5 cursor-pointer"
+                      aria-label={`Toggle ${task.title}`}
+                      aria-pressed={task.status === 'done'}
+                      className="task-toggle"
                     >
                       {task.status === 'done' ? (
                         <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
@@ -385,7 +387,7 @@ export default function DailyPlannerPage() {
                       <div className="mt-1 text-[11px] text-[var(--text-muted)] flex flex-wrap gap-3">
                         {task.startTime && (
                           <span className="font-mono-num">
-                            {task.startTime} → {task.endTime} ({dur})
+                            {task.startTime}{task.endTime && ` → ${task.endTime} (${dur})`}
                           </span>
                         )}
                         <span>{task.category}</span>

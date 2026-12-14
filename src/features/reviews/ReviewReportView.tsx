@@ -14,7 +14,7 @@ import {
   useSubjects,
   useTransactions,
 } from '@/db/hooks';
-import { formatDateInTz } from '@/lib/dates';
+import { formatDateInTz, formatReadableDate } from '@/lib/dates';
 import { formatMoney, sumMinor } from '@/lib/money';
 
 export function ReviewReportView({
@@ -127,12 +127,12 @@ export function ReviewReportView({
     <div>
       <PageHeader
         title={periodLabel}
-        subtitle={`Window: ${startIso} to ${endIso} · ${prefs.profileName}`}
+        subtitle={`${formatReadableDate(startIso, { year: undefined })} – ${formatReadableDate(endIso)} · ${prefs.profileName}`}
         actions={
           <div className="no-print flex flex-wrap items-center gap-2">
             {controls}
             <Button size="sm" variant="secondary" onClick={() => window.print()}>
-              <Printer className="h-3.5 w-3.5" /> Export / Print Report
+              <Printer className="h-3.5 w-3.5" /> Export or print
             </Button>
           </div>
         }

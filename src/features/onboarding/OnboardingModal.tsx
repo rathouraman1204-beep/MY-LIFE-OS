@@ -61,7 +61,7 @@ export function OnboardingModal({ open }: { open: boolean }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-xl rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="onboarding w-full max-w-xl rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="welcome-art" data-style={theme === 'light' ? 'daylight' : 'dusk'}>
           <h1 className="text-2xl font-extrabold tracking-tight">Welcome to LIFE OS</h1>
           <p className="mt-1 text-sm font-semibold">Set up your daily workspace.</p>

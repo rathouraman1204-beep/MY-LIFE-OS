@@ -145,8 +145,7 @@ export default function EmiDebtPage() {
   return (
     <div>
       <PageHeader
-        title="EMI & Debt Management"
-        subtitle="Track loan installments, payment schedules, and extra repayment savings without fabricated math."
+        title="EMI & debt"
         actions={
           <Button size="sm" onClick={() => setModalOpen(true)}>
             <Plus className="h-3.5 w-3.5" /> Add Loan / EMI

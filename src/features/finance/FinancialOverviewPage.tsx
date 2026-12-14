@@ -90,8 +90,8 @@ export default function FinancialOverviewPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
-        <section aria-label="Total account balance" className="col-span-2 min-w-0 rounded-[1.35rem] border border-[var(--border-subtle)] bg-[var(--tile-expense)] p-5 text-[var(--tile-expense-ink)] xl:col-span-1">
+      <div className="account-summary mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <section aria-label="Total account balance" className="ui-card col-span-2 min-w-0 p-5 xl:col-span-1">
           <div className="flex items-center gap-2 text-sm font-extrabold"><Wallet size={17} /> Total balance</div>
           <div className="mt-2 break-words text-[2rem] font-extrabold tracking-[-0.04em] tabular-nums">{formatMoney(totalLiquidityMinor, prefs.currency)}</div>
           <Link to="/finance/accounts" className="inline-flex min-h-9 items-center gap-1 text-xs font-extrabold hover:underline">
@@ -120,7 +120,7 @@ export default function FinancialOverviewPage() {
           tone="danger"
         />
         <KpiCard
-          label="Monthly EMI Commitments"
+          label="Monthly EMI"
           value={formatMoney(monthlyEmiMinor, prefs.currency)}
           subtext={`${loans.length} active debt records`}
           icon={<CreditCard className="h-4 w-4" />}

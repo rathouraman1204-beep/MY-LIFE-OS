@@ -303,7 +303,7 @@ export default function TransactionsPage() {
   return (
     <div>
       <PageHeader
-        title="Transactions"
+        title="Money"
         actions={
           <>
             <Button size="sm" className="max-sm:h-11" onClick={() => navigate('/finance/quick-expense')}>
@@ -315,16 +315,18 @@ export default function TransactionsPage() {
               disabled={activeAccounts.length === 0}
               onClick={() => openCreateModal('expense')}
             >
-              <Plus className="h-3.5 w-3.5" /> Add Transaction
+              <Plus className="h-3.5 w-3.5" /> Transaction
             </Button>
           </>
         }
       />
 
-      <Card className="mb-4 p-4 sm:p-5">
+      <Card className="money-balance mb-4 p-4 sm:p-5">
         <h2 className="mb-3 text-xs font-extrabold text-[var(--text-secondary)]">
           {formatMonthLabel(filterMonth || currentMonthIso(prefs.timezone))}
         </h2>
+        <p className="text-sm font-medium">Net cash flow</p>
+        <div className="statement-value mb-4">{formatMoney(monthFlow.surplusMinor, prefs.currency)}</div>
         <dl className="grid grid-cols-2 divide-x divide-[var(--border-subtle)]">
           <div className="min-w-0 pr-2 sm:pr-4">
             <dt className="text-xs font-bold text-[var(--text-secondary)]">Income received</dt>
@@ -342,13 +344,10 @@ export default function TransactionsPage() {
             </dd>
           </div>
         </dl>
-      </Card>
-
-      {prefs.visualStyle && prefs.visualStyle !== 'classic' && filterMonth === currentMonthIso(prefs.timezone) && (
-        <div className="mb-4">
+        {filterMonth === currentMonthIso(prefs.timezone) && (
           <WeeklySpending today={todayIso(prefs.timezone)} transactions={transactions} currency={prefs.currency} />
-        </div>
-      )}
+        )}
+      </Card>
 
       {/* Filters Bar */}
       <Card className="mb-4 p-3 sm:p-4">

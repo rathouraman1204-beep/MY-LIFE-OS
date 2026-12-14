@@ -103,8 +103,7 @@ export default function FinancialAnalyticsPage() {
   return (
     <div>
       <PageHeader
-        title="Financial Analytics"
-        subtitle="Cash flow history, savings rate, category distribution, and emergency runway."
+        title="Analytics"
         actions={
           <Select
             value={String(monthsBack)}

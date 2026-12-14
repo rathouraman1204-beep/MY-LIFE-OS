@@ -121,8 +121,8 @@ export default function QuickExpensePage() {
       <Link to="/finance/transactions" className="mb-2 inline-flex min-h-9 items-center gap-0.5 text-xs font-extrabold text-[var(--accent)] hover:underline">
         <ChevronLeft size={16} /> Transactions
       </Link>
-      <PageHeader title="Quick Expense" />
-      <Card>
+      <PageHeader title="Quick expense" />
+      <Card className="expense-entry">
         {accounts === undefined ? (
           <p role="status" className="text-sm text-[var(--text-secondary)]">Loading accounts…</p>
         ) : accounts.length === 0 ? (
@@ -143,7 +143,7 @@ export default function QuickExpensePage() {
                   placeholder="0.00"
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
-                  className="h-16 border-transparent bg-[var(--tile-expense)] text-[1.85rem] font-extrabold tabular-nums tracking-tight text-[var(--tile-expense-ink)] sm:text-[1.85rem]"
+                  className="expense-amount tabular-nums"
                 />
               </Field>
 
@@ -156,7 +156,7 @@ export default function QuickExpensePage() {
                     className="min-h-15 flex-col gap-1 text-xs"
                     onClick={() => setCategory(option)}
                   >
-                    <option.icon size={17} strokeWidth={1.75} /> {option.label}
+                    <option.icon size={22} strokeWidth={1.75} /> {option.label}
                   </Button>
                 ))}
               </div>

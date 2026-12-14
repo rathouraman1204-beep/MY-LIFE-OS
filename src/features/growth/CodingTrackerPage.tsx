@@ -119,8 +119,7 @@ export default function CodingTrackerPage() {
   return (
     <div>
       <PageHeader
-        title="Coding Progress Tracker"
-        subtitle="Track programming languages, courses, coding drills, and portfolio readiness."
+        title="Coding"
         actions={
           <Button size="sm" onClick={() => openModal()}>
             <Plus className="h-3.5 w-3.5" /> Add Skill / Course

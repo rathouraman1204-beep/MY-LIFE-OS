@@ -258,8 +258,7 @@ export default function LearningCentrePage() {
   return (
     <div>
       <PageHeader
-        title="Learning Centre & Roadmaps"
-        subtitle="Structure subjects into chapters, topics, and subtopics with constructive analytics."
+        title="Learning"
         actions={
           <>
             <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">

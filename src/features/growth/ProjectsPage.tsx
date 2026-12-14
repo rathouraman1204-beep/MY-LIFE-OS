@@ -121,8 +121,7 @@ export default function ProjectsPage() {
   return (
     <div>
       <PageHeader
-        title="Projects Kanban Board"
-        subtitle="Manage engineering and portfolio projects from Idea through Completed."
+        title="Projects"
         actions={
           <Button size="sm" onClick={() => openModal()}>
             <Plus className="h-3.5 w-3.5" /> New Project
@@ -144,7 +143,7 @@ export default function ProjectsPage() {
             return (
               <div
                 key={col.id}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-3"
+                className="ui-card p-3 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

@@ -121,13 +121,13 @@ export default function SimulatorPage() {
   return (
     <div>
       <PageHeader
-        title="What-If Financial Simulator"
-        subtitle="Explore salary changes, expense cuts, and extra EMI prepayments safely—without modifying any stored records."
+        title="What if?"
+        subtitle="Explore changes without editing your records."
         actions={
           <>
-            <Badge variant="accent">Read-Only Sandbox</Badge>
+            <Badge variant="accent">Preview</Badge>
             <Button size="sm" variant="secondary" onClick={resetControls}>
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Variables
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
             </Button>
           </>
         }
@@ -251,7 +251,7 @@ export default function SimulatorPage() {
             title="Baseline vs. Simulated Wealth Trajectory"
             subtitle={`Cumulative liquid balance over ${monthsHorizon} months`}
           />
-          <div className="h-80 w-full">
+          <div className="h-80 w-full min-w-0 overflow-clip">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />

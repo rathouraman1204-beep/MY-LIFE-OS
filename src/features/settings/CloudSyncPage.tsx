@@ -127,8 +127,7 @@ export default function CloudSyncPage() {
   return (
     <div>
       <PageHeader
-        title="Cloud Sync & Mobile Phone Setup"
-        subtitle="Use LIFE OS on your phone and PC with real-time Supabase sync and offline IndexedDB speed."
+        title="Cloud sync"
         actions={statusBadge()}
       />
 

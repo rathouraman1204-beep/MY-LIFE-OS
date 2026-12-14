@@ -117,8 +117,7 @@ export default function BudgetsPage() {
   return (
     <div>
       <PageHeader
-        title="Budget Management"
-        subtitle="Plan monthly limits, track category utilization, and calculate safe daily allowances."
+        title="Budgets"
         actions={
           <>
             <Input

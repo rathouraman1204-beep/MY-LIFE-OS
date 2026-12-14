@@ -222,8 +222,7 @@ export default function AccountsPage() {
   return (
     <div>
       <PageHeader
-        title="Financial Accounts"
-        subtitle="Manage bank, cash, savings, and credit accounts with live calculated balances."
+        title="Accounts"
         actions={
           <>
             <Button
