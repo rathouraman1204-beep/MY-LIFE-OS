@@ -8,6 +8,9 @@ import { AuthService } from '@backend/modules/auth/authService';
 export interface PushDeliveryResult {
   delivered: boolean;
   invalidToken?: boolean;
+  retryable?: boolean;
+  providerMessageId?: string;
+  providerStatus?: string;
   errorCode?: string;
 }
 
@@ -19,18 +22,24 @@ export interface PushProviderAdapter {
 export class MockPushAdapter implements PushProviderAdapter {
   public readonly sent: Array<{ channel: string; title: string; deepLink: string }> = [];
   public failInvalidTokens = new Set<string>();
+  public failTransientTokens = new Set<string>();
 
-  async sendFcm(token: string, title: string, body: string, deepLink: string): Promise<PushDeliveryResult> {
+  async sendFcm(token: string, title: string, _body: string, deepLink: string): Promise<PushDeliveryResult> {
     if (this.failInvalidTokens.has(token)) {
-      return { delivered: false, invalidToken: true, errorCode: 'UNREGISTERED' };
+      return { delivered: false, invalidToken: true, errorCode: 'UNREGISTERED', providerStatus: 'unregistered' };
     }
+    if (this.failTransientTokens.has(token)) {
+      return { delivered: false, retryable: true, errorCode: 'UNAVAILABLE', providerStatus: '503' };
+    }
+    const id = `mock-fcm-${Date.now()}`;
     this.sent.push({ channel: 'fcm', title, deepLink });
-    return { delivered: true };
+    return { delivered: true, providerMessageId: id, providerStatus: 'accepted' };
   }
 
   async sendWebPush(_sub: Record<string, unknown>, title: string, _body: string, deepLink: string): Promise<PushDeliveryResult> {
+    const id = `mock-wp-${Date.now()}`;
     this.sent.push({ channel: 'web_push', title, deepLink });
-    return { delivered: true };
+    return { delivered: true, providerMessageId: id, providerStatus: 'accepted' };
   }
 }
 
@@ -79,6 +88,13 @@ export class NotificationsService {
     return updated;
   }
 
+  public listNotifications(ctx: AuthContext): ScheduledNotificationRow[] {
+    const authed = this.auth.authorize(ctx);
+    return Array.from(this.store.scheduledNotifications.values())
+      .filter((n) => n.userId === authed.userId)
+      .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
+  }
+
   public scheduleNotification(
     ctx: AuthContext,
     input: {
@@ -93,7 +109,6 @@ export class NotificationsService {
   ): { notification: ScheduledNotificationRow; deduplicated: boolean } {
     const authed = this.auth.authorize(ctx);
 
-    // Duplicate prevention
     if (input.dedupeKey) {
       const existing = Array.from(this.store.scheduledNotifications.values()).find(
         (n) =>
@@ -158,18 +173,27 @@ export class NotificationsService {
     return row;
   }
 
+  /**
+   * Dispatches due notifications using provider delivery checks.
+   * NEVER marks a notification as 'sent' unless a push provider explicitly accepted it,
+   * or schedules exponential backoff retry / failure when all devices reject.
+   */
   public async dispatchDueNotifications(nowIso = new Date().toISOString()): Promise<{
     sentCount: number;
+    retryScheduledCount: number;
+    failedCount: number;
     suppressedQuietCount: number;
     tokensDeactivated: number;
   }> {
     const nowMs = Date.parse(nowIso);
     let sentCount = 0;
+    let retryScheduledCount = 0;
+    let failedCount = 0;
     let suppressedQuietCount = 0;
     let tokensDeactivated = 0;
 
     for (const row of this.store.scheduledNotifications.values()) {
-      if (row.status !== 'pending' && row.status !== 'snoozed') continue;
+      if (row.status !== 'pending' && row.status !== 'snoozed' && row.status !== 'queued') continue;
       if (Date.parse(row.scheduledFor) > nowMs) continue;
 
       const pref = this.getPreference(
@@ -195,33 +219,61 @@ export class NotificationsService {
       }
 
       const devices = Array.from(this.store.devices.values()).filter(
-        (d) => d.userId === row.userId && d.isActive,
+        (d) => d.userId === row.userId && d.isActive && (d.hasFcmToken || d.hasWebPush),
       );
 
+      if (devices.length === 0) {
+        row.attemptCount += 1;
+        row.status = row.attemptCount >= 3 ? 'failed' : 'queued';
+        if (row.status === 'failed') failedCount += 1;
+        else retryScheduledCount += 1;
+        continue;
+      }
+
+      let acceptedCount = 0;
+      let anyRetryable = false;
+
       for (const dev of devices) {
+        const bodyText = pref.lockScreenPrivacy === 'redacted' ? 'New LIFE OS update' : row.body;
         if (dev.hasFcmToken) {
-          const res = await this.pushAdapter.sendFcm(
-            `fcm:${dev.id}`,
-            row.title,
-            pref.lockScreenPrivacy === 'redacted' ? 'New LIFE OS update' : row.body,
-            row.deepLink,
-          );
-          if (res.invalidToken) {
+          const res = await this.pushAdapter.sendFcm(`fcm:${dev.id}`, row.title, bodyText, row.deepLink);
+          if (res.delivered) acceptedCount += 1;
+          else if (res.invalidToken) {
             dev.hasFcmToken = false;
-            dev.isActive = false;
+            if (!dev.hasWebPush) dev.isActive = false;
             tokensDeactivated += 1;
+          } else if (res.retryable) {
+            anyRetryable = true;
           }
         }
         if (dev.hasWebPush) {
-          await this.pushAdapter.sendWebPush({}, row.title, row.body, row.deepLink);
+          const res = await this.pushAdapter.sendWebPush({}, row.title, bodyText, row.deepLink);
+          if (res.delivered) acceptedCount += 1;
+          else if (res.invalidToken) {
+            dev.hasWebPush = false;
+            if (!dev.hasFcmToken) dev.isActive = false;
+            tokensDeactivated += 1;
+          } else if (res.retryable) {
+            anyRetryable = true;
+          }
         }
       }
 
       row.attemptCount += 1;
-      row.status = 'sent';
-      sentCount += 1;
+      if (acceptedCount > 0) {
+        row.status = 'sent';
+        sentCount += 1;
+      } else if (anyRetryable && row.attemptCount < 3) {
+        const backoffMs = 5 ** (row.attemptCount - 1) * 60_000;
+        row.scheduledFor = new Date(nowMs + backoffMs).toISOString();
+        row.status = 'queued';
+        retryScheduledCount += 1;
+      } else {
+        row.status = 'failed';
+        failedCount += 1;
+      }
     }
 
-    return { sentCount, suppressedQuietCount, tokensDeactivated };
+    return { sentCount, retryScheduledCount, failedCount, suppressedQuietCount, tokensDeactivated };
   }
 }
