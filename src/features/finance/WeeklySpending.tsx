@@ -11,19 +11,7 @@ interface WeeklySpendingProps {
 
 export function WeeklySpending({ today, transactions, currency }: WeeklySpendingProps) {
   const [selection, setSelection] = useState<string>();
-  const days = useMemo(() => {
-    const totals = new Map<string, number>();
-    const first = addDaysIso(today, -6);
-    for (const tx of transactions) {
-      if (tx.type === 'expense' && tx.date >= first && tx.date <= today) {
-        totals.set(tx.date, (totals.get(tx.date) ?? 0) + tx.amountMinor);
-      }
-    }
-    return Array.from({ length: 7 }, (_, index) => {
-      const date = addDaysIso(first, index);
-      return { date, amount: totals.get(date) ?? 0 };
-    });
-  }, [transactions, today]);
+  const days = useExpenseWeek(transactions, today);
   const peak = Math.max(1, ...days.map(day => day.amount));
   const current = days.find(day => day.date === selection) ?? days[6]!;
 
@@ -48,4 +36,20 @@ export function WeeklySpending({ today, transactions, currency }: WeeklySpending
       </div>
     </section>
   );
+}
+
+export function useExpenseWeek(transactions: Transaction[], today: string) {
+  return useMemo(() => {
+    const totals = new Map<string, number>();
+    const first = addDaysIso(today, -6);
+    for (const tx of transactions) {
+      if (tx.type === 'expense' && tx.date >= first && tx.date <= today) {
+        totals.set(tx.date, (totals.get(tx.date) ?? 0) + tx.amountMinor);
+      }
+    }
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = addDaysIso(first, index);
+      return { date, amount: totals.get(date) ?? 0 };
+    });
+  }, [transactions, today]);
 }

@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, Briefcase, CalendarPlus, ChevronRight, Clock3, Play, Plus, Timer, Wallet } from 'lucide-react';
+import { ArrowUpRight, Briefcase, CalendarPlus, ChevronRight, Clock3, Maximize2, Play, Plus, Timer, Wallet } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '@/db/database';
 import { todaySchedule } from './todaySchedule';
 import { addDaysIso, formatReadableDate } from '@/lib/dates';
-import { formatMoney, sumMinor } from '@/lib/money';
+import { useExpenseWeek } from '@/features/finance/WeeklySpending';
+import { formatMoney } from '@/lib/money';
 import { useTimerStore } from '@/stores/useTimerStore';
 import type { PlannerTask, Transaction, UserPreferences } from '@/types/domain';
 
@@ -46,21 +47,30 @@ export function TodaySummary({ prefs, today, clock, tasks, transactions, greetin
     ? timeRange(shiftToday.startTime, shiftToday.endTime) || workLabels.worked
     : shiftToday && workLabels[shiftToday.status];
   const workText = logged || timeRange(shift?.startTime, shift?.endTime) || 'Log today';
-  const spending = sumMinor(transactions.filter(t => t.type === 'expense' && t.date === today).map(t => t.amountMinor));
+  const days = useExpenseWeek(transactions, today);
+  const spending = days[6]!.amount;
+  const peak = Math.max(1, ...days.map(day => day.amount));
+  const studyPct = Math.min(100, Math.round(100 * studyMinutes / Math.max(1, prefs.dailyStudyTargetMinutes)));
+  const [hour, minutes] = time.split(':');
+  const period = Number(hour) >= 12 ? 'PM' : 'AM';
+  const display = `${Number(hour) % 12 || 12}:${minutes}`;
   const active = timer.status !== 'idle';
   const focusTask = task?.blockType === 'study';
   const timerTitle = timer.mode === 'stopwatch' ? 'Stopwatch' : timer.phase === 'focus' ? 'Focus timer' : 'Break timer';
   const timeLabel = inProgress ? 'Now' : 'Next up';
   const startFocus = () => {
     if (!active && timer.phase === 'focus') void start();
-    navigate('/growth/timer');
+    navigate('/growth/timer?view=ambient');
   };
 
   return (
     <section aria-label="Today" className="today-summary">
-      <div className="today-art">
-        <p className="today-date">{formatReadableDate(today, { weekday: 'long', year: undefined })}</p>
-        <h1>{greeting},<br /><strong>{prefs.profileName}</strong></h1>
+      <div className="day-sky">
+        <h1>{greeting}, {prefs.profileName}</h1>
+        <Link className="sky-clock" to="/growth/timer?view=ambient" aria-label={`${display} ${period} · Open full-screen focus`}>
+          <time dateTime={time}>{display}</time><span>{period}<Maximize2 size={13} /></span>
+        </Link>
+        <p>{formatReadableDate(today, { weekday: 'long', month: 'long', year: undefined })}</p>
       </div>
       <div className="next-up ui-card">
         <div className="min-w-0">
@@ -79,12 +89,38 @@ export function TodaySummary({ prefs, today, clock, tasks, transactions, greetin
           </Link>
         )}
       </div>
-      <div className="today-details ui-card">
-        <Link to={shiftToday || shift ? '/work' : '/work?log=today'}><span><Briefcase /></span>{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong><ChevronRight size={15} /></Link>
-        <Link to="/finance/transactions"><span><Wallet /></span>Spent today<strong>{formatMoney(spending, prefs.currency)}</strong><ChevronRight size={15} /></Link>
-        <Link to="/growth/timer"><span><BookOpen /></span>Study time<strong>{studyMinutes} / {prefs.dailyStudyTargetMinutes} min</strong><ChevronRight size={15} /></Link>
+      <div className="today-details">
+        <section className="spend-glance ui-card">
+          <Link to="/finance/transactions">
+            <span className="glance-label"><Wallet size={16} /> Spent today</span>
+            <strong>{formatMoney(spending, prefs.currency)}</strong>
+            <div className="micro-bars" aria-label="Expenses over the last seven days">
+              {days.map(day => (
+                <span key={day.date} title={formatReadableDate(day.date) + ' · ' + formatMoney(day.amount, prefs.currency)}
+                  style={{ height: day.amount ? Math.max(4, 34 * day.amount / peak) : 2 }} />
+              ))}
+            </div>
+          </Link>
+          <Link className="today-expense" aria-label="Add expense" title="Add expense" to="/finance/quick-expense"><Plus size={19} /></Link>
+        </section>
+        <Link className="study-glance ui-card" to="/growth/timer">
+          <span className="glance-label"><Timer size={16} /> Study time <ArrowUpRight size={15} /></span>
+          <div className="study-target">
+            <div><strong>{studyMinutes}<small>m</small></strong><p>of {prefs.dailyStudyTargetMinutes} min</p></div>
+            <span className="study-orbit">
+              <svg viewBox="0 0 60 60" aria-hidden>
+                <circle cx="30" cy="30" r="26" stroke="var(--border-subtle)" />
+                <circle cx="30" cy="30" r="26" stroke="currentColor" strokeLinecap="round"
+                  pathLength="100" strokeDasharray="100" strokeDashoffset={100 - studyPct} />
+              </svg>
+              {studyPct}%
+            </span>
+          </div>
+        </Link>
+        <Link className="work-glance ui-card" to={shiftToday || shift ? '/work' : '/work?log=today'}>
+          <Briefcase size={18} />{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong><ChevronRight size={15} />
+        </Link>
       </div>
-      <Link className="today-expense" to="/finance/quick-expense"><Plus /> Add expense</Link>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { MobileDock, EditDock } from './MobileDock';
+import { ExpenseCapture } from './ExpenseCapture';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -8,8 +9,7 @@ import {
   CalendarDays,
   Cloud,
   CloudOff,
-  Grid2X2,
-  House,
+  SlidersHorizontal,
   Layers3,
   AlignLeft,
   ChevronDown,
@@ -21,7 +21,6 @@ import {
   RefreshCw,
   Search,
   Timer,
-  Wallet,
   X,
 } from 'lucide-react';
 import { ALL_NAV_ITEMS, NAV_SECTIONS } from './navigation';
@@ -71,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const tabsRef = useRef<HTMLElement>(null);
   const { sidebarCollapsed, toggleSidebar, setCommandPaletteOpen, toasts, dismissToast, pushToast } = useAppStore();
-  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add' | 'appearance' | 'section'; locationKey: string } | null>(null);
+  const [openPanel, setOpenPanel] = useState<{ type: 'more' | 'add' | 'appearance' | 'section' | 'dock'; locationKey: string } | null>(null);
   const panel = openPanel?.locationKey === location.key ? openPanel.type : null;
   const timer = useTimerStore((s) => s.timer);
   const syncStatus = useSyncStore((s) => s.status);
@@ -82,8 +81,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const section = NAV_SECTIONS.find((group) => group.items.some((item) => item.path === location.pathname))
     ?? (location.pathname.startsWith('/finance/') ? NAV_SECTIONS.find((group) => group.title === 'FINANCE') : undefined);
   const title = location.pathname === '/' ? 'Today' : currentItem?.label ?? 'Quick Expense';
-  const isMoney = location.pathname.startsWith('/finance/');
-  const isWork = location.pathname === '/work';
   const isHome = location.pathname === '/';
   const hasSectionTabs = section && section.items.length > 1 && location.pathname !== '/finance/quick-expense';
 
@@ -151,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setCommandPaletteOpen(true);
   }
 
-  function showPanel(type: 'more' | 'add' | 'appearance' | 'section') {
+  function showPanel(type: 'more' | 'add' | 'appearance' | 'section' | 'dock') {
     setOpenPanel({ type, locationKey: location.key });
   }
 
@@ -159,11 +156,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     await clearDemoData();
     pushToast({ title: 'Demo data removed', variant: 'success' });
   }
-
-  const dockItemClass = 'flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-extrabold text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
-  const dockActiveClass = 'is-active';
-  const marker = <motion.span aria-hidden className="dock-marker" layoutId="dock-marker"
-    transition={{ type: 'spring', stiffness: 440, damping: 34 }} />;
 
   return (
     <div className="app-shell flex min-h-dvh text-[var(--text-primary)]" data-page={location.pathname}>
@@ -239,27 +231,27 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               )}
               <div className="header-cluster">
-              <button
-                type="button"
-                onClick={openSearch}
-                aria-label="Search or jump to a page"
-                className={cn(iconButtonClass, 'lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--bg-surface)] lg:px-3')}
-              >
-                <Search size={18} />
-                <span className="hidden text-xs font-bold lg:inline">Search</span>
-                <kbd className="hidden rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] lg:inline">Ctrl K</kbd>
-              </button>
-              <Link
-                to="/system/sync"
-                aria-label={`Cloud status: ${SYNC_STATUS[syncStatus]}${syncPending ? `, ${syncPending} queued` : ''}`}
-                title={SYNC_STATUS[syncStatus]}
-                className={cn(iconButtonClass, 'max-sm:w-10 lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:px-2.5')}
-              >
-                {syncStatus === 'syncing' ? <RefreshCw size={18} className="motion-safe:animate-spin" />
-                  : syncStatus === 'synced' ? <Cloud size={18} className="text-[var(--success)]" />
-                    : <CloudOff size={18} className={syncStatus === 'error' ? 'text-[var(--danger)]' : undefined} />}
-                <span className="hidden text-xs font-bold xl:inline">{SYNC_STATUS[syncStatus]}</span>
-              </Link>
+                <button
+                  type="button"
+                  onClick={openSearch}
+                  aria-label="Search or jump to a page"
+                  className={cn(iconButtonClass, 'lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--bg-surface)] lg:px-3')}
+                >
+                  <Search size={18} />
+                  <span className="hidden text-xs font-bold lg:inline">Search</span>
+                  <kbd className="hidden rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] lg:inline">Ctrl K</kbd>
+                </button>
+                <Link
+                  to="/system/sync"
+                  aria-label={`Cloud status: ${SYNC_STATUS[syncStatus]}${syncPending ? `, ${syncPending} queued` : ''}`}
+                  title={SYNC_STATUS[syncStatus]}
+                  className={cn(iconButtonClass, 'max-sm:w-10 lg:flex lg:h-9 lg:w-auto lg:gap-2 lg:px-2.5')}
+                >
+                  {syncStatus === 'syncing' ? <RefreshCw size={18} className="motion-safe:animate-spin" />
+                    : syncStatus === 'synced' ? <Cloud size={18} className="text-[var(--success)]" />
+                      : <CloudOff size={18} className={syncStatus === 'error' ? 'text-[var(--danger)]' : undefined} />}
+                  <span className="hidden text-xs font-bold xl:inline">{SYNC_STATUS[syncStatus]}</span>
+                </Link>
               </div>
               <button type="button" onClick={() => showPanel('appearance')} aria-label="Change appearance" aria-haspopup="dialog" className={cn(iconButtonClass, 'max-sm:w-10')}>
                 {isHome ? <span className="profile-initial">{prefs.profileName.trim().slice(0, 1).toUpperCase() || 'A'}</span> : <Palette size={18} />}
@@ -293,24 +285,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
 
-        <nav aria-label="Mobile navigation" className="app-dock no-print fixed z-40 grid grid-cols-5 items-center gap-0.5 rounded-[1.35rem] border border-[var(--border-strong)] p-1.5 backdrop-blur-xl lg:hidden">
-          <Link to="/" aria-current={isHome ? 'page' : undefined} className={cn(dockItemClass, isHome && dockActiveClass)}>
-            {isHome && marker}<House size={21} strokeWidth={isHome ? 2.5 : 1.8} /> Today
-          </Link>
-          <Link to="/finance/transactions" aria-current={isMoney ? 'page' : undefined} className={cn(dockItemClass, isMoney && dockActiveClass)}>
-            {isMoney && marker}<Wallet size={21} strokeWidth={isMoney ? 2.5 : 1.8} /> Money
-          </Link>
-          <button type="button" aria-label="Quick add" aria-haspopup="dialog" onClick={() => showPanel('add')} className={cn(dockItemClass, 'cursor-pointer gap-1')}>
-            <span className="dock-add grid size-8 place-items-center rounded-[0.7rem] bg-[var(--accent)] text-[var(--accent-foreground)]"><Plus size={20} strokeWidth={2.3} /></span>
-            <span className="dock-add-label">Add</span>
-          </button>
-          <Link to="/work" aria-current={isWork ? 'page' : undefined} className={cn(dockItemClass, isWork && dockActiveClass)}>
-            {isWork && marker}<Briefcase size={21} strokeWidth={isWork ? 2.5 : 1.8} /> Work
-          </Link>
-          <button type="button" aria-haspopup="dialog" onClick={() => showPanel('more')} className={cn(dockItemClass, 'cursor-pointer', !isHome && !isMoney && !isWork && dockActiveClass)}>
-            {!isHome && !isMoney && !isWork && marker}<Grid2X2 size={20} strokeWidth={1.8} /> More
-          </button>
-        </nav>
+        <MobileDock shortcuts={prefs.mobileShortcuts} onAdd={() => showPanel('add')} onMore={() => showPanel('more')} />
       </div>
 
       <Modal open={panel === 'appearance'} onClose={() => setOpenPanel(null)} title="Appearance" placement="sheet" maxWidthClass="max-w-md">
@@ -318,18 +293,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Modal>
 
       <Modal open={panel === 'add'} onClose={() => setOpenPanel(null)} title="Quick add" placement="sheet" maxWidthClass="max-w-md">
-        <div className="quick-grid">
-          {QUICK_ACTIONS.map(({ label, detail, path, icon: Icon, tone }) => (
-            <Link key={path} to={path} onClick={() => setOpenPanel(null)} data-tone={tone} className="home-shortcut flex items-center gap-3 rounded-lg px-1.5 py-2.5 hover:bg-[var(--bg-elevated)]">
-              <span className="shortcut-icon grid size-10 shrink-0 place-items-center rounded-xl"><Icon size={18} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold">{label}</span>
-                <span className="block text-xs text-[var(--text-secondary)]">{detail}</span>
-              </span>
-              <ArrowUpRight size={15} className="text-[var(--text-muted)]" />
-            </Link>
-          ))}
-        </div>
+        <ExpenseCapture currency={prefs.currency} onSaved={() => setOpenPanel(null)}>
+          <div className="quick-grid">
+            {QUICK_ACTIONS.map(({ label, detail, path, icon: Icon, tone }) => (
+              <Link key={path} to={path} onClick={() => setOpenPanel(null)} data-tone={tone} className="home-shortcut flex items-center gap-3 rounded-lg px-1.5 py-2.5 hover:bg-[var(--bg-elevated)]">
+                <span className="shortcut-icon grid size-10 shrink-0 place-items-center rounded-xl"><Icon size={18} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-extrabold">{label}</span>
+                  <span className="block text-xs text-[var(--text-secondary)]">{detail}</span>
+                </span>
+                <ArrowUpRight size={15} className="text-[var(--text-muted)]" />
+              </Link>
+            ))}
+          </div>
+        </ExpenseCapture>
       </Modal>
 
       {section && <Modal open={panel === 'section'} onClose={() => setOpenPanel(null)} title={sectionLabel ?? 'Pages'} placement="sheet" maxWidthClass="max-w-md">
@@ -342,10 +319,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </Modal>}
 
+      <Modal open={panel === 'dock'} onClose={() => setOpenPanel(null)} title="Edit shortcuts" placement="sheet" maxWidthClass="max-w-md">
+        <EditDock shortcuts={prefs.mobileShortcuts} close={() => setOpenPanel(null)} />
+      </Modal>
+
       <Modal open={panel === 'more'} onClose={() => setOpenPanel(null)} title="All pages" placement="sheet">
-        <button type="button" onClick={openSearch} className="mb-4 flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-bold text-[var(--text-secondary)]">
-          <Search size={17} /> Search pages
-        </button>
+        <div className="mb-4 flex gap-2">
+          <button type="button" onClick={openSearch} className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-bold text-[var(--text-secondary)]">
+            <Search size={17} /> Search pages
+          </button>
+          <Button size="sm" variant="secondary" onClick={() => showPanel('dock')}><SlidersHorizontal size={16} /> Edit shortcuts</Button>
+        </div>
         <div className="page-menu space-y-4">
           <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Daily pages">
             {PINNED_PAGES.map((path) => {

@@ -5,6 +5,7 @@ import { usePreferences } from '@/db/hooks';
 import type { ThemeMode, UserPreferences, VisualStyle } from '@/types/domain';
 
 const styles = [
+  { id: 'orbit', label: 'Orbit', mode: 'dark' },
   { id: 'dusk', label: 'Dusk', mode: 'dark' },
   { id: 'iron', label: 'Iron Man', mode: 'dark' },
   { id: 'daylight', label: 'Daylight', mode: 'light' },
@@ -42,14 +43,14 @@ export function Appearance() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Visual style">
+      <div className="style-choices grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Visual style">
         {styles.map(({ id, label, mode }) => (
           <button type="button" key={id} className="style-option" aria-pressed={current === id}
             onClick={() => chooseStyle(id, mode)}>
             <span className="style-preview" data-style={id}>
               {current === id && <span className="style-check"><Check size={14} strokeWidth={3} /></span>}
             </span>
-            {label}
+            <span className="style-name">{label}</span>
           </button>
         ))}
       </div>

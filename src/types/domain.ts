@@ -1,5 +1,5 @@
 export type ThemeMode = 'dark' | 'light' | 'system';
-export type VisualStyle = 'classic' | 'dusk' | 'iron' | 'daylight' | 'graphite' | 'sage';
+export type VisualStyle = 'orbit' | 'classic' | 'dusk' | 'iron' | 'daylight' | 'graphite' | 'sage';
 export type AccentColor = 'indigo' | 'emerald' | 'amber' | 'cyan' | 'rose';
 
 export type DashboardWidgetId =
@@ -31,6 +31,7 @@ export interface UserPreferences {
   timezone: string;
   theme: ThemeMode;
   visualStyle?: VisualStyle;
+  mobileShortcuts?: [string, string];
   classicTheme?: ThemeMode;
   glassLevel?: 'off' | 'subtle' | 'medium' | 'high';
   accentColor: AccentColor;

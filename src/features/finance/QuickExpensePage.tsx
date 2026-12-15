@@ -9,6 +9,7 @@ import { formatDateInTz } from '@/lib/dates';
 import { parseToMinor } from '@/lib/money';
 import { generateId } from '@/lib/utils';
 import { useAppStore } from '@/stores/useAppStore';
+import type { ExpenseDraft } from './expenseText';
 import { transactionSchema } from '@/types/schemas';
 
 const LAST_ACCOUNT_KEY = 'life_os_quick_expense_account';
@@ -19,20 +20,41 @@ const CATEGORIES = [
 ] as const;
 
 export default function QuickExpensePage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const presetParam = searchParams.get('preset');
+  return (
+    <div className="mx-auto max-w-md">
+      <Link to="/finance/transactions" className="mb-2 inline-flex min-h-9 items-center gap-0.5 text-xs font-extrabold text-[var(--accent)] hover:underline">
+        <ChevronLeft size={16} /> Transactions
+      </Link>
+      <PageHeader title="Quick expense" />
+      <Card className="expense-entry">
+        <ExpenseForm preset={presetParam} onSaved={(date) => navigate(`/finance/transactions?month=${date.slice(0, 7)}`, { replace: true })} />
+      </Card>
+    </div>
+  );
+}
+
+interface ExpenseFormProps {
+  draft?: ExpenseDraft;
+  preset?: string | null;
+  onSaved: (date: string) => void;
+}
+
+export function ExpenseForm({ draft, preset, onSaved }: ExpenseFormProps) {
+  const presetParam = draft?.category ?? preset;
   const prefs = usePreferences();
   const accounts = useLiveQuery(() =>
     db.accounts.filter((account) => !account.isArchived).sortBy('createdAt'),
   );
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const presetParam = searchParams.get('preset');
   const initialCategory =
     CATEGORIES.find((item) => item.label.toLowerCase() === presetParam?.toLowerCase()) ??
     CATEGORIES[2];
   const pushToast = useAppStore((s) => s.pushToast);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(draft?.amount ?? '');
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(initialCategory);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(draft?.note ?? '');
   const [date, setDate] = useState('');
   const [preferredAccountId, setPreferredAccountId] = useState(() => {
     try {
@@ -108,7 +130,7 @@ export default function QuickExpensePage() {
       }
 
       pushToast({ title: 'Expense saved', variant: 'success' });
-      navigate(`/finance/transactions?month=${expenseDate.slice(0, 7)}`, { replace: true });
+      onSaved(expenseDate);
     } catch {
       setError('Could not save the expense. Try again.');
     } finally {
@@ -117,86 +139,76 @@ export default function QuickExpensePage() {
   };
 
   return (
-    <div className="mx-auto max-w-md">
-      <Link to="/finance/transactions" className="mb-2 inline-flex min-h-9 items-center gap-0.5 text-xs font-extrabold text-[var(--accent)] hover:underline">
-        <ChevronLeft size={16} /> Transactions
-      </Link>
-      <PageHeader title="Quick expense" />
-      <Card className="expense-entry">
-        {accounts === undefined ? (
-          <p role="status" className="text-sm text-[var(--text-secondary)]">Loading accounts…</p>
-        ) : accounts.length === 0 ? (
-          <div className="space-y-3">
-            <p className="text-sm text-[var(--text-secondary)]">Add an account to record where your payment came from.</p>
-            <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)]" to="/finance/accounts">
-              Go to Accounts
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSave}>
-            <fieldset disabled={saving} className="space-y-4">
-              <Field label={`Amount (${prefs.currency})`}>
+    <>
+      {accounts === undefined ? (
+        <p role="status" className="text-sm text-[var(--text-secondary)]">Loading accounts…</p>
+      ) : accounts.length === 0 ? (
+        <div className="space-y-3">
+          <p className="text-sm text-[var(--text-secondary)]">Add an account to record where your payment came from.</p>
+          <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)]" to="/finance/accounts">
+            Go to Accounts
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSave}>
+          <fieldset disabled={saving} className="space-y-4">
+            <Field label={`Amount (${prefs.currency})`}>
+              <Input
+                autoFocus={!draft}
+                required
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                className="expense-amount tabular-nums"
+              />
+            </Field>
+            <div role="group" aria-label="Category" className="grid grid-cols-3 gap-2">
+              {CATEGORIES.map((option) => (
+                <Button
+                  key={option.label}
+                  aria-pressed={category === option}
+                  variant={category === option ? 'primary' : 'secondary'}
+                  className="min-h-15 flex-col gap-1 text-xs"
+                  onClick={() => setCategory(option)}
+                >
+                  <option.icon size={22} strokeWidth={1.75} /> {option.label}
+                </Button>
+              ))}
+            </div>
+            <Field label="Note (optional)">
+              <Textarea
+                rows={2}
+                maxLength={500}
+                placeholder="e.g. Lunch or bike refill"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Account">
+                <Select value={accountId} onChange={(event) => setPreferredAccountId(event.target.value)}>
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>{account.name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Date">
                 <Input
-                  autoFocus
                   required
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                  className="expense-amount tabular-nums"
+                  type="date"
+                  value={date || formatDateInTz(new Date(), prefs.timezone)}
+                  onChange={(event) => setDate(event.target.value)}
                 />
               </Field>
-
-              <div role="group" aria-label="Category" className="grid grid-cols-3 gap-2">
-                {CATEGORIES.map((option) => (
-                  <Button
-                    key={option.label}
-                    aria-pressed={category === option}
-                    variant={category === option ? 'primary' : 'secondary'}
-                    className="min-h-15 flex-col gap-1 text-xs"
-                    onClick={() => setCategory(option)}
-                  >
-                    <option.icon size={22} strokeWidth={1.75} /> {option.label}
-                  </Button>
-                ))}
-              </div>
-
-              <Field label="Note (optional)">
-                <Textarea
-                  rows={2}
-                  maxLength={500}
-                  placeholder="e.g. Lunch or bike refill"
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Account">
-                  <Select value={accountId} onChange={(event) => setPreferredAccountId(event.target.value)}>
-                    {accounts.map((account) => (
-                      <option key={account.id} value={account.id}>{account.name}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Date">
-                  <Input
-                    required
-                    type="date"
-                    value={date || formatDateInTz(new Date(), prefs.timezone)}
-                    onChange={(event) => setDate(event.target.value)}
-                  />
-                </Field>
-              </div>
-
-              {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
-              <Button type="submit" className="h-11 w-full">
-                {saving ? 'Saving…' : 'Save Expense'}
-              </Button>
-            </fieldset>
-          </form>
-        )}
-      </Card>
-    </div>
+            </div>
+            {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+            <Button type="submit" className="h-11 w-full">
+              {saving ? 'Saving…' : 'Save Expense'}
+            </Button>
+          </fieldset>
+        </form>
+      )}
+    </>
   );
 }

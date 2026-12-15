@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import App from './app/App';
 import './index.css';
 import './appearance.css';
+import './today.css';
 
 if (!directAndroid && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

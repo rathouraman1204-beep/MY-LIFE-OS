@@ -125,11 +125,16 @@ export default function MissionControlPage() {
 
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
-    const tick = () => setClock(new Date());
-    const interval = window.setInterval(tick, 60_000);
+    let timeout: number;
+    function tick() {
+      window.clearTimeout(timeout);
+      setClock(new Date());
+      timeout = window.setTimeout(tick, 60_000 - Date.now() % 60_000);
+    }
+    tick();
     document.addEventListener('visibilitychange', tick);
     return () => {
-      window.clearInterval(interval);
+      window.clearTimeout(timeout);
       document.removeEventListener('visibilitychange', tick);
     };
   }, []);

@@ -1,7 +1,8 @@
 import { directAndroid } from '@/lib/androidTimers';
 import { PhoneTimerAlerts } from './PhoneTimerAlerts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Maximize2, Minimize2, CheckCircle2, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -26,6 +27,21 @@ import { useTimerStore } from '@/stores/useTimerStore';
 
 export default function StudyTimerPage() {
   const prefs = usePreferences();
+  const [params, setParams] = useSearchParams();
+  const ambient = params.get('view') === 'ambient';
+  const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const setAmbient = (open: boolean) => {
+    const next = new URLSearchParams(params);
+    if (open) next.set('view', 'ambient');
+    else next.delete('view');
+    setParams(next, { replace: true });
+  };
+  useEffect(() => {
+    if (!ambient) return;
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [ambient]);
   const subjects = useSubjects();
   const nodes = useLearningNodes();
   const sessions = useStudySessions();
@@ -79,6 +95,7 @@ export default function StudyTimerPage() {
 
   const handleComplete = async () => {
     const saved = await completeAndLogSession();
+    if (ambient) setAmbient(false);
     if (saved) {
       pushToast({
         title: `Logged ${saved.durationMinutes}m study session`,
@@ -134,11 +151,70 @@ export default function StudyTimerPage() {
     pushToast({ title: 'Study session deleted', variant: 'default' });
   };
 
+  const clockPanel = (
+    <div className="focus-clock text-center">
+      <div className="focus-dial" data-state={timer.status}>
+        <svg viewBox="0 0 220 220" aria-hidden>
+          <circle cx="110" cy="110" r="104" stroke="var(--border-subtle)" />
+          <circle cx="110" cy="110" r="95" stroke="var(--border-strong)" strokeDasharray="1 8.95" />
+          <circle cx="110" cy="110" r="104" stroke="var(--metal)" strokeWidth="4"
+            strokeLinecap="round" pathLength="100" strokeDasharray="100"
+            strokeDashoffset={timer.mode === 'pomodoro' && timer.targetDurationMs
+              ? 100 * (1 - displayMs / timer.targetDurationMs) : 100 - (elapsedMs % 60000) / 600} />
+        </svg>
+        <span>{timer.status === 'idle' ? 'Ready' : timer.status}</span>
+        <strong className="font-mono-num" data-long={displayMs >= 3600000}>{formatTimerClock(displayMs)}</strong>
+        <span>{timer.subjectId ? subjectMap.get(timer.subjectId)?.name : 'Free session'}</span>
+      </div>
+      {!timer.subjectId && <p className="text-xs">Choose a subject to save your study time.</p>}
+      {ambient && timer.status === 'idle' && timer.mode === 'pomodoro' && timer.phase === 'focus' && (
+        <div className="duration-presets" role="group" aria-label="Focus duration">
+          {Array.from(new Set([15, 25, 50, timer.focusMinutes])).sort((a, b) => a - b).map(minutes => (
+            <button key={minutes} aria-pressed={timer.focusMinutes === minutes}
+              onClick={() => void setConfig({ focusMinutes: minutes, targetDurationMs: minutes * 60_000 })}>
+              {minutes} min
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap justify-center gap-2">
+        {timer.status === 'idle' && (
+          <Button size="lg" onClick={() => start()}>
+            <Play className="h-4 w-4" /> Start {timer.mode === 'pomodoro' ? timer.phase : 'timer'}
+          </Button>
+        )}
+        {timer.status === 'running' && (
+          <Button size="lg" variant="secondary" onClick={() => pause()}>
+            <Pause className="h-4 w-4" /> Pause
+          </Button>
+        )}
+        {timer.status === 'paused' && (
+          <Button size="lg" onClick={() => resume()}>
+            <Play className="h-4 w-4" /> Resume
+          </Button>
+        )}
+        {timer.status !== 'idle' && (
+          <>
+            <Button size="lg" variant="primary" onClick={handleComplete}>
+              <CheckCircle2 className="h-4 w-4" /> Finish & Log
+            </Button>
+            <Button size="lg" variant="ghost" onClick={() => reset()}>
+              <RotateCcw className="h-4 w-4" /> Reset
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div>
       <PageHeader
         title="Focus"
-        actions={
+        actions={<>
+          <Button size="sm" variant="secondary" aria-label="Open full-screen focus" onClick={() => setAmbient(true)}>
+            <Maximize2 size={16} />
+          </Button>
           <Button
             size="sm"
             variant="secondary"
@@ -151,7 +227,7 @@ export default function StudyTimerPage() {
           >
             <Plus className="h-3.5 w-3.5" /> Log time
           </Button>
-        }
+        </>}
       />
 
       {directAndroid && <PhoneTimerAlerts />}
@@ -208,49 +284,19 @@ export default function StudyTimerPage() {
             )}
           </div>
 
-          <div className="focus-clock text-center">
-            <div className="focus-dial">
-              <svg viewBox="0 0 220 220" aria-hidden>
-                <circle cx="110" cy="110" r="104" stroke="var(--border-subtle)" />
-                <circle cx="110" cy="110" r="95" stroke="var(--border-strong)" strokeDasharray="1 8.95" />
-                <circle cx="110" cy="110" r="104" stroke="var(--metal)" strokeWidth="4"
-                  strokeLinecap="round" pathLength="100" strokeDasharray="100"
-                  strokeDashoffset={timer.mode === 'pomodoro' && timer.targetDurationMs
-                    ? 100 * (1 - displayMs / timer.targetDurationMs) : 100 - (elapsedMs % 60000) / 600} />
-              </svg>
-              <span>{timer.status === 'idle' ? 'Ready' : timer.status}</span>
-              <strong className="font-mono-num" data-long={displayMs >= 3600000}>{formatTimerClock(displayMs)}</strong>
-              <span>{timer.subjectId ? subjectMap.get(timer.subjectId)?.name : 'Free session'}</span>
-            </div>
-            {!timer.subjectId && <p className="text-xs">Choose a subject to save your study time.</p>}
-            <div className="flex flex-wrap justify-center gap-2">
-              {timer.status === 'idle' && (
-                <Button size="lg" onClick={() => start()}>
-                  <Play className="h-4 w-4" /> Start {timer.mode === 'pomodoro' ? timer.phase : 'timer'}
-                </Button>
-              )}
-              {timer.status === 'running' && (
-                <Button size="lg" variant="secondary" onClick={() => pause()}>
-                  <Pause className="h-4 w-4" /> Pause
-                </Button>
-              )}
-              {timer.status === 'paused' && (
-                <Button size="lg" onClick={() => resume()}>
-                  <Play className="h-4 w-4" /> Resume
-                </Button>
-              )}
-              {timer.status !== 'idle' && (
-                <>
-                  <Button size="lg" variant="primary" onClick={handleComplete}>
-                    <CheckCircle2 className="h-4 w-4" /> Finish & Log
-                  </Button>
-                  <Button size="lg" variant="ghost" onClick={() => reset()}>
-                    <RotateCcw className="h-4 w-4" /> Reset
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
+          {ambient ? (
+            <dialog ref={dialogRef} aria-label="Full-screen focus" className="ambient-view"
+              onCancel={event => { event.preventDefault(); setAmbient(false); }}>
+              <div className="ambient-space">
+                <div className="ambient-heading">
+                  <span>{timer.mode === 'stopwatch' ? 'Stopwatch' : timer.phase === 'focus' ? 'Focus' : 'Break'}</span>
+                  <button aria-label="Exit full-screen focus" onClick={() => setAmbient(false)}><Minimize2 size={19} /></button>
+                </div>
+                {clockPanel}
+                <button className="ambient-settings" onClick={() => setAmbient(false)}>Timer settings</button>
+              </div>
+            </dialog>
+          ) : clockPanel}
 
           <div className="flex flex-wrap justify-between gap-2 pb-4 text-xs font-semibold">
             <span>Today · {todayMinutes} / {prefs.dailyStudyTargetMinutes} min</span>
