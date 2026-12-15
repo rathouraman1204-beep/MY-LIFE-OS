@@ -70,6 +70,18 @@ self.addEventListener('push', (event) => {
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const placePrompt = event.notification.data?.placePrompt;
+  if (placePrompt) {
+    event.waitUntil((async () => {
+      const clients = await self.clients.matchAll({type: 'window'});
+      const target = clients.find(c => c.focused) || clients[0];
+      if (!target) return self.clients.openWindow('/');
+      await target.focus();
+      // No URL or network request can confirm attendance.
+      target.postMessage({placePrompt, action: event.action});
+    })());
+    return;
+  }
   const url = new URL(event.notification.data?.path || '/', self.location.origin);
   if (url.origin !== self.location.origin) return;
   event.waitUntil((async () => {

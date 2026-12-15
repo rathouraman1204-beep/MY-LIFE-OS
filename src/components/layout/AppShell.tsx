@@ -26,6 +26,7 @@ import { Button, Modal } from '@/components/ui';
 import { useAppStore } from '@/stores/useAppStore';
 import { Nexus } from '@/features/assistant/Nexus';
 import { PhoneMonitor } from '@/sync/phone';
+import { PlacePrompts } from '@/features/settings/PlacePrompts';
 import { useTimerStore } from '@/stores/useTimerStore';
 import { usePreferences, useBudgets, useHabits, usePlannerTasks, useTransactions } from '@/db/hooks';
 import { Appearance } from '@/features/settings/Appearance';
@@ -570,6 +571,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Modal>
 
       <PhoneMonitor />
+      <PlacePrompts tasks={tasks} timezone={prefs.timezone} />
       {nexus && <Nexus close={() => setNexus(false)} />}
       <div
         className="app-toasts fixed right-0 z-50 flex w-full max-w-sm flex-col gap-2 px-4 pointer-events-none"

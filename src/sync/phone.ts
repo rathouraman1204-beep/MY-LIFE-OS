@@ -1,29 +1,29 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { distance, homeKey, readHome, type Place, type PlaceKind } from './places';
 import { cloud, deviceId, registerDevice } from './cloud';
 import { getSupabaseClient } from './supabaseClient';
 import { useSyncStore } from '@/stores/useSyncStore';
 import { useTimerStore } from '@/stores/useTimerStore';
-import { directAndroid } from '@/lib/androidTimers';
+import { androidCommand, directAndroid } from '@/lib/androidTimers';
 
-type Site = { id: string; latitude: number; longitude: number; radius_meters: number; name: string };
+type Site = Place & { name: string };
 const siteKey = 'life-workplace-v2';
 const timerKey = 'life-timer-notification';
-export const usePhone = create<{ site: Site | null; message: string; push: boolean }>(() => ({
+export const usePhone = create<{
+  site: Site | null;
+  home: Place | null;
+  locationMessage: string;
+  message: string;
+  push: boolean;
+}>(() => ({
   site: null,
+  home: null,
+  locationMessage: '',
   message: '',
   push: localStorage.getItem('life-push') === 'on',
 }));
 
-export function distance(a: Pick<Site, 'latitude' | 'longitude'>, b: Pick<Site, 'latitude' | 'longitude'>) {
-  const rad = Math.PI / 180;
-  const h =
-    Math.sin(((b.latitude - a.latitude) * rad) / 2) ** 2 +
-    Math.cos(a.latitude * rad) *
-      Math.cos(b.latitude * rad) *
-      Math.sin(((b.longitude - a.longitude) * rad) / 2) ** 2;
-  return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 export async function setPush(enable: boolean) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
     throw Error('Use the installed Chrome app for Web Push.');
@@ -51,8 +51,30 @@ export async function setPush(enable: boolean) {
   usePhone.setState({ push: enable });
 }
 
-export async function saveSite(position: GeolocationCoordinates) {
+export function waitingForWorkplace() {
+  return !!localStorage.getItem(siteKey) && !usePhone.getState().site;
+}
+
+export async function saveSite(position: GeolocationCoordinates, kind: PlaceKind = 'work') {
+  const owner = useSyncStore.getState().userId;
+  if (!owner) throw Error('Sign in to save a place.');
+  if (waitingForWorkplace())
+    throw Error('Waiting for your saved workplace. Check your connection and reopen Life OS.');
+  const other = kind === 'home' ? usePhone.getState().site : readHome(owner);
+  if (other && distance(other, position) <= other.radius_meters + 150)
+    throw Error('Home and work must be more than 300 m apart.');
   if (position.accuracy > 100) throw Error('GPS accuracy is too low. Move outside and try again.');
+  if (kind === 'home') {
+    const home = {
+      id: crypto.randomUUID(),
+      latitude: position.latitude,
+      longitude: position.longitude,
+      radius_meters: 150,
+    };
+    localStorage.setItem(homeKey(owner), JSON.stringify(home));
+    usePhone.setState({ home, locationMessage: '' });
+    return;
+  }
   const site = await cloud<Site>('/work/geofence', {
     name: 'Work',
     latitude: position.latitude,
@@ -62,9 +84,16 @@ export async function saveSite(position: GeolocationCoordinates) {
     geofenceEnabled: true,
   });
   localStorage.setItem(siteKey, site.id);
-  usePhone.setState({ site, message: 'Waiting for an accurate GPS reading.' });
+  usePhone.setState({ site, locationMessage: 'Waiting for an accurate GPS reading.' });
 }
-export async function removeSite() {
+export async function removeSite(kind: PlaceKind = 'work') {
+  const owner = useSyncStore.getState().userId;
+  if (!owner) return;
+  if (kind === 'home') {
+    localStorage.removeItem(homeKey(owner));
+    usePhone.setState({ home: null, locationMessage: '' });
+    return;
+  }
   const site = usePhone.getState().site;
   if (!site) return;
   const res = await getSupabaseClient()!
@@ -75,7 +104,7 @@ export async function removeSite() {
     .single();
   if (res.error) throw Error('Could not disable the workplace. Check your connection.');
   localStorage.removeItem(siteKey);
-  usePhone.setState({ site: null, message: '' });
+  usePhone.setState({ site: null, locationMessage: '' });
 }
 
 let timerQueue = Promise.resolve();
@@ -108,15 +137,21 @@ async function updateAlarm(end: number | null, phase: string) {
 
 export function PhoneMonitor() {
   const user = useSyncStore((s) => s.userId);
-  const { site, push } = usePhone();
+  const push = usePhone((s) => s.push);
   const timer = useTimerStore((s) => s.timer);
   useEffect(() => {
+    if (!user && directAndroid) androidCommand('places_clear');
+    usePhone.setState({ home: user ? readHome(user) : null, site: null, locationMessage: '' });
     const id = localStorage.getItem(siteKey);
     if (!user || !id) return;
     let active = true;
     void cloud<Site[]>('/work/geofence')
       .then((sites) => {
-        if (active) usePhone.setState({ site: sites.find((x) => x.id === id) ?? null });
+        if (active && localStorage.getItem(siteKey) === id) {
+          const site = sites.find((x) => x.id === id) ?? null;
+          if (!site) localStorage.removeItem(siteKey);
+          usePhone.setState({ site });
+        }
       })
       .catch(() => usePhone.setState({ message: 'Could not load workplace.' }));
     return () => {
@@ -140,94 +175,5 @@ export function PhoneMonitor() {
     window.addEventListener('online', schedule);
     return () => window.removeEventListener('online', schedule);
   }, [timer, user, push]);
-  useEffect(() => {
-    if (!site || !user || !navigator.geolocation) return;
-    const key = siteKey + site.id;
-    let timerId = 0,
-      busy = false,
-      active = true;
-    let inside = localStorage.getItem(key) === 'inside';
-    const status = (message: string) => {
-      if (active) usePhone.setState({ message });
-    };
-    async function record(next: boolean) {
-      if (!active || busy || next === inside || document.hidden) return;
-      busy = true;
-      try {
-        const id = localStorage.getItem(key + '-event') ?? crypto.randomUUID();
-        localStorage.setItem(key + '-event', id);
-        const result = await cloud<{ processedStatus: string; bannerMessage?: string }>(
-          '/work/geofence/events',
-          {
-            workplaceId: site!.id,
-            transition: next ? 'enter' : 'exit',
-            deviceId: deviceId(),
-            occurredAt: new Date().toISOString(),
-            idempotencyKey: id,
-          },
-        );
-        if (!['processed', 'deduplicated'].includes(result.processedStatus))
-          throw Error('Workplace disabled.');
-        inside = next;
-        localStorage.removeItem(key + '-event');
-        localStorage.setItem(key, next ? 'inside' : 'outside');
-        status(result.bannerMessage ?? 'Attendance is up to date.');
-        if (!next) await useSyncStore.getState().syncNow();
-      } catch {
-        status('Attendance could not be confirmed. Check Work before retrying.');
-      } finally {
-        busy = false;
-      }
-    }
-    function sample({ coords }: GeolocationPosition) {
-      if (document.hidden || !active) return;
-      const meters = distance(site!, coords);
-      if (coords.accuracy > 100 || Math.abs(meters - site!.radius_meters) < coords.accuracy) {
-        status('Waiting for better GPS accuracy.');
-        return;
-      }
-      const next = meters < site!.radius_meters;
-      if (next === inside) {
-        clearTimeout(timerId);
-        timerId = 0;
-        status(inside ? 'At work · checked in' : 'Outside the work area');
-        return;
-      }
-      if (timerId || busy) return;
-      status(next ? 'Confirming arrival…' : 'Confirming departure…');
-      // Debounce GPS drift with a second independent reading.
-      timerId = window.setTimeout(
-        () =>
-          navigator.geolocation.getCurrentPosition(
-            ({ coords: c }) => {
-              timerId = 0;
-              const d = distance(site!, c);
-              if (
-                c.accuracy <= 100 &&
-                Math.abs(d - site!.radius_meters) > c.accuracy &&
-                d < site!.radius_meters === next
-              )
-                void record(next);
-            },
-            () => {
-              timerId = 0;
-              status('Location unavailable.');
-            },
-            { enableHighAccuracy: true, timeout: 15000 },
-          ),
-        next ? 15000 : 60000,
-      );
-    }
-    const watch = navigator.geolocation.watchPosition(
-      sample,
-      () => status('Allow precise location in Chrome settings.'),
-      { enableHighAccuracy: true, timeout: 30000 },
-    );
-    return () => {
-      active = false;
-      clearTimeout(timerId);
-      navigator.geolocation.clearWatch(watch);
-    };
-  }, [site, user]);
   return null;
 }

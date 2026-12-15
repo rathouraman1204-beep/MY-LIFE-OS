@@ -17,6 +17,8 @@ import org.json.*;
 public class MainActivity extends Activity {
   private static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST;
   private WebView web;
+  private GeolocationPermissions.Callback locationCallback;
+  private String locationOrigin;
   private String nextToken, exportText;
   private ValueCallback<Uri[]> fileChoice;
   private final BroadcastReceiver changed =
@@ -109,6 +111,19 @@ public class MainActivity extends Activity {
     web.setWebChromeClient(
         new WebChromeClient() {
           @Override
+          public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+            if (!local(Uri.parse(origin)) || locationCallback != null) {
+              callback.invoke(origin,false,false);
+            } else if (Places.precise(MainActivity.this)) {
+              callback.invoke(origin,true,false);
+            } else {
+              locationCallback=callback;
+              locationOrigin=origin;
+              requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION},6);
+            }
+          }
+
+          @Override
           public boolean onJsPrompt(
               WebView v, String url, String message, String value, JsPromptResult result) {
             if (!local(Uri.parse(url)) || !message.startsWith("lifeos:")) {
@@ -152,6 +167,28 @@ public class MainActivity extends Activity {
   private String command(String name, String value) throws JSONException {
     SharedPreferences p = Timers.prefs(this);
     switch (name) {
+      case "places":
+        Places.configure(this,new JSONObject(value));
+        return "";
+      case "places_status":
+        return Places.enabled(this)?"on":"off";
+      case "places_toggle":
+        return Places.toggle(this,"on".equals(value));
+      case "places_clear":
+        Places.prefs(this).edit().clear().apply();
+        Places.register(this);
+        return "";
+      case "place_work_state":
+        Places.prefs(this).edit().putBoolean("working","inside".equals(value)).apply();
+        return "";
+      case "place_home":
+        SharedPreferences places=Places.prefs(this);
+        if (!Places.enabled(this) || !places.getString("homePending","").equals(getIntent().getStringExtra("homeId"))
+            || System.currentTimeMillis()-places.getLong("homeAt",0)>900000L) return "";
+        places.edit().remove("homePending").apply();
+        return "review";
+      case "place_event":
+        return Places.consume(this,getIntent(),value);
       case "state":
         return Timers.read(this).toString();
       case "write":
@@ -243,6 +280,7 @@ public class MainActivity extends Activity {
   @Override
   public void onResume() {
     super.onResume();
+    Places.foreground=true;
     try {
       Timers.render(this, Timers.read(this));
       TodoWidgetProvider.updateAll(this);
@@ -252,9 +290,18 @@ public class MainActivity extends Activity {
     refresh();
   }
 
+  @Override public void onPause() {
+    Places.foreground=false;
+    super.onPause();
+  }
+
   @Override
   public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
     super.onRequestPermissionsResult(request, permissions, results);
+    if (request==6 && locationCallback!=null) {
+      locationCallback.invoke(locationOrigin,Places.precise(this),false);
+      locationCallback=null;
+    }
     try {
       Timers.render(this, Timers.read(this));
       Reminders.scheduleStored(this);
@@ -266,6 +313,7 @@ public class MainActivity extends Activity {
   @Override
   public void onNewIntent(Intent i) {
     super.onNewIntent(i);
+    setIntent(i);
     if (!(Timers.ACTION + "open").equals(i.getAction())) return;
     nextToken = i.getStringExtra("next");
     String route = safeRoute(i.getStringExtra("route"));

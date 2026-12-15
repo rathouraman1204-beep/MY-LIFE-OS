@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Bell, MapPin } from 'lucide-react';
+import { PlaceSettings } from './PlaceSettings';
+import { Bell } from 'lucide-react';
 import { Button, Card, Input, Field } from '@/components/ui';
 import { cloud } from '@/sync/cloud';
-import { usePhone, setPush, saveSite, removeSite } from '@/sync/phone';
+import { usePhone, setPush } from '@/sync/phone';
 import { useSyncStore } from '@/stores/useSyncStore';
 
 export function PhoneServices() {
-  const { site, push, message } = usePhone();
+  const { push, message } = usePhone();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [title, setTitle] = useState('');
@@ -110,58 +111,7 @@ export function PhoneServices() {
           </>
         )}
       </details>
-      <details className="device-section">
-        <summary>
-          <MapPin size={17} />
-          Work location
-        </summary>
-        <p>
-          {user
-            ? 'Set your current position as your workplace. This saves one location to your private account and records arrivals and departures within 150 m while the app is open.'
-            : 'Automatic attendance needs a connected account. You can still log a shift in Work.'}
-        </p>
-        {user &&
-          (site ? (
-            <div className="device-row">
-              <a
-                target="_blank"
-                rel="noreferrer"
-                href={
-                  'https://www.google.com/maps/search/?api=1&query=' + site.latitude + ',' + site.longitude
-                }
-              >
-                View in Maps ↗
-              </a>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void run(removeSite, 'Location monitoring stopped.')}
-              >
-                Stop monitoring
-              </Button>
-            </div>
-          ) : (
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  if (!navigator.geolocation) throw Error('Use an HTTPS browser with location support.');
-                  const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-                    navigator.geolocation.getCurrentPosition(resolve, reject, {
-                      enableHighAccuracy: true,
-                      timeout: 20000,
-                    }),
-                  );
-                  await saveSite(pos.coords);
-                })
-              }
-            >
-              Use my location & enable
-            </Button>
-          ))}
-      </details>
+      {user && <PlaceSettings />}
       {(feedback || message || busy) && (
         <p role="status" className="mt-3 text-sm">
           {busy ? 'Working…' : feedback || message}
