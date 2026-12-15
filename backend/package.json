@@ -1,0 +1,23 @@
+{
+  "name": "life-os-v2-backend",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated backend services, domain logic, sync, AI, and verification suite for LIFE OS V2.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^22.13.10",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

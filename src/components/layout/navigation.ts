@@ -9,7 +9,6 @@ import {
   CalendarCheck,
   CalendarRange,
   CheckSquare,
-  Cloud,
   Code2,
   Compass,
   CreditCard,
@@ -191,16 +190,10 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'SYSTEM',
     items: [
       {
-        label: 'Cloud Sync & Phone',
-        path: '/system/sync',
-        icon: Cloud,
-        keywords: ['supabase', 'mobile', 'pwa', 'sync', 'phone'],
-      },
-      {
         label: 'Settings',
         path: '/system/settings',
         icon: Settings,
-        keywords: ['preferences', 'theme', 'currency', 'timezone'],
+        keywords: ['account','phone','devices','sync','location','notifications','preferences', 'theme', 'currency', 'timezone'],
       },
       {
         label: 'Data and Backups',

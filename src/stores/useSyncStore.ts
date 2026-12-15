@@ -1,3 +1,4 @@
+import { registerDevice } from '@/sync/cloud';
 import { create } from 'zustand';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { db } from '@/db/database';
@@ -10,13 +11,7 @@ import {
   subscribeToRealtimeSync,
 } from '@/sync/syncEngine';
 
-export type SyncStatus =
-  | 'local_only'
-  | 'signed_out'
-  | 'syncing'
-  | 'synced'
-  | 'offline'
-  | 'error';
+export type SyncStatus = 'local_only' | 'signed_out' | 'syncing' | 'synced' | 'offline' | 'error';
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -41,6 +36,8 @@ interface SyncStoreState {
 let realtimeChannel: RealtimeChannel | null = null;
 let flushTimer: number | null = null;
 let initialized = false;
+let refreshing = 0;
+const ownerKey = 'life_verified_owner';
 
 export const useSyncStore = create<SyncStoreState>((set, get) => ({
   status: 'local_only',
@@ -78,7 +75,7 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
     });
 
     window.addEventListener('online', () => {
-      void get().syncNow(false);
+      void get().refreshSessionAndSubscribe();
     });
     window.addEventListener('offline', () => {
       if (get().userId) set({ status: 'offline' });
@@ -86,10 +83,21 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
 
     const pendingCount = await db.syncOutbox.count();
     set({ pendingCount });
+    const client = getSupabaseClient();
+    client?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && !get().userId)) {
+        if (event === 'SIGNED_OUT') set({ userId: null, userEmail: null, status: 'signed_out' });
+        window.setTimeout(() => void get().refreshSessionAndSubscribe(), 0);
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && client && navigator.onLine) void get().refreshSessionAndSubscribe();
+    });
     await get().refreshSessionAndSubscribe();
   },
 
   refreshSessionAndSubscribe: async () => {
+    const generation = ++refreshing;
     if (realtimeChannel) {
       await realtimeChannel.unsubscribe();
       realtimeChannel = null;
@@ -102,8 +110,9 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
     }
 
     const { data, error } = await client.auth.getSession();
+    if (generation !== refreshing) return;
     if (error) {
-      set({ status: 'error', errorMessage: error.message });
+      set({ userId: null, userEmail: null, status: 'error', errorMessage: error.message });
       return;
     }
 
@@ -113,6 +122,21 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
       return;
     }
 
+    const bound = localStorage.getItem(ownerKey);
+    const offlineValid = bound === user.id && Number(data.session?.expires_at) > Date.now() / 1000;
+    const verified = navigator.onLine ? (await client.rpc('is_allowed_owner')).data === true : offlineValid;
+    if (generation !== refreshing) return;
+    if (!verified || (bound && bound !== user.id)) {
+      set({
+        userId: null,
+        userEmail: null,
+        status: 'error',
+        errorMessage: 'Cannot verify the registered account. Check your connection and owner access.',
+      });
+      return;
+    }
+    localStorage.setItem(ownerKey, user.id);
+    if (navigator.onLine) void registerDevice().catch(() => undefined);
     set({
       userId: user.id,
       userEmail: user.email ?? null,
@@ -124,7 +148,7 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
       if (get().status === 'synced') set({ lastSyncedAt: new Date().toISOString() });
     });
 
-    await get().syncNow(true);
+    await get().syncNow(!get().lastSyncedAt);
   },
 
   syncNow: async (fullPull = false) => {
@@ -140,15 +164,22 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
 
     set({ status: 'syncing', errorMessage: null });
     try {
-      // On first sync when local has records and outbox is empty, ensure local records are queued
+      const seedKey = 'life_initial_upload:' + userId;
+      if (!fullPull && get().lastSyncedAt) await pullRemoteChanges(client, userId);
       if (fullPull) {
-        const pending = await db.syncOutbox.count();
-        if (pending === 0) {
-          await enqueueAllLocalRecords();
+        const existing = new Set<string>();
+        await pullRemoteChanges(client, userId, true, existing);
+        if (!localStorage.getItem(seedKey)) {
+          const prefs = await db.preferences.get('default');
+          for (const key of await db.syncOutbox.toCollection().primaryKeys()) existing.add(key);
+          if (prefs?.onboardingCompleted) await enqueueAllLocalRecords(existing);
+          localStorage.setItem(seedKey, '1');
         }
       }
+      if (get().userId !== userId) return;
       await pushOutbox(client, userId);
-      await pullRemoteChanges(client, userId, fullPull);
+      await pullRemoteChanges(client, userId);
+      if (get().userId !== userId) return;
       const pendingCount = await db.syncOutbox.count();
       set({
         status: 'synced',

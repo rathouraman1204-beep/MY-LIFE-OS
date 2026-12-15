@@ -100,7 +100,7 @@ export default function WorkPayPage() {
       <Card className="work-balance mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
           <h2>{formatMonthLabel(month)}</h2>
-          <Link to="/system/sync" className="text-[var(--text-secondary)] hover:underline">{SYNC_LABELS[syncStatus]}</Link>
+          <Link to="/system/settings" className="text-[var(--text-secondary)] hover:underline">{SYNC_LABELS[syncStatus]}</Link>
         </div>
         <section aria-label="Estimated gross pay" className="mt-4">
           <div className="flex items-center gap-2 text-sm"><Wallet size={16} />Estimated gross pay</div>

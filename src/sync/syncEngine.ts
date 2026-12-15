@@ -1,6 +1,6 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Dexie, { type Table } from 'dexie';
-import { db, type SyncOutboxItem } from '@/db/database';
+import { db, createDefaultPreferences, type SyncOutboxItem } from '@/db/database';
 import { workDaySchema, workSettingsSchema } from '@/types/schemas';
 
 export const SYNCED_TABLES = [
@@ -39,7 +39,7 @@ export interface RemoteSyncRow {
 
 const LAST_SYNC_KEY = 'life_os_last_sync_iso_v1';
 
-let isApplyingRemote = false;
+const remoteWrites = new WeakSet<object>();
 let hooksRegistered = false;
 
 function syncRequestError(operation: 'upload' | 'download', error: { code: string; message: string }): Error {
@@ -47,9 +47,9 @@ function syncRequestError(operation: 'upload' | 'download', error: { code: strin
   switch (error.code) {
     case '42P01':
     case 'PGRST205':
-      return new Error(`${reason} Run the database setup SQL in step 2 for this Supabase project, then retry.`);
+      return new Error(`${reason} Check the V2 database migrations.`);
     case '42501':
-      return new Error(`${reason} Rerun the database setup SQL in step 2 to restore access, then retry.`);
+      return new Error(`${reason} Check the V2 database owner permissions.`);
     default:
       return new Error(reason);
   }
@@ -91,15 +91,11 @@ function getDexieTable(name: SyncedTableName): Table<Record<string, unknown>, st
 }
 
 function scheduleOutboxEnqueue(item: SyncOutboxItem, onLocalMutation?: () => void) {
-  // Defer outside the originating Dexie transaction so syncOutbox never causes TransactionInactiveError
-  setTimeout(() => {
-    void db.syncOutbox
-      .put(item)
-      .then(() => {
-        onLocalMutation?.();
-      })
-      .catch(() => undefined);
-  }, 0);
+  // A rolled-back edit must never reach the cloud.
+  const enqueue = () =>
+    Dexie.ignoreTransaction(() => void db.syncOutbox.put(item).then(() => onLocalMutation?.()));
+  if (Dexie.currentTransaction) Dexie.currentTransaction.on('complete', enqueue);
+  else enqueue();
 }
 
 export function registerSyncHooks(onLocalMutation?: () => void): void {
@@ -110,7 +106,7 @@ export function registerSyncHooks(onLocalMutation?: () => void): void {
     const table = getDexieTable(tableName);
 
     table.hook('creating', (_primKey, obj) => {
-      if (isApplyingRemote) return;
+      if (Dexie.currentTransaction && remoteWrites.has(Dexie.currentTransaction)) return;
       if (obj && obj.isDemo === true) return;
       const recordId = String(obj?.id ?? _primKey ?? '');
       if (!recordId) return;
@@ -130,7 +126,7 @@ export function registerSyncHooks(onLocalMutation?: () => void): void {
     });
 
     table.hook('updating', (modifications, primKey, obj) => {
-      if (isApplyingRemote) return;
+      if (Dexie.currentTransaction && remoteWrites.has(Dexie.currentTransaction)) return;
       const merged = Dexie.deepClone(obj);
       for (const [path, value] of Object.entries(modifications)) {
         Dexie.setByKeyPath(merged, path, value);
@@ -154,7 +150,7 @@ export function registerSyncHooks(onLocalMutation?: () => void): void {
     });
 
     table.hook('deleting', (primKey, obj) => {
-      if (isApplyingRemote) return;
+      if (Dexie.currentTransaction && remoteWrites.has(Dexie.currentTransaction)) return;
       if (obj && obj.isDemo === true) return;
       const recordId = String(obj?.id ?? primKey ?? '');
       if (!recordId) return;
@@ -174,7 +170,7 @@ export function registerSyncHooks(onLocalMutation?: () => void): void {
   }
 }
 
-export async function enqueueAllLocalRecords(): Promise<number> {
+export async function enqueueAllLocalRecords(skip = new Set<string>()): Promise<number> {
   const now = new Date().toISOString();
   const items: SyncOutboxItem[] = [];
 
@@ -183,7 +179,7 @@ export async function enqueueAllLocalRecords(): Promise<number> {
     for (const row of rows) {
       if (row.isDemo === true) continue;
       const recordId = String(row.id ?? '');
-      if (!recordId) continue;
+      if (!recordId || skip.has(tableName + ':' + recordId)) continue;
       items.push({
         id: `${tableName}:${recordId}`,
         tableName,
@@ -226,11 +222,18 @@ export async function pushOutbox(client: SupabaseClient, userId: string): Promis
 
   await db.transaction('rw', db.syncOutbox, async () => {
     const current = await db.syncOutbox.bulkGet(pending.map((item) => item.id));
-    const uploadedIds = pending.filter((item, i) => {
-      const latest = current[i];
-      return latest && latest.queuedAt === item.queuedAt && latest.updatedAt === item.updatedAt &&
-        latest.op === item.op && JSON.stringify(latest.payload) === JSON.stringify(item.payload);
-    }).map((item) => item.id);
+    const uploadedIds = pending
+      .filter((item, i) => {
+        const latest = current[i];
+        return (
+          latest &&
+          latest.queuedAt === item.queuedAt &&
+          latest.updatedAt === item.updatedAt &&
+          latest.op === item.op &&
+          JSON.stringify(latest.payload) === JSON.stringify(item.payload)
+        );
+      })
+      .map((item) => item.id);
     await db.syncOutbox.bulkDelete(uploadedIds);
   });
   return pending.length;
@@ -239,60 +242,82 @@ export async function pushOutbox(client: SupabaseClient, userId: string): Promis
 export async function applyRemoteRow(row: RemoteSyncRow): Promise<boolean> {
   if (!SYNCED_TABLES.includes(row.table_name as SyncedTableName)) return false;
   const table = getDexieTable(row.table_name as SyncedTableName);
-  const localRecord = await table.get(row.record_id);
-  const action = shouldApplyRemoteRecord(localRecord, row.updated_at, row.deleted_at);
+  return db.transaction('rw', table, db.syncOutbox, async (tx) => {
+    remoteWrites.add(tx);
+    const localRecord = await table.get(row.record_id);
+    const outboxId = row.table_name + ':' + row.record_id;
+    const pending = await db.syncOutbox.get(outboxId);
+    if (pending && Date.parse(pending.updatedAt) > Date.parse(row.updated_at)) return false;
+    const firstProfile =
+      row.table_name === 'preferences' &&
+      !localRecord?.onboardingCompleted &&
+      row.payload?.onboardingCompleted;
+    const action = shouldApplyRemoteRecord(
+      firstProfile ? undefined : localRecord,
+      row.updated_at,
+      row.deleted_at,
+    );
 
-  if (action === 'skip') return false;
+    if (action === 'skip') return false;
 
-  const record = { ...row.payload, id: row.record_id, updatedAt: row.updated_at };
-  const schema = row.table_name === 'workDays' ? workDaySchema
-    : row.table_name === 'workSettings' ? workSettingsSchema : undefined;
-  const parsed = action === 'upsert' ? schema?.safeParse(record) : undefined;
-  if (parsed && !parsed.success) return false;
+    const record = {
+      ...(row.table_name === 'preferences' ? createDefaultPreferences() : {}),
+      ...row.payload,
+      id: row.record_id,
+      updatedAt: row.updated_at,
+    };
+    const schema =
+      row.table_name === 'workDays'
+        ? workDaySchema
+        : row.table_name === 'workSettings'
+          ? workSettingsSchema
+          : undefined;
+    const parsed = action === 'upsert' ? schema?.safeParse(record) : undefined;
+    if (parsed && !parsed.success) return false;
 
-  isApplyingRemote = true;
-  try {
     if (action === 'delete') {
       await table.delete(row.record_id);
     } else {
       await table.put(parsed?.data ?? record);
     }
+    if (pending)
+      await db.syncOutbox
+        .where('id')
+        .equals(outboxId)
+        .filter((item) => item.queuedAt === pending.queuedAt)
+        .delete();
     return true;
-  } finally {
-    isApplyingRemote = false;
-  }
+  });
 }
 
 export async function pullRemoteChanges(
   client: SupabaseClient,
   userId: string,
   fullPull = false,
+  remoteKeys?: Set<string>,
 ): Promise<number> {
-  const sinceIso = fullPull ? null : localStorage.getItem(LAST_SYNC_KEY);
-  let query = client
-    .from('life_os_records')
-    .select('user_id,table_name,record_id,payload,updated_at,deleted_at')
-    .eq('user_id', userId)
-    .order('updated_at', { ascending: true });
-
-  if (sinceIso) {
-    query = query.gte('updated_at', sinceIso);
-  }
-
-  const { data, error } = await query;
-  if (error) throw syncRequestError('download', error);
-
+  const key = LAST_SYNC_KEY + ':seq:' + userId;
+  let cursor = fullPull ? 0 : Number(localStorage.getItem(key) || 0);
   let applied = 0;
-  let maxUpdatedAt = sinceIso ?? '';
-  for (const row of (data ?? []) as RemoteSyncRow[]) {
-    const changed = await applyRemoteRow(row);
-    if (changed) applied++;
-    if (row.updated_at > maxUpdatedAt) {
-      maxUpdatedAt = row.updated_at;
+  for (;;) {
+    const { data, error } = await client
+      .from('life_os_records')
+      .select('user_id,table_name,record_id,payload,updated_at,deleted_at,server_seq')
+      .eq('user_id', userId)
+      .gt('server_seq', cursor)
+      .order('server_seq', { ascending: true })
+      .limit(250);
+    if (error) throw syncRequestError('download', error);
+    if (!data?.length) break;
+    for (const row of data) {
+      remoteKeys?.add(row.table_name + ':' + row.record_id);
+      if (await applyRemoteRow(row as RemoteSyncRow)) applied++;
+      cursor = Number(row.server_seq);
     }
+    if (!Number.isSafeInteger(cursor)) throw new Error('Invalid cloud cursor.');
+    localStorage.setItem(key, String(cursor));
+    if (data.length < 250) break;
   }
-
-  localStorage.setItem(LAST_SYNC_KEY, maxUpdatedAt || new Date().toISOString());
   return applied;
 }
 

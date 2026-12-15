@@ -1,3 +1,4 @@
+import CloudSyncPage from './CloudSyncPage';
 import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import {
@@ -79,6 +80,7 @@ export default function SettingsPage() {
         title="Settings"
       />
 
+      <CloudSyncPage/>
       <form onSubmit={handleSave} className="space-y-5 max-w-4xl">
         <Card>
           <div className="mb-5 flex items-center gap-3">

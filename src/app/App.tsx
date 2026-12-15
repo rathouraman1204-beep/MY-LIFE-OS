@@ -1,3 +1,4 @@
+import { getSupabaseConfig } from '@/sync/supabaseClient';
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
@@ -40,7 +41,9 @@ const WeeklyReviewPage = React.lazy(() => import('@/features/reviews/WeeklyRevie
 const MonthlyReviewPage = React.lazy(() => import('@/features/reviews/MonthlyReviewPage'));
 
 // System
-const CloudSyncPage = React.lazy(() => import('@/features/settings/CloudSyncPage'));
+const OwnerLogin = React.lazy(async () => ({
+  default: (await import('@/features/settings/CloudSyncPage')).OwnerLogin,
+}));
 const SettingsPage = React.lazy(() => import('@/features/settings/SettingsPage'));
 const DataBackupsPage = React.lazy(() => import('@/features/settings/DataBackupsPage'));
 
@@ -59,7 +62,9 @@ function RouteSkeleton() {
 
 function AnimatedRoutes() {
   const location = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   return (
     <AnimatePresence mode="wait">
       <motion.div
@@ -97,7 +102,7 @@ function AnimatedRoutes() {
             <Route path="/planning/weekly-review" element={<WeeklyReviewPage />} />
             <Route path="/planning/monthly-review" element={<MonthlyReviewPage />} />
 
-            <Route path="/system/sync" element={<CloudSyncPage />} />
+            <Route path="/system/sync" element={<Navigate to="/system/settings" replace />} />
             <Route path="/system/settings" element={<SettingsPage />} />
             <Route path="/system/backups" element={<DataBackupsPage />} />
 
@@ -110,31 +115,37 @@ function AnimatedRoutes() {
 }
 
 export function App() {
+  const userId = useSyncStore((s) => s.userId);
+  const status = useSyncStore((s) => s.status);
+  const [startupError, setStartupError] = useState(false);
   const [ready, setReady] = useState(false);
   const prefs = usePreferences();
 
   useEffect(() => {
-    Promise.all([
-      ensureInitializedDb(),
-      useTimerStore.getState().hydrate(),
-      useSyncStore.getState().init(),
-    ]).then(() => {
-      setReady(true);
-    });
+    let active = true;
+    ensureInitializedDb()
+      .then(() => Promise.all([useTimerStore.getState().hydrate(), useSyncStore.getState().init()]))
+      .then(() => {
+        if (active) setReady(true);
+      })
+      .catch(() => setStartupError(true));
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       useSyncStore.getState().setInstallPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => {
+      active = false;
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+    };
   }, []);
 
   useEffect(() => {
     const root = document.documentElement;
     const systemTheme = window.matchMedia('(prefers-color-scheme: light)');
     const applyTheme = () => {
-      const theme = prefs.theme === 'system' ? systemTheme.matches ? 'light' : 'dark' : prefs.theme;
+      const theme = prefs.theme === 'system' ? (systemTheme.matches ? 'light' : 'dark') : prefs.theme;
       root.classList.remove('dark', 'light');
       root.classList.add(theme);
       root.dataset.style = prefs.visualStyle ?? 'classic';
@@ -150,6 +161,12 @@ export function App() {
     return () => systemTheme.removeEventListener('change', applyTheme);
   }, [prefs.theme, prefs.accentColor, prefs.visualStyle, prefs.glassLevel, prefs.reducedMotion]);
 
+  if (startupError)
+    return (
+      <main className="owner-entry">
+        <button onClick={() => location.reload()}>Could not open your workspace. Tap to retry.</button>
+      </main>
+    );
   if (!ready) {
     return (
       <div className="grid min-h-dvh place-items-center bg-[var(--bg-canvas)] text-sm font-bold text-[var(--text-secondary)]">
@@ -158,6 +175,19 @@ export function App() {
     );
   }
 
+  if (status === 'local_only' && !getSupabaseConfig() && localStorage.getItem('life_verified_owner'))
+    return (
+      <main className="owner-entry">
+        Cloud configuration is missing. Restore the connection to access your private workspace.
+      </main>
+    );
+  if ((getSupabaseConfig() || status !== 'local_only') && !userId)
+    return (
+      <Suspense fallback={<RouteSkeleton />}>
+        <OwnerLogin />
+      </Suspense>
+    );
+  if (!prefs.onboardingCompleted && status === 'syncing') return <RouteSkeleton />;
   return (
     <MotionConfig reducedMotion={prefs.reducedMotion ? 'always' : 'user'}>
       <BrowserRouter>

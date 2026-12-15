@@ -1,0 +1,565 @@
+openapi: 3.1.0
+info:
+  title: LIFE OS V2.0 API
+  version: 2.0.0
+  description: |
+    Versioned backend contract for LIFE OS V2.0 (Personal Operating System).
+    Monetary fields use integer minor units (INR paise: ₹150.00 = 15000).
+    Primary timezone: Asia/Kolkata.
+servers:
+  - url: https://{projectRef}.supabase.co/functions/v1/api-v2
+    description: Supabase Edge Function API Router
+    variables:
+      projectRef:
+        default: your-project-ref
+security:
+  - BearerAuth: []
+tags:
+  - name: Auth & Profile
+  - name: Sync
+  - name: Dashboard & Briefing
+  - name: Finance
+  - name: Work & Geofence
+  - name: Growth & Productivity
+  - name: Care & Vehicles
+  - name: Notifications
+  - name: NEXUS AI & Voice
+  - name: Files & Search
+  - name: Integrations & Automations
+paths:
+  /api/v2/health:
+    get:
+      tags: [Auth & Profile]
+      security: []
+      summary: Public health check (used for uptime & free-tier keepalive)
+      responses:
+        "200":
+          description: Service healthy
+  /api/v2/auth/bootstrap:
+    post:
+      tags: [Auth & Profile]
+      summary: Bootstrap owner profile and enforce single-owner access policy
+      responses:
+        "200":
+          description: Bootstrapped
+        "403":
+          description: OWNER_ACCESS_RESTRICTED
+  /api/v2/auth/sessions:
+    get:
+      tags: [Auth & Profile]
+      summary: List active and revoked user sessions
+      responses:
+        "200":
+          description: Session list
+  /api/v2/auth/logout-all:
+    post:
+      tags: [Auth & Profile]
+      summary: Revoke all sessions and deactivate push tokens across devices
+      responses:
+        "200":
+          description: All sessions revoked
+  /api/v2/auth/delete-account:
+    post:
+      tags: [Auth & Profile]
+      summary: Permanently delete user account, storage blobs, and database records
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmationPhrase]
+              properties:
+                confirmationPhrase:
+                  type: string
+                  const: DELETE MY LIFE OS ACCOUNT
+      responses:
+        "200":
+          description: Account deleted
+  /api/v2/profile:
+    get:
+      tags: [Auth & Profile]
+      summary: Get user profile
+      responses:
+        "200":
+          description: Profile DTO
+    patch:
+      tags: [Auth & Profile]
+      summary: Update user profile
+      responses:
+        "200":
+          description: Updated profile DTO
+  /api/v2/devices:
+    post:
+      tags: [Auth & Profile]
+      summary: Register or refresh Android/Web device and push tokens
+      responses:
+        "200":
+          description: Registered device
+  /api/v2/preferences:
+    get:
+      tags: [Auth & Profile]
+      summary: Get synced user preferences
+      responses:
+        "200":
+          description: User preferences
+    patch:
+      tags: [Auth & Profile]
+      summary: Update user preferences
+      responses:
+        "200":
+          description: Updated preferences
+  /api/v2/sync/push:
+    post:
+      tags: [Sync]
+      summary: Batch push offline outbox mutations with idempotency & conflict detection
+      responses:
+        "200":
+          description: Push result with applied/conflict statuses
+  /api/v2/sync/pull:
+    post:
+      tags: [Sync]
+      summary: Pull incremental changes strictly after server cursorSeq
+      responses:
+        "200":
+          description: Paginated remote records
+  /api/v2/sync/status:
+    get:
+      tags: [Sync]
+      summary: Sync cursor, pending conflicts, and integrity checksum
+      responses:
+        "200":
+          description: Sync status
+  /api/v2/sync/conflicts:
+    get:
+      tags: [Sync]
+      summary: List unresolved financial/attendance conflicts
+      responses:
+        "200":
+          description: Pending conflicts
+  /api/v2/sync/conflicts/{id}/resolve:
+    post:
+      tags: [Sync]
+      summary: Resolve a sync conflict (keep_local, keep_remote, or merge)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Resolved
+  /api/v2/dashboard:
+    get:
+      tags: [Dashboard & Briefing]
+      summary: Aggregated dashboard snapshot
+      responses:
+        "200":
+          description: Dashboard summary
+  /api/v2/briefing:
+    get:
+      tags: [Dashboard & Briefing]
+      summary: Shift-aware deterministic daily briefing with optional AI polish
+      responses:
+        "200":
+          description: Daily briefing DTO
+  /api/v2/finance/accounts:
+    get:
+      tags: [Finance]
+      summary: List financial accounts
+      responses:
+        "200":
+          description: Accounts list
+    post:
+      tags: [Finance]
+      summary: Create financial account
+      responses:
+        "201":
+          description: Created account
+  /api/v2/finance/transactions:
+    get:
+      tags: [Finance]
+      summary: List transactions with optional month/date/type filter
+      responses:
+        "200":
+          description: Transactions list
+    post:
+      tags: [Finance]
+      summary: Create income, expense, or transfer (minor units, importHash dedupe)
+      responses:
+        "201":
+          description: Created transaction
+        "409":
+          description: Duplicate importHash
+  /api/v2/finance/budgets:
+    get:
+      tags: [Finance]
+      summary: List monthly budgets
+      responses:
+        "200":
+          description: Budgets list
+    post:
+      tags: [Finance]
+      summary: Upsert monthly budget
+      responses:
+        "200":
+          description: Upserted budget
+  /api/v2/finance/savings:
+    get:
+      tags: [Finance]
+      summary: List savings goals and contributions
+      responses:
+        "200":
+          description: Savings goals
+  /api/v2/finance/loans:
+    get:
+      tags: [Finance]
+      summary: List loans and EMI schedules
+      responses:
+        "200":
+          description: Loans list
+  /api/v2/finance/subscriptions:
+    get:
+      tags: [Finance]
+      summary: List recurring subscriptions
+      responses:
+        "200":
+          description: Subscriptions list
+  /api/v2/finance/reports:
+    get:
+      tags: [Finance]
+      summary: Monthly finance summary, live balances, and available spend
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "2026-12"
+      responses:
+        "200":
+          description: Finance report
+  /api/v2/work/attendance:
+    get:
+      tags: [Work & Geofence]
+      summary: List work days and attendance audit events
+      responses:
+        "200":
+          description: Attendance records
+    post:
+      tags: [Work & Geofence]
+      summary: Upsert or correct a work day (overnight & half-day safe)
+      responses:
+        "200":
+          description: Saved work day
+  /api/v2/work/shifts:
+    get:
+      tags: [Work & Geofence]
+      summary: List shift templates and active schedules
+      responses:
+        "200":
+          description: Shift templates
+  /api/v2/work/leave:
+    get:
+      tags: [Work & Geofence]
+      summary: Get annual paid/unpaid leave balance
+      responses:
+        "200":
+          description: Leave balance
+  /api/v2/work/salary:
+    get:
+      tags: [Work & Geofence]
+      summary: Monthly payroll calculation preserving historical day rates
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payroll summary
+  /api/v2/work/geofence:
+    get:
+      tags: [Work & Geofence]
+      summary: List registered workplaces & geofence configs
+      responses:
+        "200":
+          description: Workplaces
+    post:
+      tags: [Work & Geofence]
+      summary: Register workplace geofence (requires explicit opt-in)
+      responses:
+        "201":
+          description: Created workplace
+  /api/v2/work/geofence/events:
+    post:
+      tags: [Work & Geofence]
+      summary: Submit privacy-conscious arrival/dwell/exit geofence event
+      responses:
+        "200":
+          description: Processed or deduplicated geofence event
+  /api/v2/study/subjects:
+    get:
+      tags: [Growth & Productivity]
+      summary: List subjects
+      responses:
+        "200":
+          description: Subjects
+  /api/v2/study/sessions:
+    post:
+      tags: [Growth & Productivity]
+      summary: Log study/pomodoro session
+      responses:
+        "201":
+          description: Logged session
+  /api/v2/study/targets:
+    get:
+      tags: [Growth & Productivity]
+      summary: Get today and weekly study progress
+      responses:
+        "200":
+          description: Study progress
+  /api/v2/study/revisions:
+    post:
+      tags: [Growth & Productivity]
+      summary: Record spaced-repetition revision quality score
+      responses:
+        "200":
+          description: Updated next revision date
+  /api/v2/projects:
+    get:
+      tags: [Growth & Productivity]
+      summary: List projects and pending features
+      responses:
+        "200":
+          description: Projects list
+  /api/v2/coding:
+    get:
+      tags: [Growth & Productivity]
+      summary: Coding streak and language breakdown
+      responses:
+        "200":
+          description: Coding stats
+  /api/v2/tasks:
+    get:
+      tags: [Growth & Productivity]
+      summary: List planner tasks & time blocks
+      responses:
+        "200":
+          description: Tasks list
+  /api/v2/habits:
+    get:
+      tags: [Growth & Productivity]
+      summary: List habits & streaks
+      responses:
+        "200":
+          description: Habits list
+  /api/v2/goals:
+    get:
+      tags: [Growth & Productivity]
+      summary: List life goals
+      responses:
+        "200":
+          description: Goals list
+  /api/v2/journal:
+    get:
+      tags: [Growth & Productivity]
+      summary: List journal entries
+      responses:
+        "200":
+          description: Journal entries
+  /api/v2/care:
+    get:
+      tags: [Care & Vehicles]
+      summary: Personal care routines and night-shift recovery sleep logs
+      responses:
+        "200":
+          description: Care state
+  /api/v2/vehicles:
+    get:
+      tags: [Care & Vehicles]
+      summary: Vehicles, fuel logs, maintenance, and compliance docs
+      responses:
+        "200":
+          description: Vehicle records
+  /api/v2/notifications:
+    get:
+      tags: [Notifications]
+      summary: Notification history and unread count
+      responses:
+        "200":
+          description: Notification list
+  /api/v2/notifications/preferences:
+    get:
+      tags: [Notifications]
+      summary: Category-level notification preferences
+      responses:
+        "200":
+          description: Preferences
+    put:
+      tags: [Notifications]
+      summary: Update category notification preference
+      responses:
+        "200":
+          description: Updated
+  /api/v2/notifications/devices:
+    get:
+      tags: [Notifications]
+      summary: List push-registered devices
+      responses:
+        "200":
+          description: Devices
+  /api/v2/notifications/test:
+    post:
+      tags: [Notifications]
+      summary: Enqueue a test push notification
+      responses:
+        "200":
+          description: Enqueued
+  /api/v2/reminders:
+    post:
+      tags: [Notifications]
+      summary: Schedule or snooze/dismiss a reminder
+      responses:
+        "201":
+          description: Scheduled
+  /api/v2/ai/chat:
+    post:
+      tags: [NEXUS AI & Voice]
+      summary: Send natural-language query or command to NEXUS AI
+      responses:
+        "200":
+          description: Structured AI response
+  /api/v2/ai/commands:
+    post:
+      tags: [NEXUS AI & Voice]
+      summary: Execute structured NEXUS AI command (deterministic-first)
+      responses:
+        "200":
+          description: Structured execution result
+  /api/v2/ai/memory:
+    get:
+      tags: [NEXUS AI & Voice]
+      summary: List editable AI memories
+      responses:
+        "200":
+          description: Memory list
+  /api/v2/ai/usage:
+    get:
+      tags: [NEXUS AI & Voice]
+      summary: Per-provider and per-feature AI usage ledger
+      responses:
+        "200":
+          description: Usage ledger
+  /api/v2/ai/budget:
+    get:
+      tags: [NEXUS AI & Voice]
+      summary: Monthly ₹1,500 AI budget status and alerts
+      responses:
+        "200":
+          description: AI budget status
+  /api/v2/voice:
+    post:
+      tags: [NEXUS AI & Voice]
+      summary: Process English/Hindi/Hinglish voice transcript with idempotency & undo
+      responses:
+        "200":
+          description: Voice command result
+  /api/v2/files:
+    get:
+      tags: [Files & Search]
+      summary: List private vault files
+      responses:
+        "200":
+          description: File metadata list
+  /api/v2/files/upload-url:
+    post:
+      tags: [Files & Search]
+      summary: Request validated signed upload URL for private life-os-vault bucket
+      responses:
+        "200":
+          description: Signed upload URL
+  /api/v2/files/download-url:
+    post:
+      tags: [Files & Search]
+      summary: Request 5-minute expiring signed download URL
+      responses:
+        "200":
+          description: Expiring signed download URL
+  /api/v2/search:
+    get:
+      tags: [Files & Search]
+      summary: Cross-domain search across vault, notes, tasks, and transactions
+      responses:
+        "200":
+          description: Search results
+  /api/v2/integrations/google:
+    get:
+      tags: [Integrations & Automations]
+      summary: Google OAuth connection status
+      responses:
+        "200":
+          description: Connection status
+  /api/v2/integrations/gmail:
+    get:
+      tags: [Integrations & Automations]
+      summary: List proposed Gmail triage items (receipts, EMIs, college)
+      responses:
+        "200":
+          description: Email triage items
+  /api/v2/integrations/github:
+    get:
+      tags: [Integrations & Automations]
+      summary: Connected GitHub repos, commits, and Actions build statuses
+      responses:
+        "200":
+          description: GitHub intelligence summary
+  /api/v2/integrations/n8n:
+    post:
+      tags: [Integrations & Automations]
+      summary: Trigger or verify signed n8n automation webhook
+      responses:
+        "200":
+          description: Accepted
+  /api/v2/automations:
+    get:
+      tags: [Integrations & Automations]
+      summary: List automation rules & execution logs
+      responses:
+        "200":
+          description: Automation rules
+    post:
+      tags: [Integrations & Automations]
+      summary: Create WHEN/IF/THEN automation rule
+      responses:
+        "201":
+          description: Created rule
+  /api/v2/insights:
+    get:
+      tags: [Dashboard & Briefing]
+      summary: Cross-domain insights
+      responses:
+        "200":
+          description: Insights list
+  /api/v2/reviews:
+    get:
+      tags: [Growth & Productivity]
+      summary: Weekly & monthly reviews
+      responses:
+        "200":
+          description: Reviews list
+  /api/v2/backups/export:
+    post:
+      tags: [Auth & Profile]
+      summary: Export full JSON backup bundle
+      responses:
+        "200":
+          description: Exported backup bundle
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

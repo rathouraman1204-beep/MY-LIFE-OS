@@ -1,0 +1,107 @@
+{
+  "syncPush": {
+    "request": {
+      "deviceId": "vivo-android-01",
+      "mutations": [
+        {
+          "tableName": "transactions",
+          "recordId": "tx_01JEXAMPLE",
+          "op": "upsert",
+          "clientUpdatedAt": "2026-12-14T14:50:00.000Z",
+          "baseVersion": 1,
+          "idempotencyKey": "mut_tx_01JEXAMPLE_v2",
+          "payload": {
+            "id": "tx_01JEXAMPLE",
+            "type": "expense",
+            "amountMinor": 15000,
+            "accountId": "acc_bank_01",
+            "category": "Transport",
+            "date": "2026-12-14",
+            "description": "Petrol"
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true,
+      "data": {
+        "results": [
+          {
+            "tableName": "transactions",
+            "recordId": "tx_01JEXAMPLE",
+            "status": "applied",
+            "serverVersion": 2,
+            "serverSeq": 42
+          }
+        ],
+        "latestServerSeq": 42,
+        "pendingConflictsCount": 0
+      }
+    }
+  },
+  "geofenceArrival": {
+    "request": {
+      "workplaceId": "wp_office_01",
+      "transition": "enter",
+      "occurredAt": "2026-12-14T13:24:00.000Z",
+      "deviceId": "vivo-android-01",
+      "idempotencyKey": "geo_enter_20261214"
+    },
+    "response": {
+      "ok": true,
+      "data": {
+        "processedStatus": "processed",
+        "bannerMessage": "Workplace detected. Attendance recorded at 18:54.",
+        "workDay": {
+          "id": "2026-12-14",
+          "status": "worked",
+          "units": 1,
+          "startTime": "18:54",
+          "checkInSource": "geofence"
+        }
+      }
+    }
+  },
+  "nexusAiExpenseCommand": {
+    "request": {
+      "prompt": "Add ₹150 for petrol.",
+      "preferredProvider": "auto"
+    },
+    "response": {
+      "ok": true,
+      "data": {
+        "intent": "log_expense",
+        "params": {
+          "amountMinor": 15000,
+          "category": "Transport",
+          "description": "Petrol"
+        },
+        "proposedAction": "Logged ₹150.00 expense under Transport",
+        "requiresConfirmation": false,
+        "missingInformation": [],
+        "executionResult": {
+          "transactionId": "tx_01J...",
+          "amountMinor": 15000
+        },
+        "recordIds": ["tx_01J..."],
+        "suggestedNextActions": ["View today spending", "Undo expense"],
+        "costSummary": {
+          "provider": "deterministic",
+          "model": "deterministic-rules-v2",
+          "estimatedPaise": 0,
+          "budgetRemainingPaise": 150000,
+          "cached": false
+        }
+      }
+    }
+  },
+  "gmailProposedExpense": {
+    "classification": "transaction_receipt",
+    "extractedPayload": {
+      "amountMinor": 24900,
+      "date": "2026-12-14",
+      "suggestedDescription": "Mobile Recharge ₹249",
+      "actions": ["Add Expense", "Ignore"]
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "note": "Synthetic test fixtures ONLY — zero real personal, financial, or credential data.",
+  "user": {
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "email": "synthetic.owner@example.test",
+    "displayName": "Test User",
+    "currency": "INR",
+    "timezone": "Asia/Kolkata"
+  },
+  "accounts": [
+    {
+      "id": "acc_synthetic_bank",
+      "name": "Primary Bank (Synthetic)",
+      "type": "bank",
+      "openingBalanceMinor": 2500000,
+      "color": "#6366F1",
+      "isArchived": false
+    },
+    {
+      "id": "acc_synthetic_cash",
+      "name": "Cash Wallet (Synthetic)",
+      "type": "cash",
+      "openingBalanceMinor": 200000,
+      "color": "#10B981",
+      "isArchived": false
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_synthetic_01",
+      "type": "expense",
+      "amountMinor": 15000,
+      "accountId": "acc_synthetic_bank",
+      "category": "Transport",
+      "date": "2026-12-14",
+      "description": "Synthetic Petrol Fill"
+    },
+    {
+      "id": "tx_synthetic_02",
+      "type": "transfer",
+      "amountMinor": 50000,
+      "accountId": "acc_synthetic_bank",
+      "toAccountId": "acc_synthetic_cash",
+      "category": "Transfer",
+      "date": "2026-12-14",
+      "description": "ATM Cash Withdrawal"
+    }
+  ],
+  "workSettings": {
+    "payRule": {
+      "basis": "daily",
+      "rateMinor": 120000,
+      "currency": "INR",
+      "paidDaysInMonth": 26,
+      "paidLeaveMinutes": 480
+    }
+  }
+}

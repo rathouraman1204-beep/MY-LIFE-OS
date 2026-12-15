@@ -1,321 +1,254 @@
-import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  Cloud,
-  CloudOff,
-  Copy,
-  Download,
-  LogOut,
-  RefreshCw,
-  Smartphone,
-  WifiOff,
-} from 'lucide-react';
-import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Field,
-  Input,
-  PageHeader,
-} from '@/components/ui';
-import { useAppStore } from '@/stores/useAppStore';
+import { useEffect, useState } from 'react';
+import { Fingerprint, ShieldCheck, Smartphone, RefreshCw } from 'lucide-react';
+import { Button, Card, Input, Field } from '@/components/ui';
 import { useSyncStore } from '@/stores/useSyncStore';
-import {
-  clearSupabaseConfig,
-  getSupabaseClient,
-  getSupabaseConfig,
-  saveSupabaseConfig,
-} from '@/sync/supabaseClient';
-import { enqueueAllLocalRecords } from '@/sync/syncEngine';
-import supabaseSetupSql from '@/sync/supabaseSetup.sql?raw';
+import { getSupabaseClient } from '@/sync/supabaseClient';
+import { cloud } from '@/sync/cloud';
+import { usePreferences } from '@/db/hooks';
+import { PhoneServices } from './PhoneServices';
 
-export default function CloudSyncPage() {
-  const pushToast = useAppStore((s) => s.pushToast);
-  const {
-    status,
-    userEmail,
-    lastSyncedAt,
-    pendingCount,
-    errorMessage,
-    installPrompt,
-    syncNow,
-    refreshSessionAndSubscribe,
-    triggerInstall,
-  } = useSyncStore();
-
-  const existingCfg = getSupabaseConfig();
-  const [url, setUrl] = useState(existingCfg?.url ?? '');
-  const [anonKey, setAnonKey] = useState(existingCfg?.anonKey ?? '');
+export function OwnerLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authLoading, setAuthLoading] = useState(false);
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!url.trim() || !anonKey.trim()) return;
-    saveSupabaseConfig({ url, anonKey });
-    await refreshSessionAndSubscribe();
-    pushToast({ title: 'Supabase connection saved', variant: 'success' });
-  };
-
-  const handleDisconnectConfig = async () => {
-    const client = getSupabaseClient();
-    if (client) await client.auth.signOut().catch(() => undefined);
-    clearSupabaseConfig();
-    setUrl('');
-    setAnonKey('');
-    await refreshSessionAndSubscribe();
-    pushToast({ title: 'Switched back to Local-Only mode', variant: 'default' });
-  };
-
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const client = getSupabaseClient();
-    if (!client) return;
-    setAuthLoading(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const { refreshSessionAndSubscribe, errorMessage } = useSyncStore();
+  async function login(key: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
     try {
-      const res =
-        authMode === 'signup'
-          ? await client.auth.signUp({ email: email.trim(), password })
-          : await client.auth.signInWithPassword({ email: email.trim(), password });
-
-      if (res.error) {
-        pushToast({ title: 'Authentication failed', description: res.error.message, variant: 'danger' });
-        return;
-      }
-
-      if (authMode === 'signup' && !res.data.session) {
-        pushToast({
-          title: 'Account created — verify your email',
-          description: 'Check your inbox for the confirmation link, then sign in.',
-          variant: 'accent' as never,
-        });
-        return;
-      }
-
-      await enqueueAllLocalRecords();
+      const client = getSupabaseClient();
+      if (!client) throw Error('Cloud is not configured.');
+      const { error } = key
+        ? await client.auth.signInWithPasskey()
+        : await client.auth.signInWithPassword({ email: email.trim(), password });
+      if (error)
+        throw Error(
+          key
+            ? 'Passkey unavailable. Use your email and password.'
+            : 'Check your email and password and try again.',
+        );
+      setPassword('');
       await refreshSessionAndSubscribe();
-      pushToast({ title: 'Signed in to cloud sync', variant: 'success' });
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Please try again.');
     } finally {
-      setAuthLoading(false);
+      setBusy(false);
     }
-  };
-
-  const handleSignOut = async () => {
-    const client = getSupabaseClient();
-    if (client) await client.auth.signOut();
-    await refreshSessionAndSubscribe();
-    pushToast({ title: 'Signed out of cloud sync', variant: 'default' });
-  };
-
-  const copySql = async () => {
-    await navigator.clipboard.writeText(supabaseSetupSql);
-    pushToast({ title: 'SQL schema copied to clipboard', variant: 'success' });
-  };
-
-  const statusBadge = () => {
-    if (status === 'synced') return <Badge variant="success"><CheckCircle2 className="h-3 w-3" /> Synced</Badge>;
-    if (status === 'syncing') return <Badge variant="accent"><RefreshCw className="h-3 w-3 animate-spin" /> Syncing</Badge>;
-    if (status === 'offline') return <Badge variant="warning"><WifiOff className="h-3 w-3" /> Offline ({pendingCount} queued)</Badge>;
-    if (status === 'error') return <Badge variant="danger">Sync Error</Badge>;
-    if (status === 'signed_out') return <Badge variant="warning">Signed Out</Badge>;
-    return <Badge variant="neutral"><CloudOff className="h-3 w-3" /> Local Only</Badge>;
-  };
-
+  }
   return (
-    <div>
-      <PageHeader
-        title="Cloud sync"
-        actions={statusBadge()}
-      />
-
-      <div className="space-y-5 max-w-4xl">
-        {/* Step 1: Mobile App Install (PWA) */}
-        <Card>
-          <CardHeader
-            title="1. Install LIFE OS on Your Phone (PWA)"
-            subtitle="Runs full-screen like a native app on Android & iPhone with offline support"
-            action={<Smartphone className="h-4 w-4 text-[var(--accent)]" />}
-          />
-          <div className="space-y-3 text-xs text-[var(--text-secondary)]">
-            <p>
-              LIFE OS includes a Progressive Web App manifest and service worker. Once you host this app (for example, free on Vercel, Netlify, or Cloudflare Pages) or open it on your phone:
-            </p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>
-                <strong>Android (Chrome / Edge):</strong> Tap <em>Menu (⋮) → Install app</em> (or use the install button below if available).
-              </li>
-              <li>
-                <strong>iPhone (Safari):</strong> Tap <em>Share → Add to Home Screen</em>.
-              </li>
-            </ul>
-            {installPrompt && (
-              <div className="pt-1">
-                <Button size="sm" onClick={() => void triggerInstall()}>
-                  <Download className="h-3.5 w-3.5" /> Install LIFE OS App on This Device
-                </Button>
-              </div>
-            )}
-          </div>
-        </Card>
-
-        {/* Step 2: Supabase SQL Setup */}
-        <Card>
-          <CardHeader
-            title="2. One-Time Supabase Database Setup (Free Tier)"
-            subtitle="Run this SQL in the SQL Editor for the project you connect below. You can rerun it to repair a sync setup error."
-            action={
-              <Button size="sm" variant="secondary" onClick={copySql}>
-                <Copy className="h-3.5 w-3.5" /> Copy SQL
-              </Button>
-            }
-          />
-          <pre className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[11px] font-mono text-[var(--text-secondary)]">
-            {supabaseSetupSql}
-          </pre>
-        </Card>
-
-        {/* Step 3: Connect Supabase Project */}
-        <Card>
-          <CardHeader
-            title="3. Connect Your Supabase Project"
-            subtitle="Enter Project URL & Anon Key (found under Project Settings → API) or set VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY"
-            action={<Cloud className="h-4 w-4 text-[var(--accent)]" />}
-          />
-          <form onSubmit={handleSaveConfig} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Supabase Project URL">
-                <Input
-                  required
-                  type="url"
-                  placeholder="https://your-project.supabase.co"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-              </Field>
-              <Field label="Supabase Anon Public Key">
-                <Input
-                  required
-                  type="password"
-                  placeholder="eyJhbGciOi..."
-                  value={anonKey}
-                  onChange={(e) => setAnonKey(e.target.value)}
-                />
-              </Field>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm">
-                Save Connection
-              </Button>
-              {existingCfg && (
-                <Button type="button" size="sm" variant="ghost" onClick={handleDisconnectConfig}>
-                  Disconnect & Use Local Only
-                </Button>
-              )}
-            </div>
-          </form>
-        </Card>
-
-        {/* Step 4: Sign In on Both PC & Phone */}
-        {existingCfg && (
-          <Card>
-            <CardHeader
-              title="4. Sign In (Use the Same Account on Phone & PC)"
-              subtitle={
-                userEmail
-                  ? `Signed in as ${userEmail}`
-                  : 'Create an account or sign in to start real-time sync'
-              }
+    <main className="owner-entry">
+      <Card>
+        <ShieldCheck size={32} className="text-[var(--accent)]" />
+        <h1>Welcome back</h1>
+        <p>Sign in to your private workspace.</p>
+        <form
+          className="space-y-4 mt-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void login(false);
+          }}
+        >
+          <Field label="Email">
+            <Input
+              type="email"
+              autoComplete="username webauthn"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
+          </Field>
+          <Field label="Password">
+            <Input
+              required
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? 'Checking…' : 'Sign in'}
+          </Button>
+          {window.PublicKeyCredential && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              disabled={busy}
+              onClick={() => void login(true)}
+            >
+              <Fingerprint size={18} /> Use a passkey
+            </Button>
+          )}
+          {(message || errorMessage) && <p role="alert">{message || errorMessage}</p>}
+        </form>
+      </Card>
+    </main>
+  );
+}
 
-            {userEmail ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="rounded-lg bg-[var(--bg-elevated)] p-3">
-                    <div className="text-[var(--text-muted)]">Sync Status</div>
-                    <div className="mt-1 font-semibold capitalize">{status.replace('_', ' ')}</div>
-                  </div>
-                  <div className="rounded-lg bg-[var(--bg-elevated)] p-3">
-                    <div className="text-[var(--text-muted)]">Pending Offline Queue</div>
-                    <div className="mt-1 font-mono-num font-semibold">{pendingCount} record(s)</div>
-                  </div>
-                  <div className="rounded-lg bg-[var(--bg-elevated)] p-3">
-                    <div className="text-[var(--text-muted)]">Last Synced</div>
-                    <div className="mt-1 font-mono-num font-semibold">
-                      {lastSyncedAt ? lastSyncedAt.slice(11, 19) + ' UTC' : 'Not yet'}
-                    </div>
-                  </div>
+interface Session {
+  id: string;
+  isCurrent: boolean;
+  last_seen_at: string;
+  user_devices: { device_name: string } | null;
+}
+export default function CloudSyncPage() {
+  const { userEmail, userId, status, pendingCount, syncNow, errorMessage, installPrompt, triggerInstall } =
+    useSyncStore();
+  const prefs = usePreferences();
+  const client = getSupabaseClient();
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function list() {
+    setSessions(await cloud<Session[]>('/auth/sessions'));
+  }
+  useEffect(() => {
+    if (userId) void list().catch(() => setFeedback('Could not refresh signed-in devices.'));
+  }, [userId]);
+  async function run(action: () => Promise<unknown>, message = '') {
+    if (busy) return;
+    setBusy(true);
+    setFeedback('');
+    try {
+      await action();
+      setFeedback(message);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="max-w-4xl space-y-5 mb-5">
+      <Card>
+        <div className="flex items-center gap-3">
+          <ShieldCheck size={21} />
+          <div className="min-w-0">
+            <h2 className="font-bold">
+              {userId ? prefs.profileName + ' · Private account' : 'Local workspace'}
+            </h2>
+            <p className="break-all text-sm text-[var(--text-secondary)]">
+              {userEmail ?? 'Saved in this browser. Back up your data before changing devices.'}
+            </p>
+          </div>
+        </div>
+        {client && userId && (
+          <>
+            <div className="device-row">
+              <span>
+                {status === 'synced' ? 'Synced' : status} · {pendingCount} pending
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={status === 'syncing'}
+                onClick={() => void syncNow(true)}
+              >
+                <RefreshCw size={15} />
+                Sync now
+              </Button>
+            </div>
+            {errorMessage && <p role="alert">{errorMessage}</p>}
+            <details
+              className="device-section"
+              onToggle={(e) => {
+                if (e.currentTarget.open) void run(list);
+              }}
+            >
+              <summary>Devices & security</summary>
+              {sessions.map((s) => (
+                <div className="device-row" key={s.id}>
+                  <Smartphone size={16} />
+                  <span className="mr-auto">
+                    {s.user_devices?.device_name ?? 'Browser'}
+                    {s.isCurrent ? ' · This device' : ''}
+                    <small>{new Date(s.last_seen_at).toLocaleString()}</small>
+                  </span>
+                  {!s.isCurrent && (
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      variant="secondary"
+                      onClick={() =>
+                        void run(async () => {
+                          await cloud('/auth/sessions/' + s.id, undefined, 'DELETE');
+                          await list();
+                        })
+                      }
+                    >
+                      Revoke access
+                    </Button>
+                  )}
                 </div>
-
-                {errorMessage && (
-                  <p role="alert" className="text-xs text-[var(--danger)]">{errorMessage}</p>
+              ))}
+              <div className="flex flex-wrap gap-2 mt-3">
+                {window.PublicKeyCredential && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const { error } = await client.auth.registerPasskey();
+                        if (error)
+                          throw Error(
+                            'Could not register a passkey. Check your device and Supabase passkey settings.',
+                          );
+                      }, 'Passkey registered.')
+                    }
+                  >
+                    <Fingerprint size={15} />
+                    Add passkey
+                  </Button>
                 )}
-
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" disabled={status === 'syncing'} onClick={() => void syncNow(true)}>
-                    <RefreshCw className="h-3.5 w-3.5" /> Sync Now (Full Two-Way)
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={handleSignOut}>
-                    <LogOut className="h-3.5 w-3.5" /> Sign Out
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleAuth} className="space-y-4 max-w-md">
-                <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('signin')}
-                    className={`rounded-md px-3 py-1 text-xs font-medium cursor-pointer ${
-                      authMode === 'signin'
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('signup')}
-                    className={`rounded-md px-3 py-1 text-xs font-medium cursor-pointer ${
-                      authMode === 'signup'
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    Create Account
-                  </button>
-                </div>
-
-                <Field label="Email">
-                  <Input
-                    type="email"
-                    required
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </Field>
-                <Field label="Password">
-                  <Input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="Minimum 6 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </Field>
-                <Button type="submit" disabled={authLoading}>
-                  {authMode === 'signin' ? 'Sign In & Sync' : 'Create Account'}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const { error } = await client.auth.signOut({ scope: 'local' });
+                      if (error) throw error;
+                    })
+                  }
+                >
+                  Sign out here
                 </Button>
-              </form>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm('Sign out on all your devices?'))
+                      void run(async () => {
+                        await cloud('/auth/logout-all', {});
+                        await client.auth.signOut({ scope: 'local' });
+                        location.reload();
+                      });
+                  }}
+                >
+                  Sign out everywhere
+                </Button>
+              </div>
+            </details>
+            {feedback && (
+              <p role="status" className="text-sm mt-2">
+                {feedback}
+              </p>
             )}
-          </Card>
+          </>
         )}
-      </div>
+        {installPrompt && (
+          <Button className="mt-4" size="sm" onClick={() => void triggerInstall()}>
+            Install on this device
+          </Button>
+        )}
+      </Card>
+      <PhoneServices />
     </div>
   );
 }

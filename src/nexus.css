@@ -1,0 +1,335 @@
+.owner-entry {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.2rem;
+  background:
+    linear-gradient(#10112245, #10112255),
+    var(--scene) center/cover;
+}
+.owner-entry .ui-card {
+  width: min(100%, 25rem);
+  padding: 2rem;
+  background: var(--lens);
+}
+.owner-entry h1 {
+  margin: 1.2rem 0 0.45rem;
+  font-size: 2rem;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+}
+.owner-entry p,
+.device-section p,
+.device-row small {
+  color: var(--text-secondary);
+  font-size: 0.87rem;
+  line-height: 1.65;
+}
+.device-section p {
+  margin-bottom: 0.85rem;
+}
+.device-section + .device-section {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}
+.device-section summary,
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 48px;
+  font-size: 0.91rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.device-section summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+}
+.device-section[open] summary::after {
+  content: '−';
+}
+.device-row {
+  justify-content: space-between;
+  margin: 0.7rem 0;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  cursor: default;
+}
+.device-row small {
+  display: block;
+  font-weight: 500;
+}
+.device-row a {
+  color: var(--accent);
+}
+.header-cluster .nx-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+@media (min-width: 1024px) {
+  .header-cluster .nx-launch {
+    padding: 0 0.85rem;
+  }
+}
+.nexus {
+  --nx-a: #429df4;
+  --nx-b: var(--accent);
+  --nx-c: #bb6cf2;
+  color: var(--text-primary);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background:
+    radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--nx-b) 11%, transparent), transparent 57%),
+    color-mix(in srgb, var(--bg-canvas) 87%, transparent);
+  backdrop-filter: blur(36px) saturate(140%);
+}
+[data-style='iron'] .nexus {
+  --nx-a: #fa383d;
+  --nx-c: #ff8636;
+}
+[data-style='sage'] .nexus {
+  --nx-a: #25ad89;
+  --nx-c: #b5933c;
+}
+[data-style='orbit'] .nexus {
+  --nx-a: #99eaff;
+  --nx-b: #729bff;
+  --nx-c: #dfbcff;
+}
+.nexus::backdrop {
+  background: transparent;
+}
+.nexus[open] {
+  animation: nx-in 0.32s cubic-bezier(0.18, 0.8, 0.2, 1);
+}
+@keyframes nx-in {
+  from {
+    opacity: 0;
+    transform: translateX(8%);
+  }
+}
+.nx-wrap {
+  height: 100%;
+  padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  margin: auto;
+  max-width: 44rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.nx-wrap > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nx-wrap > header strong {
+  letter-spacing: -0.04em;
+  font-size: 1.08rem;
+}
+.nexus button {
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    transform 0.2s;
+}
+.nexus button:active {
+  transform: scale(0.95);
+}
+.nx-wrap > header button,
+.nx-compose button {
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.nx-wrap > header button,
+.nx-prompts button,
+.nx-compose,
+.nx-expense {
+  background: var(--film, var(--bg-surface));
+  box-shadow: var(--reflection);
+  border: 1px solid var(--border-subtle);
+}
+.nx-wrap > header button:hover,
+.nx-prompts button:hover {
+  background: var(--accent-soft);
+}
+.nx-feed {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 0.15rem;
+  gap: 1.2rem;
+}
+.nx-welcome {
+  margin: auto;
+  text-align: center;
+  width: 100%;
+}
+.nexus-orb {
+  display: block;
+  width: clamp(125px, 24dvh, 218px);
+  margin: auto;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--nx-b) 24%, transparent));
+}
+.nx-welcome .nexus-orb {
+  transform-origin: center;
+  animation: drift-orb 32s linear infinite;
+}
+@keyframes drift-orb {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.nx-welcome h1 {
+  font:
+    500 clamp(2.35rem, 5.6dvh, 3.6rem)/1.08 Newsreader,
+    serif;
+  letter-spacing: -0.05em;
+  margin: 0.8rem auto 0.4rem;
+  overflow-wrap: anywhere;
+}
+.nx-welcome p {
+  font-size: 1.015rem;
+  color: var(--text-secondary);
+  letter-spacing: -0.02em;
+}
+.nx-prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.68rem;
+  margin: clamp(1.4rem, 6dvh, 4rem) auto 0;
+  max-width: 30rem;
+}
+.nx-prompts button {
+  font-size: clamp(0.75rem, 3.3vw, 0.9rem);
+  font-weight: 650;
+  text-align: left;
+  padding: 0.9rem;
+  border-radius: 21px;
+  letter-spacing: -0.02em;
+}
+.nx-prompts svg {
+  color: var(--accent);
+  margin-bottom: 0.8rem;
+}
+.nx-mode {
+  display: flex;
+  justify-content: center;
+  margin: 0.4rem 0;
+}
+.nx-mode > * {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 30px;
+}
+.nx-compose {
+  display: flex;
+  align-items: center;
+  padding: 0.45rem;
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--bg-surface) 76%, transparent);
+}
+.nx-compose:focus-within {
+  border-color: var(--accent);
+}
+.nx-compose input {
+  flex: 1;
+  width: 0;
+  font-size: 16px;
+  background: none;
+  padding: 0 0.25rem 0 0.68rem;
+  outline: none;
+}
+.nx-compose button[type='submit'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.nx-compose button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.nx-compose [aria-pressed='true'] {
+  color: var(--danger);
+}
+.nx-feed article {
+  font-size: 0.96rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.nx-ask {
+  background: var(--accent-soft);
+  padding: 0.72rem 1.1rem;
+  border-radius: 24px 24px 6px 24px;
+  margin-left: auto;
+  max-width: 86%;
+  width: fit-content;
+}
+.nx-answer {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  white-space: pre-wrap;
+  margin: 1.5rem 0 1rem;
+}
+.nx-answer .nexus-orb {
+  width: 32px;
+  flex: none;
+  margin: 0;
+}
+.nx-expense {
+  padding: 1rem;
+  border-radius: 24px;
+}
+.nx-link {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.5rem 0;
+  margin-left: 2.6rem;
+  font-weight: 650;
+}
+.nx-wrap footer p {
+  font-size: 0.8rem;
+  text-align: center;
+  margin-bottom: 0.6rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nexus[open],
+  .nx-welcome .nexus-orb {
+    animation: none;
+  }
+}
+[data-reduce-motion] .nexus[open],
+[data-reduce-motion] .nx-welcome .nexus-orb {
+  animation: none;
+}
+.day-sky,
+.today-details,
+.next-up,
+.nx-welcome {
+  touch-action: pan-y pinch-zoom;
+}

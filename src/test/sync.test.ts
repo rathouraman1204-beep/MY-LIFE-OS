@@ -18,12 +18,12 @@ describe('Cloud Sync conflict resolution & outbox queue', () => {
 
     expect(shouldApplyRemoteRecord(local, '2026-12-07T10:05:00.000Z', null)).toBe('upsert');
     expect(shouldApplyRemoteRecord(local, '2026-12-07T09:55:00.000Z', null)).toBe('skip');
-    expect(
-      shouldApplyRemoteRecord(local, '2026-12-07T10:05:00.000Z', '2026-12-07T10:05:00.000Z'),
-    ).toBe('delete');
-    expect(
-      shouldApplyRemoteRecord(undefined, '2026-12-07T10:05:00.000Z', '2026-12-07T10:05:00.000Z'),
-    ).toBe('skip');
+    expect(shouldApplyRemoteRecord(local, '2026-12-07T10:05:00.000Z', '2026-12-07T10:05:00.000Z')).toBe(
+      'delete',
+    );
+    expect(shouldApplyRemoteRecord(undefined, '2026-12-07T10:05:00.000Z', '2026-12-07T10:05:00.000Z')).toBe(
+      'skip',
+    );
   });
 
   it('queues non-demo local records and excludes isDemo records from cloud sync', async () => {
@@ -67,7 +67,8 @@ describe('Cloud Sync conflict resolution & outbox queue', () => {
   ])('explains Supabase error $code and keeps the upload queued for retry', async (failure) => {
     await wipeAllData();
     await enqueueAllLocalRecords();
-    const supabaseFetch = vi.fn()
+    const supabaseFetch = vi
+      .fn()
       .mockResolvedValueOnce(Response.json(failure, { status: failure.status }))
       .mockResolvedValueOnce(new Response(null, { status: 201 }))
       .mockResolvedValueOnce(Response.json([]));
@@ -83,11 +84,15 @@ describe('Cloud Sync conflict resolution & outbox queue', () => {
       await store.syncNow();
       expect(useSyncStore.getState()).toMatchObject({ status: 'error', pendingCount: 1, lastSyncedAt: null });
       expect(useSyncStore.getState().errorMessage).toContain(`Could not upload records. ${failure.message}`);
-      expect(useSyncStore.getState().errorMessage).toContain('database setup SQL in step 2');
+      expect(useSyncStore.getState().errorMessage).toContain('Check the V2 database');
       expect(await db.syncOutbox.count()).toBe(1);
 
       await store.syncNow();
-      expect(useSyncStore.getState()).toMatchObject({ status: 'synced', pendingCount: 0, errorMessage: null });
+      expect(useSyncStore.getState()).toMatchObject({
+        status: 'synced',
+        pendingCount: 0,
+        errorMessage: null,
+      });
     } finally {
       clientSpy.mockRestore();
       useSyncStore.setState(store);
@@ -125,6 +130,47 @@ describe('Cloud Sync conflict resolution & outbox queue', () => {
 
     // Give any deferred setTimeout(0) hooks a tick to flush
     await new Promise((r) => setTimeout(r, 20));
+    expect(await db.syncOutbox.count()).toBe(0);
+  });
+
+  it('keeps cancelled edits out of the offline queue', async () => {
+    registerSyncHooks();
+    await expect(
+      db.transaction('rw', db.accounts, async () => {
+        await db.accounts.put({
+          id: 'rollback',
+          name: 'Test',
+          type: 'cash',
+          openingBalanceMinor: 0,
+          color: '#333333',
+          isArchived: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+        throw Error('cancel');
+      }),
+    ).rejects.toThrow('cancel');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(await db.syncOutbox.get('accounts:rollback')).toBeUndefined();
+  });
+  it('restores an existing profile over the fresh default on a second device', async () => {
+    const { createDefaultPreferences } = await import('@/db/database');
+    await db.preferences.put(createDefaultPreferences());
+    await new Promise((r) => setTimeout(r, 10));
+    await db.syncOutbox.clear();
+    await applyRemoteRow({
+      user_id: 'owner',
+      record_id: 'default',
+      table_name: 'preferences',
+      updated_at: '2025-01-01T00:00:00Z',
+      deleted_at: null,
+      payload: { profileName: 'Owner', onboardingCompleted: true },
+    });
+    expect(await db.preferences.get('default')).toMatchObject({
+      profileName: 'Owner',
+      onboardingCompleted: true,
+      timezone: 'Asia/Kolkata',
+    });
     expect(await db.syncOutbox.count()).toBe(0);
   });
 });

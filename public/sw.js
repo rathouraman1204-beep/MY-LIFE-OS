@@ -58,3 +58,24 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
+self.addEventListener('push', (event) => {
+  let message = {};
+  try { message = event.data?.json() ?? {}; } catch { /* Use private defaults. */ }
+  const path = ['/work', '/growth/timer', '/planning/daily', '/system/settings'].includes(message.deepLink) ? message.deepLink : '/';
+  event.waitUntil(self.registration.showNotification(message.title || 'Life OS', {
+    body: message.body || 'Open to view your update.',
+    icon: '/icon.svg', tag: message.tag, data: { path },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.path || '/', self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({type: 'window'});
+    const match = windows.find(w => w.url === url.href);
+    if (match) return match.focus();
+    return self.clients.openWindow(url.href);
+  })());
+});
