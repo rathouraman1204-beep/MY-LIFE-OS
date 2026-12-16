@@ -380,12 +380,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   className="nx-launch"
-                  aria-label="Open Nexus assistant"
-                  title="Nexus · Swipe left"
+                  aria-label="Open JARVIS assistant"
+                  title="JARVIS · Swipe left"
                   onClick={() => setNexus(true)}
                 >
                   <Orbit size={21} />
-                  <span className="hidden lg:inline">Nexus</span>
+                  <span className="hidden lg:inline">JARVIS</span>
                 </button>
               </div>
               <button

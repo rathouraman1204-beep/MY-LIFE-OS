@@ -20,7 +20,7 @@ import { db } from '@/db/database';
 import { formatDateInTz, todayIso } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { estimateWorkPay } from '@/lib/workPay';
-import { cloud } from '@/sync/cloud';
+import { CloudChat } from './CloudChat';
 import { useSyncStore } from '@/stores/useSyncStore';
 import { generateId } from '@/lib/utils';
 import { useTimerStore } from '@/stores/useTimerStore';
@@ -56,19 +56,19 @@ function Orb() {
   return (
     <svg className="nexus-orb" viewBox="-110 -110 220 220" fill="none" aria-hidden>
       <defs>
-        <linearGradient id={uid+'thread'} x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={uid + 'thread'} x1="0" y1="0" x2="1" y2="1">
           <stop stopColor="var(--nx-a)" />
           <stop offset=".48" stopColor="var(--nx-b)" />
           <stop offset="1" stopColor="var(--nx-c)" />
         </linearGradient>
-        <radialGradient id={uid+'core'}>
+        <radialGradient id={uid + 'core'}>
           <stop stopColor="var(--nx-b)" stopOpacity=".22" />
           <stop offset=".8" stopColor="var(--nx-a)" stopOpacity=".07" />
           <stop offset="1" stopColor="var(--nx-b)" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <circle r="106" fill={'url(#'+uid+'core)'} />
-      <g stroke={'url(#'+uid+'thread)'} strokeWidth=".8">
+      <circle r="106" fill={'url(#' + uid + 'core)'} />
+      <g stroke={'url(#' + uid + 'thread)'} strokeWidth=".8">
         {Array.from({ length: 72 }, (_, i) => (
           <ellipse
             key={i}
@@ -91,7 +91,7 @@ export function Nexus({ close }: { close: () => void }) {
   const speech = useRef<Speech | null>(null);
   const navigate = useNavigate();
   const prefs = usePreferences();
-  const connected = useSyncStore((s) => !!s.userId);
+  const owner = useSyncStore((s) => s.userId);
   const [remote, setRemote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
@@ -229,13 +229,10 @@ export function Nexus({ close }: { close: () => void }) {
             : 'You have no unfinished tasks for today.',
           { path: '/planning/daily', label: 'Open planner' },
         );
-      } else if (remote && connected) {
-        const reply = await cloud<{ executionResult: { answer: string } }>('/ai/chat', { prompt: question });
-        respond(reply.executionResult.answer || 'No answer received. Try rephrasing.');
       } else
         respond(
           'Try “₹150 petrol”, “task revise maths”, “my salary” or “show my plan”.' +
-            (connected ? ' Enable Cloud AI above for general questions.' : ''),
+            (owner ? ' Open Cloud chat for general questions.' : ''),
         );
     } catch (e) {
       respond(e instanceof Error ? e.message : 'Could not complete this request.');
@@ -301,10 +298,10 @@ export function Nexus({ close }: { close: () => void }) {
     <dialog
       ref={dialog}
       className="nexus"
-      aria-label="Nexus assistant"
+      aria-label="JARVIS assistant"
       onCancel={close}
       onClick={(e) => {
-        if ((e.target as Element).closest('a')) close();
+        if (!remote && (e.target as Element).closest('a')) close();
       }}
       onTouchStart={(e) => {
         start.current = (e.target as Element).closest('input,button,textarea,select')
@@ -316,126 +313,138 @@ export function Nexus({ close }: { close: () => void }) {
       }}
     >
       <div className="nx-wrap">
-        <header>
-          <button aria-label="Close assistant" onClick={close}>
-            <ChevronLeft />
-          </button>
-          <strong>Nexus</strong>
-          <button
-            disabled={busy || !history.length}
-            style={{ visibility: history.length ? 'visible' : 'hidden' }}
-            aria-label="Clear chat"
-            onClick={() => {
-              setHistory([]);
-              setHint('');
-            }}
-          >
-            <Trash2 size={18} />
-          </button>
-        </header>
-        <div className="nx-feed" ref={log} aria-live="polite">
-          {!history.length && !busy && (
-            <div className="nx-welcome">
-              <Orb />
-              <h1>Hi, {prefs.profileName.split(' ')[0]}.</h1>
-              <p>What’s on your mind?</p>
-              <div className="nx-prompts">
-                {prompts.map(({ label, icon: Icon }) => (
-                  <button key={label} onClick={() => void ask(label)}>
-                    <Icon size={19} />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {history.map((item, i) => (
-            <article key={i}>
-              <div className="nx-ask">{item.question}</div>
-              <div className="nx-answer">
-                <Orb />
-                <p>{item.answer}</p>
-              </div>
-              {item.path && (
-                <button
-                  className="nx-link"
-                  onClick={() => {
-                    close();
-                    navigate(item.path!);
-                  }}
-                >
-                  {item.label}
-                  <ArrowUpRight size={16} />
-                </button>
-              )}
-              {i === history.length - 1 && item.draft && (
-                <div className="expense-entry nx-expense">
-                  <ExpenseForm
-                    draft={item.draft}
-                    onSaved={() => finish('Expense saved. You can review it in Transactions.')}
-                  />
+        {remote && owner ? (
+          <CloudChat owner={owner} key={owner} device={() => setRemote(false)} orb={<Orb />} />
+        ) : (
+          <>
+            <header>
+              <button aria-label="Close assistant" onClick={close}>
+                <ChevronLeft />
+              </button>
+              <strong>JARVIS</strong>
+              <button
+                disabled={busy || !history.length}
+                style={{ visibility: history.length ? 'visible' : 'hidden' }}
+                aria-label="Clear chat"
+                onClick={() => {
+                  setHistory([]);
+                  setHint('');
+                }}
+              >
+                <Trash2 size={18} />
+              </button>
+            </header>
+            <div className="nx-feed" ref={log} aria-live="polite">
+              {!history.length && !busy && (
+                <div className="nx-welcome">
+                  <Orb />
+                  <h1>Hi, {prefs.profileName.split(' ')[0]}.</h1>
+                  <p>What’s on your mind?</p>
+                  <div className="nx-prompts">
+                    {prompts.map(({ label, icon: Icon }) => (
+                      <button key={label} onClick={() => void ask(label)}>
+                        <Icon size={19} />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
-              {i === history.length - 1 && (item.project || item.minutes) && (
-                <Button disabled={busy} onClick={() => void confirmAction(item)}>
-                  {item.project ? 'Create project' : 'Start focus'}
-                </Button>
-              )}
-              {i === history.length - 1 && item.task && (
-                <Button disabled={busy} onClick={() => void addTask(item.task!)}>
-                  Add task
-                </Button>
-              )}
-            </article>
-          ))}
-          {busy && <p role="status">Working…</p>}
-        </div>
-        <footer>
-          <div className="nx-mode">
-            {connected ? (
-              <button onClick={() => setRemote((v) => !v)} aria-pressed={remote}>
-                {remote ? <Cloud size={14} /> : <LockKeyhole size={14} />}
-                {remote ? 'Cloud AI on · Send general questions' : 'On device · Enable Cloud AI'}
-              </button>
-            ) : (
-              <span>
-                <LockKeyhole size={13} />
-                On device
-              </span>
-            )}
-          </div>
-          {(hint || listening) && <p role="status">{listening ? 'Listening…' : hint}</p>}
-          <form
-            className="nx-compose"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void ask(text);
-            }}
-          >
-            <input
-              ref={input}
-              aria-label="Message Nexus"
-              placeholder="Ask Nexus or log something…"
-              maxLength={2000}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            {Recognition && (
-              <button
-                type="button"
-                onClick={listen}
-                title="Dictate using your browser’s speech service"
-                aria-label="Dictate a message"
-                aria-pressed={listening}
+              {history.map((item, i) => (
+                <article key={i}>
+                  <div className="nx-ask">{item.question}</div>
+                  <div className="nx-answer">
+                    <Orb />
+                    <p>{item.answer}</p>
+                  </div>
+                  {item.path && (
+                    <button
+                      className="nx-link"
+                      onClick={() => {
+                        close();
+                        navigate(item.path!);
+                      }}
+                    >
+                      {item.label}
+                      <ArrowUpRight size={16} />
+                    </button>
+                  )}
+                  {i === history.length - 1 && item.draft && (
+                    <div className="expense-entry nx-expense">
+                      <ExpenseForm
+                        draft={item.draft}
+                        onSaved={() => finish('Expense saved. You can review it in Transactions.')}
+                      />
+                    </div>
+                  )}
+                  {i === history.length - 1 && (item.project || item.minutes) && (
+                    <Button disabled={busy} onClick={() => void confirmAction(item)}>
+                      {item.project ? 'Create project' : 'Start focus'}
+                    </Button>
+                  )}
+                  {i === history.length - 1 && item.task && (
+                    <Button disabled={busy} onClick={() => void addTask(item.task!)}>
+                      Add task
+                    </Button>
+                  )}
+                </article>
+              ))}
+              {busy && <p role="status">Working…</p>}
+            </div>
+            <footer>
+              <div className="nx-mode">
+                <span>
+                  <LockKeyhole size={13} />
+                  Device
+                </span>
+                {owner && (
+                  <button
+                    className="ja-open"
+                    disabled={busy}
+                    onClick={() => {
+                      speech.current?.abort();
+                      setListening(false);
+                      setRemote(true);
+                    }}
+                  >
+                    <Cloud size={16} /> Open Cloud chat <ArrowUpRight size={14} />
+                  </button>
+                )}
+              </div>
+              {(hint || listening) && <p role="status">{listening ? 'Listening…' : hint}</p>}
+              <form
+                className="nx-compose"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void ask(text);
+                }}
               >
-                <Mic size={19} />
-              </button>
-            )}
-            <button type="submit" aria-label="Send message" disabled={busy || !text.trim()}>
-              <ArrowUp size={20} />
-            </button>
-          </form>
-        </footer>
+                <input
+                  ref={input}
+                  aria-label="Device command"
+                  placeholder="Log an expense or start a timer…"
+                  maxLength={2000}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                {Recognition && (
+                  <button
+                    type="button"
+                    onClick={listen}
+                    title="Dictate using your browser’s speech service"
+                    aria-label="Dictate a message"
+                    aria-pressed={listening}
+                  >
+                    <Mic size={19} />
+                  </button>
+                )}
+                <button type="submit" aria-label="Send message" disabled={busy || !text.trim()}>
+                  <ArrowUp size={20} />
+                </button>
+              </form>
+            </footer>
+          </>
+        )}
       </div>
     </dialog>
   );

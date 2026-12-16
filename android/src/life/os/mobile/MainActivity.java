@@ -66,7 +66,18 @@ public class MainActivity extends Activity {
         new WebViewClient() {
           @Override
           public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-            return !local(r.getUrl());
+            Uri target = r.getUrl();
+            if (local(target)) return false;
+            // Open tapped HTTPS citations outside the privileged app WebView.
+            if (r.isForMainFrame() && r.hasGesture() && "https".equals(target.getScheme())
+                && target.getHost() != null && target.getUserInfo() == null) {
+              try {
+                startActivity(new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE));
+              } catch (ActivityNotFoundException missing) {
+                Toast.makeText(MainActivity.this, "No browser available", Toast.LENGTH_SHORT).show();
+              }
+            }
+            return true;
           }
 
           @Override
