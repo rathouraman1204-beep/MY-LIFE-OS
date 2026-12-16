@@ -1,3 +1,4 @@
+import { needsLive, privateText } from '../../../supabase/functions/_shared/publicQuestions';
 import { MoneyText } from '@/components/MoneyText';
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -79,6 +80,7 @@ export function AssistantChat({
   const [listening, setListening] = useState(false);
   const [model, setModel] = useState<Model>(models[0]);
   const [lookup, setLookup] = useState<Lookup>('');
+  const [searching, setSearching] = useState(false);
   const [view, setView] = useState<View>('chat');
   const [stats, setStats] = useState<Usage>();
   const [chats, setChats] = useState<Chat[]>([]);
@@ -97,6 +99,8 @@ export function AssistantChat({
   const previous = turns.at(-1)?.topic;
   const local = text.trim() ? routeQuestion(text, prefs.currency, previous) : null;
   const external = !!text.trim() && !local;
+  const autoSearch = !lookup && external && !privateText(text) && needsLive(text);
+  const mode: Lookup = autoSearch ? 'live' : lookup;
   const warning = !!current && (current.requests >= 64 || current.tokens >= 128000);
   const Recognition =
     (
@@ -208,20 +212,23 @@ export function AssistantChat({
     if (!owner) throw Error('Sign in for general questions. Personal tools still work here.');
     if (!navigator.onLine) throw Error('Offline. Your spending, tasks and timers still work here.');
     if (disabled) throw Error(stats?.paused ? 'Cloud AI is paused.' : 'Groq is not configured.');
-    if (!approved && !allowCloud) {
+    if (mode && (privateText(question) || question.length > 180))
+      throw Error('Use a short public topic without personal details or links.');
+    if (!approved && (!allowCloud || mode)) {
       setAskCloud(true);
       return;
     }
     setAskCloud(false);
     const abort = new AbortController();
     controller.current = abort;
+    setSearching(!!mode);
     setPending({ question, answer: '' });
     setText('');
     let answer = '',
       frame = 0;
     const timeout = window.setTimeout(() => abort.abort(), 60000);
     try {
-      const result = await chat(question, model, chatId, lookup, abort.signal, (part) => {
+      const result = await chat(question, model, chatId, mode, abort.signal, (part) => {
         answer += part;
         if (!frame)
           frame = requestAnimationFrame(() => {
@@ -243,6 +250,7 @@ export function AssistantChat({
       cancelAnimationFrame(frame);
       controller.current = null;
       setPending(null);
+      setSearching(false);
       void usage()
         .then(setStats)
         .catch(() => undefined);
@@ -334,7 +342,7 @@ export function AssistantChat({
             {turns.map((turn, i) => (
               <article key={i}>
                 <div className="nx-ask">{turn.question}</div>
-                <div className="ja-author">{turn.local ? <><LockKeyhole size={12} /> On device</> : 'JARVIS · ' + name(turn.model)}</div>
+                <div className="ja-author">{turn.local ? <><LockKeyhole size={12} /> On device</> : turn.sources?.length ? <><Globe2 size={13} /> JARVIS · Sources</> : 'JARVIS · ' + name(turn.model)}</div>
                 {turn.spending ? (
                   <section className="ja-spend" aria-label="Spending summary">
                     <div>
@@ -368,12 +376,12 @@ export function AssistantChat({
                 {i === turns.length - 1 && controls(turn)}
                 {!!turn.sources?.length && (
                   <div className="ja-sources">
-                    {turn.sources.map((s) => (
+                    {turn.sources.map((s, index) => (
                       <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
-                        {s.title} ↗
+                        <span>{index + 1}</span> {s.title} <ArrowUpRight size={12} />
                       </a>
                     ))}
-                    {turn.checkedAt && <small>Retrieved {new Date(turn.checkedAt).toLocaleString()}</small>}
+                    {turn.checkedAt && <small>Checked {new Date(turn.checkedAt).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' })}</small>}
                   </div>
                 )}
               </article>
@@ -383,7 +391,7 @@ export function AssistantChat({
                 <div className="nx-ask">{pending.question}</div>
                 <div className="ja-author">JARVIS · {name(model)}</div>
                 <div className="ja-answer">
-                  {pending.answer || <span role="status">{lookup ? 'Checking sources…' : 'Thinking…'}</span>}
+                  {pending.answer || <span role="status">{searching ? 'Checking sources…' : 'Thinking…'}</span>}
                 </div>
               </article>
             )}
@@ -473,11 +481,7 @@ export function AssistantChat({
               Counts include attempts and token reservations. Groq may limit your organization sooner. No paid
               fallback.
             </small>
-            <p>
-              {stats?.webEnabled
-                ? 'Web search is available for public questions.'
-                : 'Groq Browser Search is off until free API access is confirmed.'}
-            </p>
+            <p>Web checks public sources for current questions. Wiki looks up encyclopedia topics. Dedicated live feeds cover current weather, news and exchange rates. Stock and sports news may lag live prices and scores.</p>
             <p>Only cloud questions count. Groq gets up to four prior cloud exchanges. Lookups send only your current topic.</p>
           </section>
         )}
@@ -487,12 +491,14 @@ export function AssistantChat({
         {error && <p role="alert">{error}</p>}
         {askCloud && external && owner && view === 'chat' && (
           <div className="ja-permission">
-            <p>Send general questions to Groq for this chat? They’re saved in your account. Personal results stay on this device.</p>
+            <p>{mode
+              ? 'Check this public question? Wikipedia, Google News or a data provider may receive the topic. Groq may summarize it. Previous messages stay private. This answer is saved to your account.'
+              : 'Send general questions to Groq for this chat? They’re saved in your account. Personal results stay on this device.'}</p>
             <div className="ja-confirm">
               <button disabled={busy || listening} onClick={() => {
-                setAllowCloud(true);
+                if (!mode) setAllowCloud(true);
                 void run(() => send(true));
-              }}>Allow and send</button>
+              }}>{mode ? 'Search now' : 'Allow and send'}</button>
               <button disabled={busy} onClick={() => setAskCloud(false)}>Cancel</button>
             </div>
           </div>
@@ -507,8 +513,8 @@ export function AssistantChat({
             {!!text.trim() && !pending && (
               <p className="ja-route" role="status">
                 {local ? 'On device · Life OS' : !owner ? 'Sign in for general questions' :
-                  lookup === 'wiki' ? 'Public topic · Wikipedia and Groq' :
-                  lookup === 'web' ? 'Public question · Groq Browser Search' : 'Send to Groq · Saved in cloud history'}
+                  lookup === 'wiki' ? 'Public topic · Wiki' :
+                  autoSearch ? 'Automatic web check · This question only' : mode ? 'Check public sources · This question only' : 'Send to Groq · Saved in cloud history'}
               </p>
             )}
             {owner && <div className="ja-bar">
@@ -525,21 +531,15 @@ export function AssistantChat({
                 type="button"
                 disabled={busy || !!local}
                 aria-pressed={lookup === 'wiki'}
-                onClick={() => setLookup(lookup === 'wiki' ? '' : 'wiki')}
+                onClick={() => { setAskCloud(false); setLookup(lookup === 'wiki' ? '' : 'wiki'); }}
               >
                 <BookOpen size={15} />
                 Wiki
               </button>
-              {stats?.webEnabled && (
-                <button
-                  disabled={busy || !!local}
-                  aria-pressed={lookup === 'web'}
-                  onClick={() => setLookup(lookup === 'web' ? '' : 'web')}
-                >
-                  <Globe2 size={15} />
-                  Web
-                </button>
-              )}
+              <button type="button" disabled={busy || !!local} aria-pressed={!local && lookup === 'live'}
+                onClick={() => { setAskCloud(false); setLookup(lookup === 'live' ? '' : 'live'); }}>
+                <Globe2 size={15} /> Web
+              </button>
               {current && warning && (
                 <button className="ja-warn" disabled={busy} onClick={() => open('usage')}>
                   Check limit
@@ -558,7 +558,7 @@ export function AssistantChat({
                 aria-label="Message JARVIS"
                 readOnly={busy}
                 placeholder={lookup === 'wiki' ? 'Public Wikipedia topic…' : 'Message JARVIS…'}
-                maxLength={lookup === 'wiki' ? 180 : 2000}
+                maxLength={2000}
                 value={text}
                 onChange={(e) => { setAskCloud(false); setText(e.target.value); }}
               />
@@ -581,7 +581,7 @@ export function AssistantChat({
               ) : (
                 <button
                   key="send"
-                  aria-label={external && owner ? 'Send to Groq' : 'Send message'}
+                  aria-label={external && owner ? mode ? 'Review public search' : 'Send to Groq' : 'Send message'}
                   type="submit"
                   disabled={!text.trim() || busy || listening}
                 >

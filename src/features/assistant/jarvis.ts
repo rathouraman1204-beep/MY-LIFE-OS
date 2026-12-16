@@ -2,7 +2,7 @@ import { getSupabaseClient } from '@/sync/supabaseClient';
 
 export const models = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'] as const;
 export type Model = (typeof models)[number];
-export type Lookup = '' | 'wiki' | 'web';
+export type Lookup = '' | 'wiki' | 'live' | 'web';
 export type Usage = {
   ready: boolean;
   paused: boolean;

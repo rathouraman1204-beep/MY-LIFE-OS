@@ -11,6 +11,9 @@ import {
   type Source,
 } from './groq.ts';
 
+import { officeFor, privateText } from '../_shared/publicQuestions.ts';
+import { officeAnswer, publicLookup, type Evidence } from './live.ts';
+
 const problem = (status: number, message: string) =>
   errorResponse(status, 'JARVIS', message, crypto.randomUUID());
 const failure = (err: unknown) =>
@@ -52,6 +55,7 @@ export async function handler(req: Request) {
         {
           ready: Boolean(key),
           webEnabled,
+          liveEnabled: true,
           paused: !!settings.data?.emergency_disable,
           models: models.map((model) => {
             const rows = usage.data.filter((r) => r.model_id === model);
@@ -73,28 +77,15 @@ export async function handler(req: Request) {
       prompt.length > 2000 ||
       !uuid(requestId) ||
       !models.includes(model) ||
-      !['', 'wiki', 'web'].includes(lookup) ||
+      !['', 'wiki', 'live', 'web'].includes(lookup) ||
       (chatId !== null && !uuid(chatId))
     )
       return problem(400, 'Check the message and model.');
     if (lookup === 'web' && !webEnabled)
       return problem(403, 'Browser Search is off until free access is confirmed.');
-    if (lookup === 'wiki' && prompt.length > 180)
-      return problem(400, 'Enter a public topic under 180 characters.');
-    if (
-      !lookup &&
-      /\b(current|latest|right now|today.s|live prices?|president|prime minister|aaj ka rate|abhi ka)\b/i.test(
-        prompt,
-      ) &&
-      /\b(president|minister|price|rate|news|weather|stocks?|score|election|version|ceo)\b/i.test(prompt)
-    ) {
-      return problem(
-        409,
-        webEnabled
-          ? 'Select Web to verify current information.'
-          : 'I can’t verify current facts in chat. Try a public topic in Wiki or check an official source.',
-      );
-    }
+    if (lookup && (prompt.length > 180 || privateText(prompt)))
+      return problem(400,'Enter a short public topic without personal details or links.');
+    let office = officeFor(prompt);
     let history: Message[] = [];
     if (chatId) {
       const chat = await userClient
@@ -104,7 +95,7 @@ export async function handler(req: Request) {
         .eq('id', chatId)
         .maybeSingle();
       if (chat.error || !chat.data) return problem(404, 'Chat unavailable. Start a new one.');
-      if (!lookup) {
+      if (!lookup && !office) {
         const past = await userClient
           .from('ai_messages')
           .select('role,content')
@@ -115,14 +106,20 @@ export async function handler(req: Request) {
           .limit(8);
         if (past.error) return problem(503, 'Could not load the previous messages.');
         history = past.data.reverse() as Message[];
+        // A clarification can repeat a fixed public lookup, never export past text.
+        if (/^(?:what|what do you mean|really|are you sure|check again|who|source)[?!. ]*$/i.test(prompt)) {
+          const prev = history.at(-2);
+          if (prev?.role === 'user') office = officeFor(prev.content);
+        }
       }
     }
-    let prepared = prepare(prompt, history, lookup);
+    const mode = office ? 'live' : lookup;
+    let prepared = prepare(prompt, history, mode);
     const reserve = await adminClient.rpc('jarvis_reserve', {
       p_owner: userId,
       p_request: requestId,
       p_model: model,
-      p_estimate: lookup === 'web' ? 7000 : prepared.estimate + (lookup === 'wiki' ? 2400 : 0),
+      p_estimate: office ? 1 : mode === 'web' ? 7000 : prepared.estimate + (mode ? 2400 : 0),
     });
     if (reserve.error) return problem(503, 'Cannot check the allowance. No AI request sent.');
     if (reserve.data !== 'ok')
@@ -144,15 +141,20 @@ export async function handler(req: Request) {
         .eq('provider', 'groq')
         .eq('status', 'reserved');
     };
-    let response: Response;
+    let response: Response | undefined;
+    let answer: string | undefined;
     let sources: Source[] = [];
     try {
-      if (lookup === 'wiki') {
-        const page = await wiki(prompt, signal);
+      let page: Evidence | undefined;
+      if (office) page = await officeAnswer(office, prompt, signal);
+      else if (mode === 'live') page = await publicLookup(prompt,signal);
+      else if (mode === 'wiki') page = await wiki(prompt,signal);
+      if (page) {
         sources = page.sources;
-        prepared = prepare(prompt, [], lookup, page.reference);
+        answer = page.answer;
+        if (!answer) prepared = prepare(prompt, [], mode, page.reference);
       }
-      response = await askGroq(key, model, prepared.messages, lookup === 'web', signal);
+      if (!answer) response = await askGroq(key, model, prepared.messages, mode === 'web', signal);
     } catch (err) {
       clearTimeout(timeout);
       await release();
@@ -164,9 +166,11 @@ export async function handler(req: Request) {
         const emit = (value: unknown) =>
           controller.enqueue(encoder.encode('data: ' + JSON.stringify(value) + '\n\n'));
         try {
-          const result = await readReply(response, lookup === 'web', (part) => emit({ part }));
+          const result = answer
+            ? {answer, sources, input:0, output:0}
+            : await readReply(response!, mode === 'web', (part) => emit({ part }));
           if (signal.aborted) throw new Error();
-          if (lookup === 'web') sources = result.sources;
+          if (mode === 'web') sources = result.sources;
           const checkedAt = sources.length ? new Date().toISOString() : null;
           const done = await adminClient.rpc('jarvis_finish', {
             p_owner: userId,

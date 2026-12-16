@@ -565,3 +565,35 @@ html[data-android] .nexus {
   .nexus .ja-shortcuts button > svg { grid-column: 3; }
   .nexus .ja-shortcuts small { display:none; }
 }
+
+.ja-feed .ja-sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-top: .9rem;
+}
+.ja-feed .ja-sources a {
+  display: inline-flex;
+  gap: .35rem;
+  align-items: center;
+  min-height: 40px;
+  padding: .38rem .68rem;
+  max-width: 100%;
+  margin: 0;
+  border-radius: var(--pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--film);
+  color: var(--text-primary);
+  font-size: .76rem;
+  font-weight: 620;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ja-sources a span, .ja-sources a svg { color: var(--accent); flex: none; }
+.ja-sources a:hover { background: var(--accent-soft); }
+.ja-feed .ja-sources small { width: 100%; font-size: .72rem; }
+@media (max-width: 380px) {
+  .ja-footer .ja-bar { gap: .1rem; }
+  .ja-footer .ja-bar > * { padding-inline: .32rem; font-size: .76rem; }
+}

@@ -1,3 +1,5 @@
+import { officeAnswer, headlines, publicLookup } from './live.ts';
+import { officeFor, language, needsLive, privateText } from '../_shared/publicQuestions.ts';
 import { handler } from './handler.ts';
 import { models, prepare, readReply, webSources } from './groq.ts';
 
@@ -11,7 +13,7 @@ Deno.test('Public topic lookups omit all private history, filter sources and res
     { role: 'assistant', content: 'details' },
   ] as const;
   check(prepare('topic', [...history], '').messages.length === 4);
-  for (const mode of ['wiki', 'web']) {
+  for (const mode of ['wiki', 'web','live']) {
     const messages = prepare('topic', [...history], mode).messages;
     check(messages.length === 2 && !JSON.stringify(messages).includes('private details'));
     check(!messages.some((m) => m.content === 'private'));
@@ -82,7 +84,16 @@ Deno.test(
         const req = new Request(input, init);
         const path = new URL(req.url).pathname;
         calls.push(path);
+        if (req.url === 'https://www.usa.gov/presidents')
+          return new Response('The current president of the United States is Alex D. Sample. List of former presidents');
+        if (req.url === 'https://www.whitehouse.gov/') return new Response('President Alex Sample First Lady');
+        if (req.url.startsWith('https://en.wikipedia.org/wiki/')) return new Response('Incumbent Alex Sample since May 1, 2024');
         if (path === '/auth/v1/user') return Response.json({ id, email: 'demo@example.test' });
+        if (path.endsWith('/ai_conversations')) return Response.json({id});
+        if (path.endsWith('/ai_messages')) return Response.json([
+          {role:'assistant',content:'Previous answer'},
+          {role:'user',content:'who is president of USA?'},
+        ]);
         if (path.endsWith('/rpc/is_allowed_owner')) return Response.json(owner);
         if (path.endsWith('/rpc/jarvis_reserve')) return Response.json(reserve);
         if (path.endsWith('/rpc/jarvis_finish')) {
@@ -110,7 +121,8 @@ Deno.test(
       owner = true;
       check((await send({ model: 'other' })).status === 400);
       check((await send({ lookup: 'web' })).status === 403);
-      check((await send({ prompt: 'Who is USA president?' })).status === 409);
+      check((await send({ prompt: 'Who is USA president?' })).status === 429);
+    check((await send({ prompt: 'my bank account',lookup:'live' })).status === 400);
       check((await send()).status === 429);
       reserve = 'disabled';
       check((await send()).status === 403);
@@ -134,6 +146,19 @@ Deno.test(
           saved[0].p_output === 3 &&
           saved[0].p_answer === 'Namaste',
       );
+      const current = await send({ prompt:'so who is the president od USA',lookup:'wiki' });
+      const body = await current.text();
+      check(body.includes('Alex D. Sample is the current President') && body.includes('USA.gov'),body);
+      check(saved[1].p_input===0 && saved[1].p_output===0);
+      for(const request of [
+        {prompt:'so who is the president od USA',lookup:'live'},
+        {prompt:'What?',chatId:id},
+        {prompt:'Who is US president?'},
+      ]){
+        const res=await send(request);
+        const reply=await res.text();
+        check(reply.includes('Alex D. Sample is the current President'),reply);
+      }
     } finally {
       globalThis.fetch = original;
       for (const [key, value] of previous)
@@ -142,3 +167,48 @@ Deno.test(
     }
   },
 );
+
+Deno.test('Routing and language respect the current question',()=>{
+  for(const text of ['Who is USA president?', 'so who is the president od USA', 'Who is the U.S. president?', 'USA ka president kaun hai']) {
+    check(officeFor(text)==='usPresident',text);
+    check(needsLive(text));
+  }
+  check(officeFor('Who is the PM of India?')==='indiaPM');
+  check(officeFor('भारत के राष्ट्रपति कौन हैं?')==='indiaPresident');
+  for (const q of ['Who was president of the USA in 1997?', 'What does the president of the USA do?', 'Who is US vice president?','Who is the president of France?'])
+    check(!officeFor(q),q);
+  check(language('Who is the president of the USA?')==='English');
+  check(language('USA ka president kaun hai?')==='Hinglish');
+  check(language('भारत के राष्ट्रपति कौन हैं?')==='Hindi');
+  check(prepare('Who is leading?',[],'live','headline').messages[0].content.includes('Answer in English'));
+  check(privateText('check my expenses') && privateText('https://private.test'));
+});
+
+Deno.test('No guessing when the sources disagree or fail',async()=>{
+  const original=globalThis.fetch;
+  try {
+    for (const down of [false,true]){
+      globalThis.fetch = async input=>down ? new Response('',{status:503}) :
+        new Response(String(input).includes('whitehouse') ? 'President Alex Sample First Lady' : 'Incumbent Another Person since January 2024');
+      let rejected=false;
+      try {await officeAnswer('usPresident','who is US president',new AbortController().signal)} catch{rejected=true}
+      check(rejected);
+    }
+  } finally {globalThis.fetch=original}
+});
+
+Deno.test('Only recent headlines, permitted hosts and distinct sources',()=>{
+  const now=Date.now();
+  const item=(url:string,t:number)=>'<item><title>Headline</title><pubDate>'+new Date(t).toUTCString()+'</pubDate><link>'+url+'</link></item>';
+  const rows=headlines(item('https://bad.test/',now)+item('https://www.bbc.com/old',now-864000000)+item('https://www.bbc.com/today',now));
+  check(rows.length===1 && rows[0].url==='https://www.bbc.com/today');
+});
+
+Deno.test('Exchange totals are computed from the source rate',async()=>{
+  const original=globalThis.fetch;
+  try{
+    globalThis.fetch=async()=>Response.json({date:new Date().toISOString().slice(0,10),base:'USD',rates:{INR:80}});
+    const out=await publicLookup('2 USD to INR',new AbortController().signal);
+    check(out.answer?.includes('160 INR') && out.sources.length===1);
+  }finally{globalThis.fetch=original}
+});
