@@ -1,5 +1,5 @@
-import { bytes, ChatError, wiki, type Source } from './groq.ts';
-import { language, type Office } from '../_shared/publicQuestions.ts';
+import { bytes, ChatError, matchesTopic, wiki, type Source } from './groq.ts';
+import { language, searchTopic, type Office } from '../_shared/publicQuestions.ts';
 
 export type Evidence = { sources: Source[]; reference: string; answer?: string };
 const userAgent = 'LifeOS/2.0 (https://github.com/rathouraman1204-beep/MY-LIFE-OS)';
@@ -132,57 +132,190 @@ const feeds = {
   sport: 'https://feeds.bbci.co.uk/sport/rss.xml',
   business: 'https://feeds.bbci.co.uk/news/business/rss.xml',
 };
-export function headlines(xml:string, now=Date.now()) {
-  const rows: {title:string; url:string; date:string; publisher:string}[]=[];
-  for (const block of xml.split(/<item>/i).slice(1,101)) {
-    const title=plain(block.match(/<title>([\s\S]*?)<\/title>/i)?.[1]??'');
-    const href=plain(block.match(/<link>([\s\S]*?)<\/link>/i)?.[1]??'');
-    const published=Date.parse(plain(block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1]??''));
-    if (!title || !Number.isFinite(published) || published>now+300000 || now-published>7*86400000) continue;
+export function headlines(
+  xml: string,
+  now = Date.now(),
+  topic = '',
+  start = now - 7 * 86400000,
+  end = now + 300000,
+) {
+  const rows: { title: string; url: string; date: string; publisher: string }[] = [];
+  for (const block of xml.split(/<item>/i).slice(1, 101)) {
+    const title = plain(block.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '');
+    const href = plain(block.match(/<link>([\s\S]*?)<\/link>/i)?.[1] ?? '');
+    const published = Date.parse(plain(block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1] ?? ''));
+    if (
+      !title ||
+      !Number.isFinite(published) ||
+      published > now + 300000 ||
+      published < start ||
+      published >= end
+    )
+      continue;
     try {
-      const u=new URL(href);
-      if (u.protocol!=='https:' || u.username || u.password || u.port ||
-          !['news.google.com','www.bbc.co.uk','www.bbc.com'].includes(u.hostname)) continue;
-      const publisher=plain(block.match(/<source\b[^>]*>([\s\S]*?)<\/source>/i)?.[1]??'') || (u.hostname==='news.google.com'?'Google News':'BBC');
-      rows.push({title:title.slice(0,240),url:u.href,date:new Date(published).toISOString(),publisher:publisher.slice(0,55)});
-    } catch { /* Broken link */ }
+      const u = new URL(href);
+      if (
+        u.protocol !== 'https:' ||
+        u.username ||
+        u.password ||
+        u.port ||
+        !['news.google.com', 'www.bbc.co.uk', 'www.bbc.com'].includes(u.hostname)
+      )
+        continue;
+      const publisher =
+        plain(block.match(/<source\b[^>]*>([\s\S]*?)<\/source>/i)?.[1] ?? '') ||
+        (u.hostname === 'news.google.com' ? 'Google News' : 'BBC');
+      const headline = (
+        title.endsWith(' - ' + publisher) ? title.slice(0, -publisher.length - 3) : title
+      ).slice(0, 240);
+      if (topic && !matchesTopic(topic, headline)) continue;
+      rows.push({
+        title: headline,
+        url: u.href,
+        date: new Date(published).toISOString(),
+        publisher: publisher.slice(0, 55),
+      });
+    } catch {
+      /* Broken link */
+    }
   }
-  const chosen:typeof rows=[];
-  for(const row of rows.sort((a,b)=>b.date.localeCompare(a.date))){
-    if(chosen.some(x=>x.url===row.url||x.title===row.title))continue;
-    if(row.publisher!=='BBC' && chosen.some(x=>x.publisher===row.publisher)) continue;
+  const chosen: typeof rows = [];
+  for (const row of rows.sort((a, b) => b.date.localeCompare(a.date))) {
+    if (chosen.some((x) => x.url === row.url || x.title === row.title)) continue;
+    if (row.publisher !== 'BBC' && chosen.some((x) => x.publisher === row.publisher)) continue;
     chosen.push(row);
-    if(chosen.length===4)break;
+    if (chosen.length === 4) break;
   }
   return chosen;
 }
 
-async function news(q:string, signal:AbortSignal):Promise<Evidence> {
-  const term=q.replace(/\b(what(?:'s| is| are)?|the|latest|current|breaking|today'?s?|news|show|me|give|update[s]?|headlines?|about|on|please)\b|[?!]/gi,' ')
-    .replace(/\s+/g,' ').trim();
-  const feed = !term||/^world$/i.test(term)?feeds.world
-    : /^cricket$/i.test(term)?feeds.cricket
-    : /^sports?$/i.test(term)?feeds.sport
-    : /^(business|markets?|stock markets?)$/i.test(term)?feeds.business
-    : 'https://news.google.com/rss/search?q='+encodeURIComponent(term+' when:7d')+'&hl=en-IN&gl=IN&ceid=IN:en';
-  const items=headlines(await get(feed,signal,1200000));
-  if (!items.length) throw unavailable('No recent headlines matched. Try a shorter topic.');
+// A named month or range is a publication window, never a request for today's news.
+const months = 'january february march april may june july august september october november december'.split(
+  ' ',
+);
+const monthPattern = months.map((m) => m.slice(0, 3) + '(?:' + m.slice(3) + ')?').join('|');
+const period = new RegExp(
+  '\\b(?:in |during |from |between )?(' +
+    monthPattern +
+    ')(?:\\s*(?:[-–—]|and|to|through)\\s*(' +
+    monthPattern +
+    '))?(?:[ ,]+(20\\d\\d))?$',
+  'i',
+);
+
+export function newsQuery(q: string, now = Date.now()) {
+  const range = q.match(period);
+  let start = now - 7 * 86400000,
+    end = now + 300000,
+    filter = 'when:7d';
+  if (
+    range &&
+    range.index &&
+    (range[2] || range[3] || /^(in|during|from|between) /i.test(range[0])) &&
+    !/\d\s*$/.test(q.slice(0, range.index))
+  ) {
+    const index = (value: string) => months.findIndex((m) => m.startsWith(value.toLowerCase()));
+    const first = index(range[1]),
+      last = index(range[2] || range[1]);
+    const today = new Date(now);
+    const year = Number(range[3]) || today.getUTCFullYear() - Number(first > today.getUTCMonth());
+    start = Date.UTC(year, first);
+    end = Date.UTC(year + Number(last < first), last + 1);
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    filter = 'after:' + day(start) + ' before:' + day(end);
+    q = q.slice(0, range.index);
+  }
+  const term = q
+    .replace(
+      /\b(what(?:'s| is| are)?|summari[sz]e|explain|happened (?:to|with|at|in)|the|latest|current|recent|breaking|today'?s?|news|show|me|give|update[s]?|headlines?|about|on|please|for|right now|trending)\b|[?!]/gi,
+      ' ',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { term, filter, start, end };
+}
+
+async function news(query: ReturnType<typeof newsQuery>, signal: AbortSignal): Promise<Evidence> {
+  const { term, filter, start, end } = query;
+  const category =
+    filter !== 'when:7d'
+      ? undefined
+      : !term || /^world$/i.test(term)
+        ? feeds.world
+        : /^cricket$/i.test(term)
+          ? feeds.cricket
+          : /^sports?$/i.test(term)
+            ? feeds.sport
+            : /^(business|markets?|stock markets?)$/i.test(term)
+              ? feeds.business
+              : undefined;
+  if (!category && !term) throw new ChatError(400, 'Include a topic with the date range.');
+  const feed =
+    category ||
+    'https://news.google.com/rss/search?q=' +
+      encodeURIComponent(term + ' ' + filter) +
+      '&hl=en-IN&gl=IN&ceid=IN:en';
+  const items = headlines(await get(feed, signal, 1200000), Date.now(), category ? '' : term, start, end);
+  if (!items.length) throw unavailable('No matching headlines. Check the name or try a shorter topic.');
+  // Each numbered link has a complete headline in the answer, even on a small screen.
+  const lines = items.map((r, i) => '[' + (i + 1) + '] ' + r.date.slice(0, 10) + ' · ' + r.title);
   return {
-    sources:items.map(({publisher,url,date})=>({title:publisher+' · '+date.slice(0,10),url})),
-    reference:bounded('Recent headlines only. Include the publication dates. Do not infer live prices, scores or events from unrelated headlines.\n'+
-      items.map((r,i)=>'['+(i+1)+'] '+r.date+' '+r.title).join('\n')),
+    sources: items.map(({ publisher, url, date }) => ({ title: publisher + ' · ' + date.slice(0, 10), url })),
+    reference: lines.join('\n'),
   };
 }
 
-export async function publicLookup(q:string,signal:AbortSignal):Promise<Evidence> {
-  if (/\b(weather|temperature|forecast|mausam)\b|मौसम/i.test(q))
-    return weather(q,signal).catch(e=>{throw e instanceof ChatError ? e : unavailable('Weather is unavailable right now. Try a city name or retry later.')});
-  const pair=q.toUpperCase().match(/\b(?:(\d{1,7}(?:\.\d{1,2})?)\s*)?(USD|INR|GBP|EUR|CAD|AUD|JPY|CHF)\s+(?:IN|TO)\s+(USD|INR|GBP|EUR|CAD|AUD|JPY|CHF)\b/);
-  if (pair) return exchange(pair,signal).catch(()=>{throw unavailable('No recent rate found for this pair.')});
-  if (/\b(news|sports?|cricket|headlines?|markets?|stocks?|score|trending|latest|today|updates?)\b/i.test(q)) return news(q,signal).catch(()=>{throw unavailable('No current headlines found. Try a shorter topic.')});
-  const results = await Promise.allSettled([wiki(q,signal),news(q,signal)]);
-  const found=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]);
-  if (!found.length) throw unavailable('No reliable sources found. Try a shorter topic or check an official source.');
-  return {reference:bounded(found.map(r=>r.sources[0].title+': '+r.reference).join('\n')),
-    sources:found.flatMap(r=>r.sources).slice(0,5)};
+export async function publicLookup(q: string, signal: AbortSignal): Promise<Evidence> {
+  const topic = searchTopic(q);
+  if (!topic) throw new ChatError(400, 'Include a public name or topic to search for.');
+  if (/\b(weather|temperature|forecast|mausam)\b|मौसम/i.test(topic))
+    return weather(topic, signal).catch((e) => {
+      throw e instanceof ChatError
+        ? e
+        : unavailable('Weather is unavailable right now. Try a city name or retry later.');
+    });
+  const pair = topic
+    .toUpperCase()
+    .match(
+      /\b(?:(\d{1,7}(?:\.\d{1,2})?)\s*)?(USD|INR|GBP|EUR|CAD|AUD|JPY|CHF)\s+(?:IN|TO)\s+(USD|INR|GBP|EUR|CAD|AUD|JPY|CHF)\b/,
+    );
+  if (pair)
+    return exchange(pair, signal).catch(() => {
+      throw unavailable('No recent rate found for this pair.');
+    });
+  const query = newsQuery(topic);
+  const headlinesOnly =
+    query.filter !== 'when:7d' ||
+    /\b(news|sports?|cricket|headlines?|markets?|stocks?|score|trending|recent|latest|today|updates?|what happened)\b/i.test(
+      topic,
+    );
+  if (!headlinesOnly) {
+    try {
+      const page = await wiki(q, signal);
+      return { ...page, reference: '[1] Wikipedia · ' + page.sources[0].title + '\n' + page.reference };
+    } catch {
+      /* A missing or ambiguous article can still have matching coverage. */
+    }
+  }
+  const result = await news(query, signal).catch((e) => {
+    throw e instanceof ChatError ? e : unavailable('News search is unavailable. Try again shortly.');
+  });
+  const label =
+    query.filter === 'when:7d'
+      ? 'Headlines from the past week'
+      : 'Headlines published ' +
+        new Date(query.start).toISOString().slice(0, 10) +
+        ' to ' +
+        new Date(query.end - 1).toISOString().slice(0, 10);
+  // A headline proves publication, not the events described or live price/score.
+  if (
+    language(q) === 'English' &&
+    !/\b(why|how|explain|summari[sz]e|price|score|compare|what happened)\b/i.test(topic)
+  )
+    return { ...result, answer: label + '\n\n' + result.reference.split('\n').join('\n\n') };
+  const prefix = label + '. Report only what the headlines state. Cite dates. No live prices or scores.\n';
+  const lines = result.reference.split('\n');
+  while (lines.length && bytes(JSON.stringify(prefix + lines.join('\n'))) > 2300) lines.pop();
+  if (!lines.length) throw unavailable('Could not fit the headline. Try a shorter topic.');
+  return { reference: prefix + lines.join('\n'), sources: result.sources.slice(0, lines.length) };
 }

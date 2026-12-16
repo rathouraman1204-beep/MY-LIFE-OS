@@ -1,5 +1,5 @@
-import { officeAnswer, headlines, publicLookup } from './live.ts';
-import { officeFor, language, needsLive, privateText } from '../_shared/publicQuestions.ts';
+import { officeAnswer, headlines, publicLookup, newsQuery } from './live.ts';
+import { officeFor, language, needsLive, privateText, searchTopic } from '../_shared/publicQuestions.ts';
 import { handler } from './handler.ts';
 import { models, prepare, readReply, webSources } from './groq.ts';
 
@@ -88,6 +88,14 @@ Deno.test(
           return new Response('The current president of the United States is Alex D. Sample. List of former presidents');
         if (req.url === 'https://www.whitehouse.gov/') return new Response('President Alex Sample First Lady');
         if (req.url.startsWith('https://en.wikipedia.org/wiki/')) return new Response('Incumbent Alex Sample since May 1, 2024');
+        if (path === '/w/api.php') {
+          check(new URL(req.url).searchParams.get('gsrsearch') === 'jensen huang');
+          check(!req.headers.has('Authorization'));
+          return Response.json({query:{pages:[
+            {index:1, title:'Unrelated story', extract:'An unrelated headline.'},
+            {index:2, title:'Jensen Huang', extract:'Jensen Huang is a co-founder of Nvidia.'},
+          ]}});
+        }
         if (path === '/auth/v1/user') return Response.json({ id, email: 'demo@example.test' });
         if (path.endsWith('/ai_conversations')) return Response.json({id});
         if (path.endsWith('/ai_messages')) return Response.json([
@@ -150,6 +158,13 @@ Deno.test(
       const body = await current.text();
       check(body.includes('Alex D. Sample is the current President') && body.includes('USA.gov'),body);
       check(saved[1].p_input===0 && saved[1].p_output===0);
+      const example = 'so you cnat do the web search on jensen huang';
+      const start = calls.length;
+      const resultPage = await send({prompt:example, lookup:'live', chatId:id});
+      const response = await resultPage.text();
+      check(response.includes('co-founder of Nvidia') && response.includes('wiki/Jensen_Huang'),response);
+      check(!response.includes('Unrelated') && !calls.slice(start).includes('/openai/v1/chat/completions'));
+      check(saved[2].p_question===example && saved[2].p_input===0);
       for(const request of [
         {prompt:'so who is the president od USA',lookup:'live'},
         {prompt:'What?',chatId:id},
@@ -211,4 +226,82 @@ Deno.test('Exchange totals are computed from the source rate',async()=>{
     const out=await publicLookup('2 USD to INR',new AbortController().signal);
     check(out.answer?.includes('160 INR') && out.sources.length===1);
   }finally{globalThis.fetch=original}
+});
+
+Deno.test('Public search uses only the requested subject and preserves language and privacy', () => {
+  for (const q of [
+    'so you cnat do the web search on jensen huang',
+    'search the web for jensen huang?',
+    'please look up jensen huang',
+    'who is jensen huang?',
+    'web search on jensen huang in Hindi',
+  ]) {
+    check(needsLive(q) && searchTopic(q) === 'jensen huang', q);
+  }
+  check(!searchTopic('Can you search the web for him?'));
+  check(!needsLive('Explain binary search'));
+  check(privateText('Search the web for my salary'));
+  const p = prepare('web search on jensen huang in Hindi', [], 'live', '[1] News');
+  check(p.messages[0].content.includes('Answer in Hindi'));
+  check(JSON.parse(p.messages[1].content).question === 'jensen huang');
+});
+
+Deno.test('Match both names in the headline before sorting, limiting and deduplicating', async () => {
+  const original = globalThis.fetch;
+  const item = (i: number, title: string, publisher: string) =>
+    '<item><title>' +
+    title +
+    ' - ' +
+    publisher +
+    '</title><pubDate>' +
+    new Date(Date.now() - 1000 * i).toUTCString() +
+    '</pubDate><link>https://news.google.com/rss/articles/' +
+    i +
+    '</link><source>' +
+    publisher +
+    '</source></item>';
+  const unrelated =
+    Array.from({ length: 8 }, (_, i) => item(i, 'Jensen visits Singapore', 'Paper ' + i)).join('') +
+    item(9, 'Other headlines', 'Jensen Huang');
+  try {
+    let xml = unrelated + item(10, 'Chipmaker CEO Jensen Huang speaks at conference', 'Paper 0');
+    globalThis.fetch = async (input) => {
+      check(new URL(String(input)).searchParams.get('q') === 'Jensen Huang when:7d');
+      return new Response(xml);
+    };
+    const query = () => publicLookup('latest news on Jensen Huang', new AbortController().signal);
+    const found = await query();
+    check(found.sources.length === 1 && found.sources[0].url.endsWith('/10'));
+    check(found.answer?.includes('CEO Jensen Huang') && !found.answer.includes('Singapore'));
+    xml = unrelated;
+    const rejected = await query().then(
+      () => false,
+      (e) => e.message.includes('No matching headlines'),
+    );
+    check(rejected);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+Deno.test('Named publication windows exclude recent but out-of-range reports', () => {
+  const now = Date.UTC(2026, 11, 16);
+  const dates = newsQuery('what happened to Jensen Huang in October–November', now);
+  check(dates.term === 'Jensen Huang' && dates.filter === 'after:2026-10-01 before:2026-12-01');
+  check(newsQuery('Jensen Huang in November 2025', now).filter === 'after:2025-11-01 before:2025-12-01');
+  check(newsQuery('Theresa May', now).term === 'Theresa May');
+  const items = ['2026-12-14', '2026-11-30', '2026-09-30']
+    .map(
+      (date) =>
+        '<item><title>Jensen Huang ' +
+        date +
+        '</title><link>https://www.bbc.com/' +
+        date +
+        '</link><pubDate>' +
+        date +
+        '</pubDate></item>',
+    )
+    .join('');
+  const hits = headlines(items, now, dates.term, dates.start, dates.end);
+  check(hits.length === 1 && hits[0].date.startsWith('2026-11-30'));
 });

@@ -1,4 +1,4 @@
-import { needsLive, privateText } from '../../../supabase/functions/_shared/publicQuestions';
+import { needsLive, privateText, searchTopic } from '../../../supabase/functions/_shared/publicQuestions';
 import { MoneyText } from '@/components/MoneyText';
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -214,6 +214,8 @@ export function AssistantChat({
     if (disabled) throw Error(stats?.paused ? 'Cloud AI is paused.' : 'Groq is not configured.');
     if (mode && (privateText(question) || question.length > 180))
       throw Error('Use a short public topic without personal details or links.');
+    if (mode && !searchTopic(question))
+      throw Error('Include the name or topic you want to search for.');
     if (!approved && (!allowCloud || mode)) {
       setAskCloud(true);
       return;
@@ -492,7 +494,7 @@ export function AssistantChat({
         {askCloud && external && owner && view === 'chat' && (
           <div className="ja-permission">
             <p>{mode
-              ? 'Check this public question? Wikipedia, Google News or a data provider may receive the topic. Groq may summarize it. Previous messages stay private. This answer is saved to your account.'
+              ? <>Search for <strong style={{ overflowWrap: 'anywhere' }}>“{searchTopic(text)}”</strong>? {mode === 'wiki' ? 'Wikipedia' : 'Wikipedia, Google News or a data provider'} may receive the topic. Groq may summarize it. Earlier messages stay private. This answer is saved to your account.</>
               : 'Send general questions to Groq for this chat? They’re saved in your account. Personal results stay on this device.'}</p>
             <div className="ja-confirm">
               <button disabled={busy || listening} onClick={() => {

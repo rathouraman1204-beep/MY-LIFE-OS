@@ -27,10 +27,28 @@ export function privateText(q: string) {
   return /\b(my|mine|mera|meri|mere|password|passcode|bank account|otp|upi|expense[s]?|salary|spent|spending|transactions?|api key)\b|@|https?:|(?:gsk_|sb_secret_)|\d{8,}|मेरा|मेरी/i.test(q);
 }
 
+// Drop conversational lead-ins, including misspellings before "web search".
+// Only use the current question. Never expand a pronoun from private chat history.
+const searchRequest = /\b(?:web search|internet search|search (?:the )?(?:web|internet|net|online)|browse (?:the )?(?:web|internet)|look up|search (?:for|about|on)|google for|search kar(?:o)?)\b|^(?:please )?search\b/i;
+
+export function searchTopic(question: string) {
+  const q = question.trim().replace(/\s+/g, ' ').replace(/[?!.।]+$/, '').trim();
+  const request = searchRequest.exec(q);
+  const subject = request
+    ? q.slice(request.index + request[0].length).replace(/^[\s,:-]*(?:(?:on|for|about|of|regarding)\s+)?/i, '')
+    : q;
+  const target = request && !subject.trim() ? q.slice(0, request.index).replace(/[?.,!\s]+$/, '') : subject;
+  if (request && !subject.trim() && !/^(?:who is|what is|what happened|tell me about)\b/i.test(target)) return '';
+  const topic = target.replace(/^(?:please |so )?(?:(?:can|could|would) you )?(?:tell me (?:more )?about|give me information (?:on|about)|who (?:is|are)|what (?:is|are))\s+(?:the )?/i, '')
+    .replace(/\s+(?:please|on the web|in english|in hindi|in hinglish|kaun hai|kon hai)$/i, '').trim();
+  return /^(?:it|that|him|her|them|this|this topic|about him|about her)$/i.test(topic) ? '' : topic;
+}
+
 export function needsLive(q: string) {
-  if (officeFor(q)) return true;
+  if (officeFor(q) || searchRequest.test(q.trim()) ||
+    /^(?:(?:please|so) )?(?:who is|what happened (?:to|with))\s+\S/i.test(q.trim())) return true;
   if (/\b(was|were|former|history|historical|previous|first|in \d{4})\b/i.test(q)) return false;
-  return /\b(latest|currently|breaking news|headlines?|live|weather|temperature|forecast|president|prime minister|exchange rate|stock price|sports? scores?|today.s news|news today|current|right now|aaj|abhi|mausam)\b|मौसम|ताज़ा|आज/i.test(q)
+  return /\b(latest|currently|news|headlines?|live|weather|temperature|forecast|president|prime minister|exchange rate|stock price|sports? scores?|today.s news|news today|current|right now|aaj|abhi|mausam)\b|मौसम|ताज़ा|आज/i.test(q)
     || /\b(?:usd|inr|gbp|eur|jpy|aud|cad)\s+(?:in|to)\s+[a-z]{3}\b/i.test(q)
     || /\b(news|price|score|stock|rate|version|ceo)\b/i.test(q) && /\b(today|now|who is|recent)\b/i.test(q);
 }

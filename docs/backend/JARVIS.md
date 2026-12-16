@@ -27,3 +27,9 @@ Supported personal requests use local data, which may be incomplete before sync.
 ## Local checks
 
 Run `npm test`, `npm run build` and `deno test --allow-env supabase/functions/jarvis/groq_test.ts`. The server tests mock provider and database requests and require no credentials.
+
+### How JARVIS selects search results
+
+The confirmation shows the public topic extracted from the current question. For example, “can you do a web search on Jensen Huang” looks up “Jensen Huang”. The server checks the original message for private information before extracting the topic. A lookup never resolves “him” or “it” by appending previous messages.
+
+Web tries a matching Wikipedia introduction for general topics. Exact English titles can return a short attributed extract. Explicit news requests skip biographies. News search matches the topic in the headline before ranking and limiting results. It uses seven days by default, or the named publication month or range at the end of the question, e.g. “Jensen Huang news in October–November 2026”. A missing year defaults to the most recent start month. Dates refer to publication in UTC. JARVIS can show headlines directly or summarize them with numbered links. When no results match, use a shorter topic or check the spelling. These providers cover selected public sources, not arbitrary pages.
