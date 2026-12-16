@@ -484,3 +484,18 @@ html[data-style="daylight"] .next-up { border-bottom: 3px solid var(--accent-sof
 @media print {
   .ui-card, .weekly-spending, .app-shell { color: #111; background: white; box-shadow: none; backdrop-filter: none; }
 }
+
+/* WebView can reuse the fixed scene while cards scroll. Keep live blur on the dock and overlays. */
+html[data-android] .app-shell {
+  --blur: 9px;
+}
+html[data-android] .app-shell :is(.ui-card, .weekly-spending, .menu-trigger, .header-cluster,
+  .header-tools > a, .header-tools > button, nav.section-tabs, .page-actions > .ui-button[data-variant="secondary"],
+  .app-main .ui-empty:not(.ui-card *)) {
+  backdrop-filter: none;
+  background-color: var(--lens);
+}
+html[data-android] .app-shell :is(.ui-card .ui-card, .ui-card .weekly-spending, .app-dialog .ui-card) {
+  background-color: var(--film);
+}
+html[data-android][data-glass="off"] .app-shell * { backdrop-filter: none; }

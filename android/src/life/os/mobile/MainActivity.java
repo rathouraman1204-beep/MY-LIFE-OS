@@ -18,6 +18,7 @@ import org.json.*;
 public class MainActivity extends Activity {
   private static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST;
   private WebView web;
+  private boolean notificationsAllowed;
   private GeolocationPermissions.Callback locationCallback;
   private String locationOrigin;
   private String nextToken, exportText;
@@ -263,7 +264,7 @@ public class MainActivity extends Activity {
           TodoWidgetProvider.updateAll(this);
           ExpenseWidgetProvider.updateAll(this);
         }
-        return "";
+        return "ok";
       case "consume_widget_toggles":
         SharedPreferences wp = TodoWidgetProvider.prefs(this);
         String pending = wp.getString("pendingToggles", "[]");
@@ -275,7 +276,7 @@ public class MainActivity extends Activity {
         if (value != null && !value.isEmpty()) {
           Reminders.saveAndSchedule(this, new JSONArray(value));
         }
-        return "";
+        return "ok";
       case "export":
         JSONObject data = new JSONObject(value);
         exportText = data.getString("text");
@@ -302,8 +303,9 @@ public class MainActivity extends Activity {
     Places.foreground=true;
     try {
       Timers.render(this, Timers.read(this));
-      TodoWidgetProvider.updateAll(this);
-      ExpenseWidgetProvider.updateAll(this);
+      boolean allowed = getSystemService(NotificationManager.class).areNotificationsEnabled();
+      if (allowed && !notificationsAllowed) Reminders.scheduleStored(this);
+      notificationsAllowed = allowed;
     } catch (JSONException ignored) {
     }
     refresh();

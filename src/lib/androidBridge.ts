@@ -172,18 +172,17 @@ export async function consumePendingAndroidWidgetToggles(): Promise<number> {
   return applied;
 }
 
-export function pushAndroidWidgetsAndReminders(params: {
-  tasks: PlannerTask[];
-  habits: Habit[];
-  transactions: Transaction[];
-  budgets: Budget[];
-  prefs: UserPreferences;
-  today: string;
-  month: string;
-}): void {
+export function pushAndroidWidgetsAndReminders(
+  params: Parameters<typeof buildAndroidWidgetSnapshot>[0] & { habits: Habit[] },
+  lastSent: Partial<Record<'widgets' | 'reminders', string>>,
+): void {
   if (!directAndroid) return;
-  const snapshot = buildAndroidWidgetSnapshot(params);
-  androidCommand('widgets', JSON.stringify(snapshot));
-  const reminders = buildDailyReminderPayloads(params);
-  androidCommand('reminders', JSON.stringify(reminders));
+  const send = (name: 'widgets' | 'reminders', data: unknown) => {
+    const payload = JSON.stringify(data);
+    if (lastSent[name] !== payload && androidCommand(name, payload) === 'ok') {
+      lastSent[name] = payload;
+    }
+  };
+  send('widgets', buildAndroidWidgetSnapshot(params));
+  send('reminders', buildDailyReminderPayloads(params));
 }

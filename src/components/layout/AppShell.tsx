@@ -34,7 +34,8 @@ import { clearDemoData } from '@/db/seed';
 import { consumePendingAndroidWidgetToggles, pushAndroidWidgetsAndReminders } from '@/lib/androidBridge';
 import { directAndroid } from '@/lib/androidTimers';
 import { currentMonthIso, todayIso } from '@/lib/dates';
-import { computeElapsedTimerMs, formatTimerClock } from '@/lib/studyMath';
+import { useTimerClock } from '@/lib/useTimerClock';
+import { formatTimerClock } from '@/lib/studyMath';
 import { cn } from '@/lib/utils';
 
 const QUICK_ACTIONS = [
@@ -73,6 +74,22 @@ const PINNED_PAGES = ['/planning/daily', '/growth/habits', '/growth/timer', '/gr
 const iconButtonClass =
   'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]';
 
+function HeaderTimer() {
+  const timer = useTimerStore((s) => s.timer);
+  const { displayMs } = useTimerClock(timer);
+  if (timer.status === 'idle') return null;
+  return (
+    <Link
+      to="/growth/timer"
+      title="Active study timer"
+      className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-2 py-1.5 text-xs font-extrabold text-[var(--accent)]"
+    >
+      <Timer size={15} />
+      <span className="tabular-nums">{formatTimerClock(displayMs)}</span>
+    </Link>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const prefs = usePreferences();
   const tasks = usePlannerTasks();
@@ -88,7 +105,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     locationKey: string;
   } | null>(null);
   const panel = openPanel?.locationKey === location.key ? openPanel.type : null;
-  const timer = useTimerStore((s) => s.timer);
   const [nexus, setNexus] = useState(false);
   useEffect(() => {
     let start: Touch | undefined;
@@ -119,13 +135,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (nexus || panel || !prefs.onboardingCompleted) return;
     window.addEventListener('touchstart', begin, { passive: true });
     window.addEventListener('touchmove', end, { passive: true });
+    const cancel = () => { start = undefined; };
     window.addEventListener('touchend', end);
+    window.addEventListener('touchcancel', cancel);
     return () => {
       window.removeEventListener('touchstart', begin);
+      window.removeEventListener('touchmove', end);
       window.removeEventListener('touchend', end);
+      window.removeEventListener('touchcancel', cancel);
     };
   }, [nexus, panel, prefs.onboardingCompleted]);
-  const [liveTimerText, setLiveTimerText] = useState('');
 
   const currentItem = ALL_NAV_ITEMS.find((item) => item.path === location.pathname);
   const section =
@@ -142,26 +161,59 @@ export function AppShell({ children }: { children: ReactNode }) {
     section?.title === 'FINANCE'
       ? 'Money'
       : section?.title.toLowerCase().replace(/^./, (c) => c.toUpperCase());
+  const lastSent = useRef<{ widgets?: string; reminders?: string }>({});
+  const [resumeCount, setResumeCount] = useState(0);
   useEffect(() => {
     if (!directAndroid) return;
-    const syncWidgets = () => {
-      pushAndroidWidgetsAndReminders({
-        tasks,
-        habits,
-        transactions,
-        budgets,
-        prefs,
-        today: todayIso(prefs.timezone),
-        month: currentMonthIso(prefs.timezone),
-      });
-    };
+    let active = true;
     const handleResume = () => {
-      void consumePendingAndroidWidgetToggles().then(() => syncWidgets());
+      void consumePendingAndroidWidgetToggles().then((changes) => {
+        if (!active) return;
+        if (changes) delete lastSent.current.widgets;
+        setResumeCount((n) => n + 1);
+      });
     };
     handleResume();
     window.addEventListener('lifeos-android', handleResume);
-    return () => window.removeEventListener('lifeos-android', handleResume);
-  }, [tasks, habits, transactions, budgets, prefs]);
+    return () => {
+      active = false;
+      window.removeEventListener('lifeos-android', handleResume);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!directAndroid) return;
+    // Coalesce startup queries and bursts of related changes, flushing before backgrounding.
+    const syncWidgets = () => {
+      pushAndroidWidgetsAndReminders(
+        {
+          tasks, habits, transactions, budgets, prefs,
+          today: todayIso(prefs.timezone),
+          month: currentMonthIso(prefs.timezone),
+        },
+        lastSent.current,
+      );
+    };
+    if (document.hidden) {
+      syncWidgets();
+      return;
+    }
+    const pending = window.setTimeout(() => {
+      document.removeEventListener('visibilitychange', flush);
+      syncWidgets();
+    }, 100);
+    function flush() {
+      if (!document.hidden) return;
+      window.clearTimeout(pending);
+      document.removeEventListener('visibilitychange', flush);
+      syncWidgets();
+    }
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.clearTimeout(pending);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, [tasks, habits, transactions, budgets, prefs, resumeCount]);
 
   useEffect(() => {
     const tabs = tabsRef.current;
@@ -183,24 +235,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setCommandPaletteOpen]);
-
-  useEffect(() => {
-    if (timer.status === 'idle') {
-      setLiveTimerText('');
-      return;
-    }
-    const tick = () => {
-      const elapsed = computeElapsedTimerMs(timer, Date.now());
-      const milliseconds =
-        timer.mode === 'pomodoro' && timer.targetDurationMs > 0
-          ? Math.max(0, timer.targetDurationMs - elapsed)
-          : elapsed;
-      setLiveTimerText(formatTimerClock(milliseconds));
-    };
-    tick();
-    const interval = window.setInterval(tick, 1000);
-    return () => window.clearInterval(interval);
-  }, [timer]);
 
   function openSearch() {
     setOpenPanel(null);
@@ -326,16 +360,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="truncate text-sm">{title}</span>
             </div>
             <div className="header-tools flex min-w-0 items-center gap-0.5 sm:gap-2">
-              {liveTimerText && (
-                <Link
-                  to="/growth/timer"
-                  title="Active study timer"
-                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-2 py-1.5 text-xs font-extrabold text-[var(--accent)]"
-                >
-                  <Timer size={15} />
-                  <span className="tabular-nums">{liveTimerText}</span>
-                </Link>
-              )}
+              <HeaderTimer />
               <div className="header-cluster">
                 <button
                   type="button"

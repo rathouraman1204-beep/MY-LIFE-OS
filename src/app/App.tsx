@@ -1,3 +1,4 @@
+import { directAndroid } from '@/lib/androidTimers';
 import { getSupabaseConfig } from '@/sync/supabaseClient';
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -66,12 +67,12 @@ function AnimatedRoutes() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode={directAndroid ? 'sync' : 'wait'}>
       <motion.div
         key={location.pathname}
-        initial={{ opacity: 0, y: 12 }}
+        initial={directAndroid ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, transition: { duration: 0.08 } }}
+        exit={directAndroid ? undefined : { opacity: 0, transition: { duration: 0.08 } }}
         transition={{ y: { type: 'spring', stiffness: 420, damping: 34 }, opacity: { duration: 0.16 } }}
       >
         <Suspense fallback={<RouteSkeleton />}>
@@ -143,6 +144,7 @@ export function App() {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.toggleAttribute('data-android', directAndroid);
     const systemTheme = window.matchMedia('(prefers-color-scheme: light)');
     const applyTheme = () => {
       const theme = prefs.theme === 'system' ? (systemTheme.matches ? 'light' : 'dark') : prefs.theme;

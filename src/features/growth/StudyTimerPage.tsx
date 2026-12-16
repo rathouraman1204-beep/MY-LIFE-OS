@@ -20,10 +20,31 @@ import {
 import { db } from '@/db/database';
 import { useLearningNodes, usePreferences, useStudySessions, useSubjects } from '@/db/hooks';
 import { todayIso } from '@/lib/dates';
-import { computeElapsedTimerMs, formatTimerClock, getStudyMinutesForRange } from '@/lib/studyMath';
+import { useTimerClock } from '@/lib/useTimerClock';
+import { formatTimerClock, getStudyMinutesForRange } from '@/lib/studyMath';
 import { generateId } from '@/lib/utils';
 import { useAppStore } from '@/stores/useAppStore';
 import { useTimerStore } from '@/stores/useTimerStore';
+
+function FocusDial({ subject }: { subject?: string }) {
+  const timer = useTimerStore((s) => s.timer);
+  const { displayMs, elapsedMs } = useTimerClock(timer);
+  return (
+    <div className="focus-dial" data-state={timer.status}>
+      <svg viewBox="0 0 220 220" aria-hidden>
+        <circle cx="110" cy="110" r="104" stroke="var(--border-subtle)" />
+        <circle cx="110" cy="110" r="95" stroke="var(--border-strong)" strokeDasharray="1 8.95" />
+        <circle cx="110" cy="110" r="104" stroke="var(--metal)" strokeWidth="4"
+          strokeLinecap="round" pathLength="100" strokeDasharray="100"
+          strokeDashoffset={timer.mode === 'pomodoro' && timer.targetDurationMs
+            ? 100 * (1 - displayMs / timer.targetDurationMs) : 100 - (elapsedMs % 60000) / 600} />
+      </svg>
+      <span>{timer.status === 'idle' ? 'Ready' : timer.status}</span>
+      <strong className="font-mono-num" data-long={displayMs >= 3600000}>{formatTimerClock(displayMs)}</strong>
+      <span>{subject ?? 'Free session'}</span>
+    </div>
+  );
+}
 
 export default function StudyTimerPage() {
   const prefs = usePreferences();
@@ -48,7 +69,6 @@ export default function StudyTimerPage() {
   const pushToast = useAppStore((s) => s.pushToast);
 
   const { timer, setConfig, start, pause, resume, reset, completeAndLogSession } = useTimerStore();
-  const [nowMs, setNowMs] = useState(Date.now());
 
   // Manual entry modal
   const [manualOpen, setManualOpen] = useState(false);
@@ -58,24 +78,12 @@ export default function StudyTimerPage() {
   const [manualMinutes, setManualMinutes] = useState('45');
   const [manualNotes, setManualNotes] = useState('');
 
-  useEffect(() => {
-    if (timer.status !== 'running') return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 500);
-    return () => window.clearInterval(id);
-  }, [timer.status]);
-
   // Default subject selection if unset
   useEffect(() => {
     if (!timer.subjectId && subjects.length > 0) {
       void setConfig({ subjectId: subjects[0]!.id });
     }
   }, [timer.subjectId, subjects, setConfig]);
-
-  const elapsedMs = computeElapsedTimerMs(timer, nowMs);
-  const displayMs =
-    timer.mode === 'pomodoro' && timer.targetDurationMs > 0
-      ? Math.max(0, timer.targetDurationMs - elapsedMs)
-      : elapsedMs;
 
   const subjectTopics = useMemo(
     () => nodes.filter((n) => n.subjectId === timer.subjectId),
@@ -153,19 +161,7 @@ export default function StudyTimerPage() {
 
   const clockPanel = (
     <div className="focus-clock text-center">
-      <div className="focus-dial" data-state={timer.status}>
-        <svg viewBox="0 0 220 220" aria-hidden>
-          <circle cx="110" cy="110" r="104" stroke="var(--border-subtle)" />
-          <circle cx="110" cy="110" r="95" stroke="var(--border-strong)" strokeDasharray="1 8.95" />
-          <circle cx="110" cy="110" r="104" stroke="var(--metal)" strokeWidth="4"
-            strokeLinecap="round" pathLength="100" strokeDasharray="100"
-            strokeDashoffset={timer.mode === 'pomodoro' && timer.targetDurationMs
-              ? 100 * (1 - displayMs / timer.targetDurationMs) : 100 - (elapsedMs % 60000) / 600} />
-        </svg>
-        <span>{timer.status === 'idle' ? 'Ready' : timer.status}</span>
-        <strong className="font-mono-num" data-long={displayMs >= 3600000}>{formatTimerClock(displayMs)}</strong>
-        <span>{timer.subjectId ? subjectMap.get(timer.subjectId)?.name : 'Free session'}</span>
-      </div>
+      <FocusDial subject={timer.subjectId ? subjectMap.get(timer.subjectId)?.name : undefined} />
       {!timer.subjectId && <p className="text-xs">Choose a subject to save your study time.</p>}
       {ambient && timer.status === 'idle' && timer.mode === 'pomodoro' && timer.phase === 'focus' && (
         <div className="duration-presets" role="group" aria-label="Focus duration">
