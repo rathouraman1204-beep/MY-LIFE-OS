@@ -33,7 +33,8 @@ export async function handler(req: Request) {
     const { userId, userClient, adminClient } = auth;
     if (Number(req.headers.get('content-length')) > 16000) return problem(413, 'Use a shorter message.');
     const body = await req.json().catch(() => null);
-    const key = Deno.env.get('GROQ_API_KEY')?.trim();
+    // The original V2 staging secret was saved with mixed casing.
+    const key = Deno.env.get('GROQ_API_KEY')?.trim() || Deno.env.get('Groq_api_key')?.trim();
     const webEnabled = Deno.env.get('GROQ_FREE_SEARCH_CONFIRMED') === 'true';
     if (body?.op === 'status') {
       const [usage, settings] = await Promise.all([
