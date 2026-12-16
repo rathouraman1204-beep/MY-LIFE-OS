@@ -168,7 +168,7 @@
   border: 1px solid var(--border-subtle);
 }
 .nx-wrap > header button:hover,
-.nx-prompts button:hover {
+.ja-shortcuts button:hover {
   background: var(--accent-soft);
 }
 .nx-feed {
@@ -213,25 +213,6 @@
   color: var(--text-secondary);
   letter-spacing: -0.02em;
 }
-.nx-prompts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.68rem;
-  margin: clamp(1.4rem, 6dvh, 4rem) auto 0;
-  max-width: 30rem;
-}
-.nx-prompts button {
-  font-size: clamp(0.75rem, 3.3vw, 0.9rem);
-  font-weight: 650;
-  text-align: left;
-  padding: 0.9rem;
-  border-radius: 21px;
-  letter-spacing: -0.02em;
-}
-.nx-prompts svg {
-  color: var(--accent);
-  margin-bottom: 0.8rem;
-}
 .nx-compose {
   display: flex;
   align-items: center;
@@ -273,18 +254,6 @@
   margin-left: auto;
   max-width: 86%;
   width: fit-content;
-}
-.nx-answer {
-  display: flex;
-  align-items: start;
-  gap: 0.6rem;
-  white-space: pre-wrap;
-  margin: 1.5rem 0 1rem;
-}
-.nx-answer .nexus-orb {
-  width: 32px;
-  flex: none;
-  margin: 0;
 }
 .nx-expense {
   padding: 1rem;
@@ -380,16 +349,6 @@ html[data-android] .nexus {
 .nexus [role='alert'] {
   color: var(--danger);
 }
-.ja-feed .nx-prompts {
-  margin: clamp(1rem, 3.5dvh, 2rem) auto 1rem;
-}
-.ja-feed .nx-prompts button {
-  background: var(--film);
-  border: 1px solid var(--border-subtle);
-  padding: 0.8rem;
-}
-.ja-feed .nx-prompts button:hover { background: var(--accent-soft); }
-.ja-feed .nx-prompts svg { margin-bottom: 0.45rem; }
 .ja-feed .nx-link { margin: 0.4rem 0 0; }
 .ja-author { display: flex; align-items: center; gap: 0.4rem; }
 .ja-confirm {
@@ -416,7 +375,6 @@ html[data-android] .nexus {
 @media (max-height: 620px) {
   .ja-feed .nx-welcome .nexus-orb { display: none; }
   .nexus .nx-wrap footer:has(.ja-permission) .ja-bar { display: none; }
-  .ja-feed .nx-prompts button { padding: 0.6rem; }
 }
 .ja-feed small {
   display: block;
@@ -500,4 +458,110 @@ html[data-android] .nexus {
 }
 .nx-wrap {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* The conversation uses a single color wash. No live wallpaper blur in WebView. */
+.nexus[open],html[data-android] .nexus[open] {
+  backdrop-filter: none;
+  background:
+    radial-gradient(ellipse at 30% 22%,color-mix(in srgb,var(--nx-a) 11%,transparent),transparent 46%),
+    radial-gradient(ellipse at 80% 32%,color-mix(in srgb,var(--nx-c) 10%,transparent),transparent 42%),
+    var(--bg-canvas);
+}
+.nexus .nx-wrap { max-width: 45rem; }
+.nexus .ja-top { gap: .3rem; }
+.nexus .ja-top strong { font-size: .95rem; margin-left: .48rem; letter-spacing: .02em; }
+.nexus .ja-top .ja-actions { gap: .12rem; }
+.nexus .ja-actions button { background: transparent; border-color: transparent; box-shadow: none; }
+.nexus .ja-top button[aria-pressed=true],.nexus .ja-top button:hover { background: var(--film); }
+.nexus .ja-top .ja-warn { color: var(--danger); }
+.ja-feed .nx-welcome { padding-block: 1rem; }
+.ja-feed .nx-welcome .ja-aura { position: relative; isolation: isolate; }
+.ja-aura::before {
+  content:''; position:absolute; inset: -12% 12%; z-index:-1; pointer-events:none;
+  background:radial-gradient(closest-side, color-mix(in srgb, var(--accent) 25%,transparent),transparent);
+}
+.ja-feed .ja-aura .nexus-orb { width: clamp(7rem, 19dvh, 11.75rem); }
+.ja-feed .nx-welcome h1 { font-size: clamp(2.4rem, 5.6dvh, 3.6rem); font-weight: 460; margin: .5rem auto .25rem; }
+.ja-feed .nx-welcome > p { font-size: .98rem; font-weight: 500; }
+.ja-shortcuts {
+  margin: clamp(1rem,4.6dvh,2.7rem) auto 0;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .6rem;
+  max-width: 29rem;
+}
+.ja-shortcuts button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  gap: .65rem;
+  padding: .9rem;
+  border-radius: min(1.32rem,var(--panel-radius));
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(140deg, var(--film),transparent 160%);
+  box-shadow: inset 0 1px 0 #ffffff08;
+  font-size: .86rem;
+  line-height: 1.38;
+  font-weight: 640;
+  letter-spacing: -.015em;
+}
+.ja-shortcuts button > svg { grid-area: 1 / 2; color: var(--text-muted); }
+.ja-shortcuts button > span:nth-child(2) { grid-column: 1 / -1; align-self: start; }
+.ja-shortcuts .ja-icon {
+  display: grid; width: 2.1rem; height: 2.1rem; place-items: center; color: var(--accent);
+  background: var(--accent-soft); border-radius: 50%;
+}
+.ja-shortcuts button:nth-child(2) .ja-icon { color: var(--success); background: color-mix(in srgb, var(--success) 13%, transparent); }
+.ja-shortcuts button:nth-child(3) .ja-icon { color: var(--warning); background: color-mix(in srgb, var(--warning) 13%, transparent); }
+.ja-shortcuts button small { font-size: .7rem; line-height: 1.5; font-weight: 520; margin-top: .13rem; }
+.ja-feed .ja-author { font-size: .75rem; letter-spacing: 0; font-weight: 640; margin: 1.3rem 0 .5rem; }
+.ja-spend {
+  padding: 1rem;
+  background: var(--glass-light),var(--film);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--panel-radius);
+  max-width: 29rem;
+}
+.ja-spend div > span, .ja-spend p { font-size: .8rem; color: var(--text-secondary); }
+.ja-spend strong {
+  display:block; font-size:clamp(1.9rem,7.4vw,2.5rem);
+  line-height:1.2; letter-spacing:-.045em; font-variant-numeric:tabular-nums;
+  margin:.2rem 0;
+}
+.ja-ranges { display: flex; margin-top: .85rem; padding-top: .65rem; border-top: 1px solid var(--border-subtle); gap:.22rem; flex-wrap:wrap; }
+.ja-ranges button {
+  flex:1; font-size:.75rem; line-height:1.2; min-height:42px; padding:.24rem .25rem;
+  border-radius:var(--control-radius); font-weight:650; color:var(--text-secondary);
+}
+.ja-ranges button[aria-pressed=true] { background: var(--accent-soft); color:var(--accent); opacity:1; cursor:default; }
+.ja-ranges button:not(:disabled):hover { background: var(--film); }
+.ja-footer { padding-top: .45rem; }
+.ja-footer .ja-bar { margin-bottom:.45rem; gap:.3rem; }
+.ja-footer .ja-bar > * { min-height: 42px; background: transparent; border: none; padding: .4rem .55rem; }
+.ja-footer .ja-bar button[aria-pressed=true] { background: var(--accent-soft); }
+.ja-footer .ja-bar select { cursor: pointer; padding-left: .15rem; }
+.ja-footer .nx-compose {
+  padding: .5rem; background:var(--glass-light),var(--film);
+  box-shadow: var(--reflection),0 .35rem 1.5rem var(--shade); border-radius: var(--pill);
+}
+.ja-footer .nx-compose input { padding-left: .82rem; }
+.ja-footer .nx-compose input::placeholder { color: var(--text-muted); opacity:1; }
+.ja-footer .nx-compose button[type="submit"]:disabled { opacity: .62; }
+.ja-footer .ja-route { margin: 0; font-size:.74rem; }
+.ja-footer .ja-permission { background: var(--bg-surface); }
+@media(max-width:370px) {
+  .nexus .nx-wrap { padding-inline: .75rem; }
+  .ja-shortcuts button { font-size:.79rem; padding:.75rem; }
+  .ja-spend { padding: .8rem; }
+  .ja-ranges { display:grid; grid-template-columns:1fr 1fr; }
+}
+@media(max-height:650px) {
+  .nexus .ja-feed .nx-welcome { padding: .2rem 0; }
+  .nexus .ja-shortcuts { grid-template-columns: 1fr; gap: .25rem; }
+  .nexus .ja-shortcuts button { grid-template-columns: auto 1fr auto; padding:.4rem .75rem; }
+  .nexus .ja-shortcuts button > span:nth-child(2) { grid-column: 2; align-self:center; }
+  .nexus .ja-shortcuts button > svg { grid-column: 3; }
+  .nexus .ja-shortcuts small { display:none; }
 }

@@ -130,6 +130,11 @@ export async function answerLocal(request: LocalRequest, prefs: UserPreferences)
       (surplus < 0 ? 'Shortfall ' : 'Available surplus ') + money(Math.abs(surplus)) +
       '. Based on logged cash flow, before future bills and excluding expected income.');
   }
-  return transactions(header + scope + ' · ' + money(amount) + ' across ' + count +
-    (count === 1 ? ' payment.' : ' payments.') + (count ? '' : '\nNo matching expenses recorded on this device.'));
+  const formatted = money(amount);
+  const answer = header + scope + ' · ' + formatted + ' across ' + count +
+    (count === 1 ? ' payment.' : ' payments.') + (count ? '' : '\nNo matching expenses recorded on this device.');
+  return {
+    ...transactions(answer),
+    spending: { scope, dateLabel: dates, amount: formatted, count, period: label },
+  };
 }

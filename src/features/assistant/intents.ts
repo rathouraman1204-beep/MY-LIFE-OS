@@ -9,6 +9,13 @@ export type Action =
 export type LocalReply = {
   answer: string;
   topic?: Topic;
+  spending?: {
+    scope: 'Expenses' | 'Food' | 'Fuel';
+    dateLabel: string;
+    amount: string;
+    count: number;
+    period: string;
+  };
   action?: Action;
   path?: string;
   label?: string;

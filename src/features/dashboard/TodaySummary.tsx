@@ -1,3 +1,5 @@
+import { MoneyText } from '@/components/MoneyText';
+import { AskJarvis } from '@/features/assistant/AskJarvis';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUpRight, Briefcase, CalendarPlus, ChevronRight, Clock3, Maximize2, Play, Plus, Timer, Wallet } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -71,55 +73,58 @@ export function TodaySummary({ prefs, today, clock, tasks, transactions, greetin
           <time dateTime={time}>{display}</time><span>{period}<Maximize2 size={13} /></span>
         </Link>
         <p>{formatReadableDate(today, { weekday: 'long', month: 'long', year: undefined })}</p>
+        <AskJarvis />
       </div>
-      <div className="next-up ui-card">
-        <div className="min-w-0">
-          <p className="today-date">{active ? timer.status : task ? timeLabel : 'Today'}</p>
-          <h2>{active ? timerTitle : task?.title ?? 'Your day is open'}</h2>
-          {!active && task?.startTime && <p className="next-time"><Clock3 size={14} />{timeRange(task.startTime, task.endTime)}</p>}
+      <div className="day-sheet ui-card">
+        <div className="next-up">
+          <div className="min-w-0">
+            <p className="today-date">{active ? timer.status : task ? timeLabel : 'Today'}</p>
+            <h2>{active ? timerTitle : task?.title ?? 'Your day is open'}</h2>
+            {!active && task?.startTime && <p className="next-time"><Clock3 size={14} />{timeRange(task.startTime, task.endTime)}</p>}
+          </div>
+          {active || focusTask ? (
+            <button type="button" onClick={startFocus} className="today-action">
+              {active ? <Timer size={16} /> : <Play size={15} fill="currentColor" />}
+              {active || timer.phase === 'break' ? 'Open timer' : 'Start focus'}
+            </button>
+          ) : (
+            <Link className="today-action" to={task ? '/planning/daily?date=' + task.date : '/planning/daily?new=1'}>
+              <CalendarPlus size={16} /> {task ? 'View in planner' : 'Plan today'}
+            </Link>
+          )}
         </div>
-        {active || focusTask ? (
-          <button type="button" onClick={startFocus} className="today-action">
-            {active ? <Timer size={16} /> : <Play size={15} fill="currentColor" />}
-            {active || timer.phase === 'break' ? 'Open timer' : 'Start focus'}
-          </button>
-        ) : (
-          <Link className="today-action" to={task ? '/planning/daily?date=' + task.date : '/planning/daily?new=1'}>
-            <CalendarPlus size={16} /> {task ? 'View in planner' : 'Plan today'}
-          </Link>
-        )}
-      </div>
-      <div className="today-details">
-        <section className="spend-glance ui-card">
-          <Link to="/finance/transactions">
-            <span className="glance-label"><Wallet size={16} /> Spent today</span>
-            <strong>{formatMoney(spending, prefs.currency)}</strong>
-            <div className="micro-bars" aria-label="Expenses over the last seven days">
-              {days.map(day => (
-                <span key={day.date} title={formatReadableDate(day.date) + ' · ' + formatMoney(day.amount, prefs.currency)}
-                  style={{ height: day.amount ? Math.max(4, 34 * day.amount / peak) : 2 }} />
-              ))}
+        <div className="today-details">
+          <section className="spend-glance">
+            <Link to="/finance/transactions">
+              <span className="glance-label"><Wallet size={16} /> Spent today</span>
+              <strong><MoneyText value={formatMoney(spending, prefs.currency)} /></strong>
+              <div className="micro-bars" aria-label="Expenses over the last seven days">
+                {days.map(day => (
+                  <span key={day.date} title={formatReadableDate(day.date) + ' · ' + formatMoney(day.amount, prefs.currency)}
+                    style={{ height: day.amount ? Math.max(4, 34 * day.amount / peak) : 2 }} />
+                ))}
+              </div>
+            </Link>
+            <Link className="today-expense" aria-label="Add expense" title="Add expense" to="/finance/quick-expense"><Plus size={19} /></Link>
+          </section>
+          <Link className="study-glance" to="/growth/timer">
+            <span className="glance-label"><Timer size={16} /> Study time <ArrowUpRight size={15} /></span>
+            <div className="study-target">
+              <div><strong>{studyMinutes}<small>m</small></strong><p>of {prefs.dailyStudyTargetMinutes} min</p></div>
+              <span className="study-orbit">
+                <svg viewBox="0 0 60 60" aria-hidden>
+                  <circle cx="30" cy="30" r="26" stroke="var(--border-subtle)" />
+                  <circle cx="30" cy="30" r="26" stroke="currentColor" strokeLinecap="round"
+                    pathLength="100" strokeDasharray="100" strokeDashoffset={100 - studyPct} />
+                </svg>
+                {studyPct}%
+              </span>
             </div>
           </Link>
-          <Link className="today-expense" aria-label="Add expense" title="Add expense" to="/finance/quick-expense"><Plus size={19} /></Link>
-        </section>
-        <Link className="study-glance ui-card" to="/growth/timer">
-          <span className="glance-label"><Timer size={16} /> Study time <ArrowUpRight size={15} /></span>
-          <div className="study-target">
-            <div><strong>{studyMinutes}<small>m</small></strong><p>of {prefs.dailyStudyTargetMinutes} min</p></div>
-            <span className="study-orbit">
-              <svg viewBox="0 0 60 60" aria-hidden>
-                <circle cx="30" cy="30" r="26" stroke="var(--border-subtle)" />
-                <circle cx="30" cy="30" r="26" stroke="currentColor" strokeLinecap="round"
-                  pathLength="100" strokeDasharray="100" strokeDashoffset={100 - studyPct} />
-              </svg>
-              {studyPct}%
-            </span>
-          </div>
-        </Link>
-        <Link className="work-glance ui-card" to={shiftToday || shift ? '/work' : '/work?log=today'}>
-          <Briefcase size={18} />{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong><ChevronRight size={15} />
-        </Link>
+          <Link className="work-glance" to={shiftToday || shift ? '/work' : '/work?log=today'}>
+            <Briefcase size={18} />{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong><ChevronRight size={15} />
+          </Link>
+        </div>
       </div>
     </section>
   );

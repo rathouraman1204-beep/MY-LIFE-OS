@@ -1,6 +1,7 @@
+import { MoneyText } from '@/components/MoneyText';
 import { useState, useEffect, useRef } from 'react';
 import {
-  ChevronLeft, Mic, ArrowUpRight, Coins, Timer, CalendarCheck, Fuel, LockKeyhole,
+  ChevronLeft, Mic, ArrowUpRight, Wallet, Timer, CalendarCheck, Fuel, LockKeyhole, ChevronRight,
   History,
   Plus,
   ArrowUp,
@@ -26,6 +27,7 @@ import {
   type Lookup,
 } from './jarvis';
 
+import { formatMoney } from '@/lib/money';
 import { useNavigate } from 'react-router-dom';
 import { usePreferences } from '@/db/hooks';
 import { ExpenseForm } from '@/features/finance/QuickExpensePage';
@@ -43,11 +45,18 @@ type Speech = {
   onend: () => void;
 };
 const prompts = [
-  { label: 'Log 150 for fuel', icon: Fuel },
-  { label: 'Yesterday’s spending', icon: Coins },
-  { label: 'Start a 25 min timer', icon: Timer },
-  { label: 'My work & salary', icon: CalendarCheck },
+  { label: 'Yesterday’s spending', question: 'How much did I spend yesterday?', icon: Wallet },
+  { label: 'Salary this month', question: 'My salary this month', icon: CalendarCheck },
+  { label: 'Log fuel', question: 'Log 150 for fuel', icon: Fuel },
+  { label: 'Focus for 25 min', question: 'Start a 25 min timer', icon: Timer },
 ];
+
+const periods = [
+  ['Yesterday', 'Yesterday'],
+  ['Today', 'Today'],
+  ['This week', 'This week so far'],
+  ['This month', 'This month so far'],
+] as const;
 
 type View = 'chat' | 'history' | 'usage';
 const name = (m?: string) => (m === models[1] ? '120B' : '20B');
@@ -172,6 +181,19 @@ export function AssistantChat({
     setLookup('');
     open('chat');
   }
+  // Quick actions only use device tools. Leave an unsent draft intact.
+  function askDevice(question: string) {
+    if (listening || busy) return;
+    const request = routeQuestion(question, prefs.currency);
+    if (!request) return;
+    setAskCloud(false);
+    follow.current = true;
+    void run(async () => {
+      const reply = await answerLocal(request, prefs);
+      setTurns(old => [...old, { question, ...reply, local: true }]);
+    });
+  }
+
   async function send(approved = false) {
     const question = text.trim();
     if (!question || busy || listening) return;
@@ -261,7 +283,9 @@ export function AssistantChat({
           {owner && <>
           <button
             disabled={busy}
+            className={warning ? 'ja-warn' : undefined}
             aria-label="AI usage"
+            aria-pressed={view === 'usage'}
             onClick={() => open(view === 'usage' ? 'chat' : 'usage')}
           >
             <Gauge size={18} />
@@ -269,6 +293,7 @@ export function AssistantChat({
           <button
             disabled={busy}
             aria-label="Saved chats"
+            aria-pressed={view === 'history'}
             onClick={() => open(view === 'history' ? 'chat' : 'history')}
           >
             <History size={18} />
@@ -291,24 +316,50 @@ export function AssistantChat({
           <>
             {!turns.length && !pending && (
               <div className="nx-welcome">
-                {orb}
-                <h1>Ask JARVIS</h1>
-                <p>Check your day or ask a question.</p>
-                <div className="nx-prompts">
-                  {prompts.map(({ label, icon: Icon }) => (
-                    <button key={label} onClick={() => { setAskCloud(false); setText(label); input.current?.focus(); }}>
-                      <Icon size={18} />{label}
+                <div className="ja-aura">{orb}</div>
+                <h1>Hi, {prefs.profileName.trim().split(/\s+/)[0] || 'there'}.</h1>
+                <p>What’s on your mind?</p>
+                <div className="ja-shortcuts" aria-label="Quick actions">
+                  {prompts.map(({ label, question, icon: Icon }) => (
+                    <button key={label} type="button" disabled={busy || listening}
+                      onClick={() => askDevice(question)}>
+                      <span className="ja-icon"><Icon size={18} /></span>
+                      <span>{label}{Icon === Fuel && <small><MoneyText value={formatMoney(15000, prefs.currency)} /> · Review first</small>}</span>
+                      <ChevronRight size={16} />
                     </button>
                   ))}
                 </div>
-                <small>Personal answers stay in this session. General questions use Groq with your permission.</small>
               </div>
             )}
             {turns.map((turn, i) => (
               <article key={i}>
                 <div className="nx-ask">{turn.question}</div>
-                <div className="ja-author">{turn.local ? <><LockKeyhole size={12} /> LIFE OS · ON DEVICE</> : 'JARVIS · ' + name(turn.model)}</div>
-                <div className="ja-answer">{turn.answer}</div>
+                <div className="ja-author">{turn.local ? <><LockKeyhole size={12} /> On device</> : 'JARVIS · ' + name(turn.model)}</div>
+                {turn.spending ? (
+                  <section className="ja-spend" aria-label="Spending summary">
+                    <div>
+                      <span>{turn.spending.scope} · {turn.spending.dateLabel}</span>
+                      <strong><MoneyText value={turn.spending.amount} /></strong>
+                      <p>{turn.spending.count === 0 ? 'No matching payments on this device' :
+                        turn.spending.count === 1 ? '1 payment' : turn.spending.count + ' payments'}</p>
+                    </div>
+                    {i === turns.length - 1 &&
+                      <div className="ja-ranges" role="group" aria-label="Check another period">
+                        {periods.map(([caption, period]) => {
+                          const selected = turn.spending?.period === period;
+                          return (
+                            <button type="button" key={caption} aria-pressed={selected}
+                              disabled={busy || listening || selected}
+                              onClick={() => askDevice((turn.spending?.scope === 'Expenses' ? '' : turn.spending?.scope + ' ') +
+                                'spending ' + caption.toLowerCase())}>
+                              {caption}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    }
+                  </section>
+                ) : <div className="ja-answer">{turn.answer}</div>}
                 {turn.path && (
                   <button className="nx-link" onClick={() => { close(); navigate(turn.path!); }}>
                     {turn.label} <ArrowUpRight size={16} />
@@ -432,11 +483,11 @@ export function AssistantChat({
         )}
         {busy && view !== 'chat' && <p role="status">Updating…</p>}
       </div>
-      <footer>
+      <footer className="ja-footer">
         {error && <p role="alert">{error}</p>}
         {askCloud && external && owner && view === 'chat' && (
           <div className="ja-permission">
-            <p>Allow general questions to go to Groq until you close JARVIS? Check the label above the keyboard before sending. Personal results stay out of Groq.</p>
+            <p>Send general questions to Groq for this chat? They’re saved in your account. Personal results stay on this device.</p>
             <div className="ja-confirm">
               <button disabled={busy || listening} onClick={() => {
                 setAllowCloud(true);
@@ -489,14 +540,9 @@ export function AssistantChat({
                   Web
                 </button>
               )}
-              {current && (
-                <button
-                  className={warning ? 'ja-warn' : ''}
-                  aria-label="View request allowance"
-                  disabled={busy}
-                  onClick={() => open('usage')}
-                >
-                  {current.requests}/80
+              {current && warning && (
+                <button className="ja-warn" disabled={busy} onClick={() => open('usage')}>
+                  Check limit
                 </button>
               )}
             </div>}
@@ -511,7 +557,7 @@ export function AssistantChat({
                 ref={input}
                 aria-label="Message JARVIS"
                 readOnly={busy}
-                placeholder={lookup === 'wiki' ? 'Public Wikipedia topic…' : 'Ask JARVIS…'}
+                placeholder={lookup === 'wiki' ? 'Public Wikipedia topic…' : 'Message JARVIS…'}
                 maxLength={lookup === 'wiki' ? 180 : 2000}
                 value={text}
                 onChange={(e) => { setAskCloud(false); setText(e.target.value); }}

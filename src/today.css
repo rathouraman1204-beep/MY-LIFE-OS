@@ -140,3 +140,117 @@ html[data-reduce-motion] .ambient-space .focus-dial::before { animation: none !i
 .dock-slots button[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); }
 .dock-options button[aria-pressed] { flex-direction: column; min-height: 4.9rem; }
 .dock-options button[aria-pressed="true"] { color: var(--metal); box-shadow: inset 0 0 0 1.5px var(--metal); }
+
+/* A single daily summary keeps the wallpaper visible between actions. */
+.app-shell[data-page="/"] .app-main { padding-top: .55rem; }
+.today-summary .day-sky {
+  min-height: clamp(14rem, 32svh, 20.5rem);
+  gap: .28rem;
+  justify-content: center;
+  padding: .6rem .35rem 1rem;
+}
+.day-sky .sky-clock time { font-size: clamp(4.1rem, min(21vw, 10.6svh), 6.65rem); }
+.day-sky .sky-ask {
+  margin-top: 1rem;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .4rem 1rem .4rem .62rem;
+  font-size: .86rem;
+  font-weight: 660;
+  letter-spacing: -.02em;
+  text-shadow: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--pill);
+  background: var(--glass-light), var(--lens);
+  box-shadow: var(--reflection), 0 .5rem 1.75rem var(--shade);
+  cursor: pointer;
+}
+.sky-ask svg { opacity: .78; }
+.sky-signal {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 36%, white, transparent 25%),
+    radial-gradient(ellipse at 35% 70%, var(--accent), transparent 55%),
+    conic-gradient(from 20deg, var(--key), var(--ink), var(--tint), var(--key));
+  box-shadow: inset 0 0 3px #fffa, 0 0 .95rem var(--accent-soft);
+}
+.day-sheet.ui-card {
+  min-width: 0;
+  padding: 0 .95rem;
+  background: var(--glass-light), var(--lens);
+}
+.day-sheet .next-up { padding: 1.08rem .15rem; }
+.day-sheet .next-up h2 { font-size: clamp(1.12rem,4.6vw,1.4rem); overflow-wrap: anywhere; }
+.day-sheet .today-action { min-height: 43px; gap: .32rem; }
+.day-sheet .today-details {
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.day-sheet .spend-glance > a:first-child { padding: 1rem 1rem 1rem .15rem; gap: .6rem; }
+.day-sheet .today-expense { top: .25rem; right: .32rem; }
+.day-sheet .study-glance { padding: 1rem .15rem 1rem 1rem; position: relative; }
+.day-sheet .study-glance::before {
+  content: ''; position: absolute; top: 1rem; bottom: 1rem; left: 0;
+  background: var(--border-subtle); width: 1px;
+}
+.day-sheet .study-target { flex-wrap: wrap; }
+.day-sheet .study-orbit { width: clamp(2.8rem,13vw,3.9rem); }
+.day-sheet .work-glance { border-top: 1px solid var(--border-subtle); padding: .9rem .15rem; }
+.day-sheet .work-glance strong { font-size: .84rem; font-weight: 650; }
+.day-sheet .spend-glance strong { overflow-wrap: anywhere; }
+.day-sheet .micro-bars { height: 2.125rem; gap: .34rem; }
+.day-sheet .micro-bars span { border-radius: .3rem; opacity: .55; }
+.day-sheet .micro-bars span:last-child { opacity: 1; }
+@media(max-width: 420px) {
+  .day-sheet.ui-card { padding-inline: .75rem; }
+  .day-sheet .spend-glance .glance-label > svg { display: none; }
+  .day-sheet .today-expense { right: .07rem; }
+  .day-sheet .study-glance { padding-left: .75rem; }
+  .day-sheet .study-target p { font-size: .64rem; }
+  .day-sheet .work-glance { font-size: .78rem; gap: .4rem; }
+  .day-sheet .work-glance strong { font-size: .77rem; }
+  .day-sheet .today-action { padding: .55rem .7rem; }
+}
+@media(max-width: 360px) {
+  .day-sheet .next-up { flex-wrap: wrap; }
+  .day-sheet .next-up .min-w-0 { min-width: 7rem; flex: 1; }
+  .day-sheet .study-orbit { width: 2.55rem; font-size: .65rem; }
+  .day-sheet .glance-label { font-size: .71rem; }
+  .day-sheet .glance-label svg:last-child { display: none; }
+  .day-sheet :is(.study-glance,.spend-glance) strong { font-size: 1.32rem; }
+}
+@media (max-width: 1023px) {
+  .app-topbar .header-cluster .home-launch { display: none; }
+  .app-dock {
+    padding: .35rem;
+    max-width: 27.5rem;
+    border: 1px solid var(--border-strong);
+    background: var(--glass-light), color-mix(in srgb,var(--surface-ink) 83%,transparent);
+    backdrop-filter: blur(min(16px, var(--blur))) saturate(145%);
+  }
+  .app-dock > * { min-height: 3.35rem; gap: .22rem; letter-spacing: -.01em; font-size: .68rem; }
+  .app-dock .is-active { color: var(--text-primary); }
+  .app-dock .is-active svg { color: var(--accent); }
+  .app-dock .dock-marker { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .app-dock .dock-add {
+    width: 3rem; height: 3rem;
+    background: linear-gradient(145deg, color-mix(in srgb,var(--accent) 83%,white), var(--accent) 74%);
+    box-shadow: var(--reflection), 0 .2rem .9rem var(--accent-soft);
+  }
+}
+@media (min-width: 1024px) {
+  .today-summary .day-sky { min-height: 14.5rem; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduce-motion]) :is(.sky-ask,.app-dock > *, .ja-shortcuts button) {
+    transition: transform .16s cubic-bezier(.2,.8,.26,1), background-color .18s;
+  }
+  html:not([data-reduce-motion]) :is(.sky-ask,.app-dock > *, .ja-shortcuts button):active { transform: scale(.96); }
+}
+
+html.light[data-style="daylight"] .day-sky { text-shadow: 0 0 .65rem #fff, 0 0 1.4rem #fff8; }
+html[data-glass="off"] .app-dock { background: var(--surface-ink); }

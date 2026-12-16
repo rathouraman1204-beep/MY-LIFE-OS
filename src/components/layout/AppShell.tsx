@@ -24,6 +24,7 @@ import {
 import { ALL_NAV_ITEMS, NAV_SECTIONS } from './navigation';
 import { Button, Modal } from '@/components/ui';
 import { useAppStore } from '@/stores/useAppStore';
+import { OpenAssistant } from '@/features/assistant/AskJarvis';
 import { Nexus } from '@/features/assistant/Nexus';
 import { PhoneMonitor } from '@/sync/phone';
 import { PlacePrompts } from '@/features/settings/PlacePrompts';
@@ -379,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </button>
                 <button
                   type="button"
-                  className="nx-launch"
+                  className={isHome ? "nx-launch home-launch" : "nx-launch"}
                   aria-label="Open JARVIS assistant"
                   title="JARVIS · Swipe left"
                   onClick={() => setNexus(true)}
@@ -450,7 +451,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </nav>
           )}
-          {children}
+          <OpenAssistant.Provider value={() => setNexus(true)}>
+            {children}
+          </OpenAssistant.Provider>
         </main>
 
         <MobileDock

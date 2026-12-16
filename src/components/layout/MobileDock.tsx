@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Activity, BookOpen, Briefcase, CalendarDays, Check, Code2, FolderKanban, Grid2X2, House, NotebookPen, Plus, Timer, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { db } from '@/db/database';
@@ -32,15 +32,16 @@ export function MobileDock({ shortcuts, onAdd, onMore }: {
   onAdd: () => void;
   onMore: () => void;
 }) {
+  const reduced = useReducedMotion() || document.documentElement.hasAttribute('data-reduce-motion');
   const { pathname } = useLocation();
   const [left, right] = pinned(shortcuts);
   const active = [home, left, right].find(item => item.path === pathname ||
     (item.path === '/finance/transactions' && pathname.startsWith('/finance/')));
-  const marker = <motion.span aria-hidden className="dock-marker" layoutId="dock-marker"
+  const marker = <motion.span aria-hidden className="dock-marker" layoutId={reduced ? undefined : "dock-marker"}
     transition={{ type: 'spring', stiffness: 440, damping: 34 }} />;
   const link = (item: typeof home) => (
     <Link to={item.path} aria-current={active === item ? 'page' : undefined} className={active === item ? 'is-active' : undefined}>
-      {active === item && marker}<item.icon size={21} strokeWidth={active === item ? 2.4 : 1.8} />{item.label}
+      {active === item && marker}<item.icon size={22} strokeWidth={active === item ? 2.2 : 1.75} /><span>{item.label}</span>
     </Link>
   );
   return (
@@ -52,7 +53,7 @@ export function MobileDock({ shortcuts, onAdd, onMore }: {
       </button>
       {link(right)}
       <button type="button" aria-haspopup="dialog" onClick={onMore} className={!active ? 'is-active' : undefined}>
-        {!active && marker}<Grid2X2 size={20} />More
+        {!active && marker}<Grid2X2 size={21} /><span>More</span>
       </button>
     </nav>
   );
