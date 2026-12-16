@@ -104,7 +104,7 @@ public final class Reminders extends BroadcastReceiver {
               .setContentTitle(title != null ? title : "LIFE OS Reminder")
               .setContentText(body != null ? body : "Scheduled activity")
               .setCategory(Notification.CATEGORY_REMINDER)
-              .setVisibility(Notification.VISIBILITY_PUBLIC)
+              .setVisibility(Notification.VISIBILITY_PRIVATE)
               .setContentIntent(Timers.openRoute(c, route, null, notifyId))
               .setAutoCancel(true)
               .build();

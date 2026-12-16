@@ -2,6 +2,7 @@ package life.os.mobile;
 
 import android.Manifest;
 import android.app.*;
+import android.appwidget.AppWidgetManager;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
@@ -209,7 +210,25 @@ public class MainActivity extends Activity {
             .put("enabled", p.getBoolean("enabled", false))
             .put("allowed", getSystemService(NotificationManager.class).areNotificationsEnabled())
             .put("exact", Timers.exact(this))
+            .put("audioImport", Build.VERSION.SDK_INT >= 29)
+            .put("pin", AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported())
             .toString();
+      case "sounds":
+        return AlertSounds.describe(this);
+      case "sound_settings":
+      case "sound_test":
+        return AlertSounds.select(this,value,"sound_test".equals(name));
+      case "sound_import":
+        if (Build.VERSION.SDK_INT < 29) return "unsupported";
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+            .setType("audio/*"), 12);
+        return "ok";
+      case "pin_timer":
+        AppWidgetManager widgets = AppWidgetManager.getInstance(this);
+        return widgets.isRequestPinAppWidgetSupported()
+            && widgets.requestPinAppWidget(TimerWidgetProvider.component(this), null, null) ? "ok" : "manual";
       case "toggle":
         boolean enable = "on".equals(value);
         p.edit().putBoolean("enabled", enable).apply();
@@ -329,6 +348,7 @@ public class MainActivity extends Activity {
   public void onActivityResult(int req, int res, Intent data) {
     super.onActivityResult(req, res, data);
     Uri uri = res == RESULT_OK && data != null ? data.getData() : null;
+    if (req == 12 && uri != null) AlertSounds.importFile(this, uri);
     if (req == 3 && fileChoice != null) {
       fileChoice.onReceiveValue(uri == null ? null : new Uri[] {uri});
       fileChoice = null;

@@ -16,7 +16,6 @@ import org.json.*;
 // Only the OS receives coordinates. The private receiver never writes attendance.
 public final class Places extends BroadcastReceiver {
   static final String ACTION = "life.os.mobile.place.";
-  private static final String CHANNEL = "place_questions_v1";
   private static final int WORK = 72, HOME = 73;
   static boolean foreground;
   static SharedPreferences prefs(Context c) {
@@ -141,10 +140,8 @@ public final class Places extends BroadcastReceiver {
         if (!due) return;
         p.edit().putString("homeDay",today.toString()).apply();
       } else if (inside==p.getBoolean("working",false)) return;
-      NotificationChannel channel=new NotificationChannel(CHANNEL,"Work and home prompts",NotificationManager.IMPORTANCE_DEFAULT);
-      channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
-      nm.createNotificationChannel(channel);
-      Notification.Builder n=new Notification.Builder(c,CHANNEL).setSmallIcon(R.drawable.timer)
+      AlertSounds.channels(nm);
+      Notification.Builder n=new Notification.Builder(c,home ? Timers.HOME : Timers.WORK).setSmallIcon(R.drawable.timer)
           .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)
           .setContentTitle(home?"Welcome home":inside?"At work? Check in?":"Leaving work? Check out?")
           .setContentText(home?"Review yesterday’s unfinished tasks.":"Confirm attendance or dismiss to skip.");

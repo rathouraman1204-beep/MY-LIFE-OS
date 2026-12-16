@@ -10,7 +10,8 @@ import org.json.*;
 public final class Timers extends BroadcastReceiver {
   static final String ACTION = "life.os.mobile.";
   static final String ACTIVE = "timer_progress_v2", ALERTS = "timer_alerts_v2";
-  static final String REMINDERS = "daily_reminders_v1";
+  static final String BREAKS = "break_alerts_v1", REMINDERS = "daily_reminders_v1";
+  static final String WORK = "place_questions_v1", HOME = "home_prompts_v1";
   private static final int ID = 21;
   private static final int TEST_ID = 22;
 
@@ -32,21 +33,13 @@ public final class Timers extends BroadcastReceiver {
     running.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
     nm.createNotificationChannel(running);
 
-    NotificationChannel alerts =
-        new NotificationChannel(
-            ALERTS, "Focus and break alerts", NotificationManager.IMPORTANCE_HIGH);
-    alerts.enableVibration(true);
-    alerts.enableLights(true);
-    alerts.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-    nm.createNotificationChannel(alerts);
+    AlertSounds.channels(nm);
+  }
 
-    NotificationChannel reminders =
-        new NotificationChannel(
-            REMINDERS, "Task and habit reminders", NotificationManager.IMPORTANCE_HIGH);
-    reminders.enableVibration(true);
-    reminders.enableLights(true);
-    reminders.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-    nm.createNotificationChannel(reminders);
+  static TimerClock clock(JSONObject s) {
+    return new TimerClock(s.optString("mode"), s.optString("phase"), s.optString("status"),
+        s.optLong("startedAtMs"), s.optLong("pausedAccumulatedMs"),
+        s.optLong("targetDurationMs", 25 * 60000L), System.currentTimeMillis());
   }
 
   static boolean exact(Context c) {
@@ -68,7 +61,7 @@ public final class Timers extends BroadcastReceiver {
   }
 
   static String token(JSONObject s) {
-    return s.optString("phase")
+    return s.optString("mode") + "-" + s.optString("phase")
         + "-"
         + s.optString("status")
         + "-"
@@ -115,12 +108,13 @@ public final class Timers extends BroadcastReceiver {
   static String sendTestLockScreenAlert(Context c) {
     channels(c);
     NotificationManager nm = c.getSystemService(NotificationManager.class);
-    if (!nm.areNotificationsEnabled()) return "denied";
+    if (!nm.areNotificationsEnabled() || nm.getNotificationChannel(ALERTS).getImportance()
+        == NotificationManager.IMPORTANCE_NONE) return "denied";
     Notification n =
         new Notification.Builder(c, ALERTS)
             .setSmallIcon(R.drawable.timer)
             .setContentTitle("LIFE OS · Lock-screen alerts ready")
-            .setContentText("Timer completions and task/habit reminders will appear on your lock screen.")
+            .setContentText("Check your lock screen for this test notification.")
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open(c, null))
@@ -132,7 +126,7 @@ public final class Timers extends BroadcastReceiver {
 
   static void save(Context c, JSONObject s) throws JSONException {
     JSONObject prev = read(c);
-    if (prev.toString().equals(s.toString())) return;
+    if (token(prev).equals(token(s))) return;
     c.getSystemService(AlarmManager.class).cancel(signal(c, "due", token(prev)));
     prefs(c).edit().putString("state", s.toString()).remove("delivered").apply();
     render(c, s);
@@ -141,52 +135,50 @@ public final class Timers extends BroadcastReceiver {
   static void render(Context c, JSONObject s) {
     channels(c);
     NotificationManager nm = c.getSystemService(NotificationManager.class);
-    if (!prefs(c).getBoolean("enabled", false)
-        || !nm.areNotificationsEnabled()
-        || "idle".equals(s.optString("status"))
-        || !s.has("mode")) {
+    TimerClock clock = clock(s);
+    boolean widget = TimerWidgetProvider.hasWidgets(c);
+    if (widget) TimerWidgetProvider.update(c, s, clock);
+    boolean show = prefs(c).getBoolean("enabled", false) && nm.areNotificationsEnabled();
+    String key = token(s);
+    if (clock.running && clock.timed && !clock.finished && (show || widget)) {
+      AlarmManager am = c.getSystemService(AlarmManager.class);
+      PendingIntent alarm = signal(c, "due", key);
+      try {
+        if (exact(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, clock.due, alarm);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, clock.due, alarm);
+      } catch (SecurityException revoked) {
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, clock.due, alarm);
+      }
+    }
+    if (!show || clock.idle) {
       nm.cancel(ID);
       return;
     }
-    boolean timed = "pomodoro".equals(s.optString("mode"));
-    boolean running = "running".equals(s.optString("status"));
-    String label = timed ? ("break".equals(s.optString("phase")) ? "Break" : "Focus") : "Stopwatch";
-    long now = System.currentTimeMillis();
-    String key = token(s);
-    if (running && timed && due(s) <= now + 1500L) {
+    if (clock.finished) {
       if (key.equals(prefs(c).getString("delivered", ""))) return;
-      String next = "break".equals(s.optString("phase")) ? "Start focus" : "Start break";
+      boolean rest = "break".equals(s.optString("phase"));
       Notification n =
-          new Notification.Builder(c, ALERTS)
+          new Notification.Builder(c, rest ? BREAKS : ALERTS)
               .setSmallIcon(R.drawable.timer)
-              .setContentTitle(label + " complete")
-              .setContentText("Tap to return to your study timer.")
+              .setContentTitle(clock.label + " complete")
+              .setContentText(rest ? "Ready for another focus session?" : "Take a break when you’re ready.")
               .setCategory(Notification.CATEGORY_ALARM)
               .setVisibility(Notification.VISIBILITY_PUBLIC)
               .setContentIntent(open(c, null))
-              .addAction(0, next, open(c, key))
+              .addAction(0, rest ? "Start focus" : "Start break", open(c, key))
               .setAutoCancel(true)
               .build();
       nm.cancel(ID);
       nm.notify(ID, n);
-      wakeLockScreen(c);
       prefs(c).edit().putString("delivered", key).apply();
       return;
     }
-    if (running && timed) {
-      AlarmManager am = c.getSystemService(AlarmManager.class);
-      PendingIntent alarm = signal(c, "due", key);
-      try {
-        if (exact(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due(s), alarm);
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due(s), alarm);
-      } catch (SecurityException revoked) {
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due(s), alarm);
-      }
-    }
+    boolean running = clock.running;
+    boolean timed = clock.timed;
     Notification.Builder b =
         new Notification.Builder(c, ACTIVE)
-            .setContentTitle(label + (running ? " timer running" : " paused"))
-            .setContentText(running ? "Visible on lock screen · Tap to open LIFE OS" : "Resume when you’re ready.")
+            .setContentTitle(clock.label + (running ? " timer" : " paused"))
+            .setContentText(running ? (timed ? "Time remaining" : "Elapsed time") : clock.formatted() + (timed ? " remaining" : " elapsed"))
             .setContentIntent(open(c, null))
             .setSmallIcon(R.drawable.timer)
             .setCategory(Notification.CATEGORY_PROGRESS)
@@ -195,11 +187,13 @@ public final class Timers extends BroadcastReceiver {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(
                 0, running ? "Pause" : "Resume", signal(c, running ? "pause" : "resume", key));
+    if (clock.canExtend) b.addAction(0, "+5 min", signal(c, "extend", key));
     if (running)
-      b.setWhen(timed ? due(s) : s.optLong("startedAtMs") - s.optLong("pausedAccumulatedMs"))
+      b.setWhen(timed ? clock.due : clock.origin)
           .setUsesChronometer(true)
           .setChronometerCountDown(timed)
           .setShowWhen(true);
+    else b.setShowWhen(false);
     nm.notify(ID, b.build());
   }
 
@@ -212,7 +206,15 @@ public final class Timers extends BroadcastReceiver {
       if (action.startsWith(ACTION)) {
         if (i.getData() == null || !token(s).equals(i.getData().getFragment())) return;
         long now = System.currentTimeMillis();
-        if (action.equals(ACTION + "pause") && "running".equals(s.optString("status"))) {
+        TimerClock clock = clock(s);
+        if (action.equals(ACTION + "start") && clock.idle) {
+          if (!s.has("mode")) {
+            s.put("mode", "pomodoro").put("phase", "focus").put("targetDurationMs", 25 * 60000L);
+          }
+          s.put("status","running").put("startedAtMs",now).put("pausedAccumulatedMs",0);
+        } else if (action.equals(ACTION + "extend") && clock.canExtend) {
+          s.put("targetDurationMs", clock.target + 5 * 60000L);
+        } else if (action.equals(ACTION + "pause") && "running".equals(s.optString("status"))) {
           if ("pomodoro".equals(s.optString("mode")) && due(s) <= now) {
             render(c, s);
             return;

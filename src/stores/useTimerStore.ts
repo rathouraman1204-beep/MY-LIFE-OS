@@ -19,8 +19,8 @@ interface TimerStoreState {
 
 const LOCAL_STORAGE_KEY = 'life_os_active_timer_v1';
 
-async function persistTimer(timer: ActiveTimerState): Promise<void> {
-  writePhoneTimer(timer);
+async function persistTimer(timer: ActiveTimerState, mirrorToPhone = true): Promise<void> {
+  if (mirrorToPhone) writePhoneTimer(timer);
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(timer));
   } catch {
@@ -46,7 +46,10 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
     }
     const next = loaded ?? createDefaultActiveTimer();
     set({ timer: next, hydrated: true });
-    if (directAndroid) await handlePhoneTimer();
+    if (directAndroid) {
+      if (!readPhoneTimer().status) writePhoneTimer(next);
+      else await handlePhoneTimer();
+    }
   },
 
   setConfig: async (partial) => {
@@ -175,13 +178,15 @@ async function handlePhoneTimer() {
   const store = useTimerStore.getState();
   if (!store.hydrated) return;
   const snapshot = readPhoneTimer();
+  // Consume the one-shot action with its snapshot, before another resume event can arrive.
+  const startNext = androidCommand('next') === 'yes';
   if (snapshot.status && Object.entries(snapshot).some(([key, value]) => store.timer[key as keyof ActiveTimerState] !== value)) {
     const timer = { ...store.timer, ...snapshot };
     useTimerStore.setState({ timer });
     // Native notification controls can change the clock while the WebView sleeps.
-    await persistTimer(timer);
+    await persistTimer(timer, false);
   }
-  if (androidCommand('next') === 'yes') {
+  if (startNext) {
     await store.completeAndLogSession();
     await store.start();
   }
