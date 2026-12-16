@@ -232,19 +232,6 @@
   color: var(--accent);
   margin-bottom: 0.8rem;
 }
-.nx-mode {
-  display: flex;
-  justify-content: center;
-  margin: 0.4rem 0;
-}
-.nx-mode > * {
-  font-size: 0.73rem;
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 30px;
-}
 .nx-compose {
   display: flex;
   align-items: center;
@@ -334,25 +321,12 @@
   touch-action: pan-y pinch-zoom;
 }
 
-/* JARVIS keeps cloud prompts separate from local actions. */
+/* JARVIS conversation and cloud history. */
 html[data-android] .nexus {
   backdrop-filter: none;
   background:
     radial-gradient(ellipse at 45% 26%, color-mix(in srgb, var(--nx-b) 13%, transparent), transparent 60%),
     var(--bg-canvas);
-}
-.nx-mode {
-  align-items: center;
-  gap: 1.2rem;
-  margin-bottom: 0.75rem;
-}
-.nx-mode .ja-open {
-  padding: 0.55rem 0.9rem;
-  border-radius: 2rem;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 700;
-  min-height: 42px;
 }
 .ja-top strong {
   margin-right: auto;
@@ -360,7 +334,6 @@ html[data-android] .nexus {
 }
 .ja-actions,
 .ja-bar,
-.ja-prompts,
 .ja-row {
   display: flex;
   align-items: center;
@@ -370,8 +343,7 @@ html[data-android] .nexus {
 .ja-bar :disabled {
   opacity: 0.45;
 }
-.ja-bar,
-.ja-prompts {
+.ja-bar {
   justify-content: center;
   flex-wrap: wrap;
 }
@@ -380,7 +352,7 @@ html[data-android] .nexus {
   gap: 0.35rem;
 }
 .ja-bar > *,
-.ja-prompts button,
+.ja-confirm button,
 .ja-return {
   display: inline-flex;
   align-items: center;
@@ -408,8 +380,43 @@ html[data-android] .nexus {
 .nexus [role='alert'] {
   color: var(--danger);
 }
-.ja-prompts {
-  margin: 1.8rem auto 1rem;
+.ja-feed .nx-prompts {
+  margin: clamp(1rem, 3.5dvh, 2rem) auto 1rem;
+}
+.ja-feed .nx-prompts button {
+  background: var(--film);
+  border: 1px solid var(--border-subtle);
+  padding: 0.8rem;
+}
+.ja-feed .nx-prompts button:hover { background: var(--accent-soft); }
+.ja-feed .nx-prompts svg { margin-bottom: 0.45rem; }
+.ja-feed .nx-link { margin: 0.4rem 0 0; }
+.ja-author { display: flex; align-items: center; gap: 0.4rem; }
+.ja-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.ja-confirm button { min-height: 44px; }
+.ja-confirm button:first-child:not(:only-child) {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+.ja-permission {
+  padding: 0.8rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  background: var(--film);
+  margin-bottom: 0.6rem;
+}
+.ja-permission .ja-confirm { justify-content: center; }
+.ja-route { color: var(--text-secondary); }
+@media (max-height: 620px) {
+  .ja-feed .nx-welcome .nexus-orb { display: none; }
+  .nexus .nx-wrap footer:has(.ja-permission) .ja-bar { display: none; }
+  .ja-feed .nx-prompts button { padding: 0.6rem; }
 }
 .ja-feed small {
   display: block;

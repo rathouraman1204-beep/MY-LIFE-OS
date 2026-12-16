@@ -1,13 +1,19 @@
 # JARVIS on the V2 preview
 
-The assistant opens in Device mode. Expense, task and timer commands stay local. A signed-in owner can choose **Open Cloud chat** to send a message to Groq. Chat cannot read Life OS records or execute actions.
+Open JARVIS from the header or swipe left. The same composer handles Life OS requests and general questions. Check the label before sending. JARVIS asks before enabling Groq for this session. Closing the assistant or starting a new chat resets that permission.
+
+- Ask “How much did I spend yesterday?”, then “And last month?”. Date filters use the profile time zone. This week starts on Monday. Comparisons use the current month so far and the full previous month.
+- Try “What tasks are pending?”, “How much leave is left?”, “How productive was I this week?” or “My salary”. Pay is estimated from recorded shifts. Savings show recorded income minus spending, excluding transfers and expected income.
+- Try “Add 150 for petrol”, “Task revise maths”, “Create project Portfolio” or “Start a 45-minute coding session”. Review the proposed change before saving. Saved records follow normal Life OS sync rules.
+
+Supported personal requests use local data, which may be incomplete before sync. Local answers are session-only. The cloud model has no direct database access and cannot initiate an action. Unrecognized questions can go to Groq after consent. Avoid typing credentials or private information in general questions. Dictation may use the browser’s speech service.
 
 ## Deployment
 
 1. Use the V2 Supabase project with the existing owner and session policies. Apply `0012_jarvis_free_trial.sql` after the V2 foundation migrations. Only the service role can reserve usage and settle replies.
-2. Set `GROQ_API_KEY` under Edge Function secrets. Keep it out of Vite, the APK and Git. Use a free Groq project. App limits cannot guarantee the price of a paid provider plan.
+2. Set `GROQ_API_KEY` under Edge Function secrets. The original V2 secret name `Groq_api_key` is also accepted. Keep it out of Vite, the APK and Git. Use a free Groq project. App limits cannot guarantee the price of a paid provider plan.
 3. Deploy `supabase/functions/jarvis/index.ts` with JWT verification enabled. The function also validates the session and the registered owner. Leave `GROQ_FREE_SEARCH_CONFIRMED` unset. Browser Search requires separate confirmation of cost and a test with the provider.
-4. In the signed-in preview, open Cloud chat, send a short non-sensitive prompt, resume it in Saved chats, verify the request in AI usage and delete the test chat. Test each model separately. A configured secret only indicates presence. A successful chat verifies provider access.
+4. In the signed-in preview, open JARVIS, send a short non-sensitive prompt, resume it in Saved chats, verify the request in AI usage and delete the test chat. Test each model separately. A configured secret only indicates presence. A successful chat verifies provider access.
 
 ## Data and limits
 

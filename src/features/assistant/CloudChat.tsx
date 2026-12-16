@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  ChevronLeft,
+  ChevronLeft, Mic, ArrowUpRight, Coins, Timer, CalendarCheck, Fuel, LockKeyhole,
   History,
   Plus,
   ArrowUp,
@@ -26,25 +26,55 @@ import {
   type Lookup,
 } from './jarvis';
 
+import { useNavigate } from 'react-router-dom';
+import { usePreferences } from '@/db/hooks';
+import { ExpenseForm } from '@/features/finance/QuickExpensePage';
+import { routeQuestion, type LocalReply } from './intents';
+import { answerLocal } from './personal';
+import { confirmAction } from './confirmAction';
+
+type Entry = Turn & Partial<LocalReply> & { local?: boolean };
+type Speech = {
+  start: () => void;
+  abort: () => void;
+  lang: string;
+  onresult: (e: { results: { transcript: string }[][] }) => void;
+  onerror: () => void;
+  onend: () => void;
+};
+const prompts = [
+  { label: 'Log 150 for fuel', icon: Fuel },
+  { label: 'Yesterday’s spending', icon: Coins },
+  { label: 'Start a 25 min timer', icon: Timer },
+  { label: 'My work & salary', icon: CalendarCheck },
+];
+
 type View = 'chat' | 'history' | 'usage';
 const name = (m?: string) => (m === models[1] ? '120B' : '20B');
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Please try again.');
-export function CloudChat({
+export function AssistantChat({
   owner,
-  device,
+  close,
   orb,
 }: {
-  owner: string;
-  device: () => void;
+  owner: string | null;
+  close: () => void;
   orb: React.ReactNode;
 }) {
+  const prefs = usePreferences();
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  const speech = useRef<Speech | null>(null);
+  const [allowCloud, setAllowCloud] = useState(false);
+  const [askCloud, setAskCloud] = useState(false);
+  const [listening, setListening] = useState(false);
   const [model, setModel] = useState<Model>(models[0]);
   const [lookup, setLookup] = useState<Lookup>('');
   const [view, setView] = useState<View>('chat');
   const [stats, setStats] = useState<Usage>();
   const [chats, setChats] = useState<Chat[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Entry[]>([]);
   const [pending, setPending] = useState<Turn | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,15 +85,52 @@ export function CloudChat({
   const follow = useRef(true);
   const current = stats?.models.find((r) => r.model === model);
   const disabled = stats && (!stats.ready || stats.paused);
+  const previous = turns.at(-1)?.topic;
+  const local = text.trim() ? routeQuestion(text, prefs.currency, previous) : null;
+  const external = !!text.trim() && !local;
   const warning = !!current && (current.requests >= 64 || current.tokens >= 128000);
+  const Recognition =
+    (
+      window as unknown as {
+        SpeechRecognition?: new () => Speech;
+        webkitSpeechRecognition?: new () => Speech;
+      }
+    ).SpeechRecognition ??
+    (window as unknown as { webkitSpeechRecognition?: new () => Speech }).webkitSpeechRecognition;
+  useEffect(() => () => speech.current?.abort(), []);
+  function listen() {
+    if (listening) {
+      speech.current?.abort();
+      return;
+    }
+    if (!Recognition) return;
+    const mic = new Recognition();
+    speech.current = mic;
+    mic.lang = 'en-IN';
+    mic.onresult = (e) => {
+      setAskCloud(false);
+      setText(e.results[0]?.[0]?.transcript ?? '');
+      input.current?.focus();
+    };
+    mic.onerror = () => setError('Voice input unavailable. Check microphone permissions or type instead.');
+    mic.onend = () => setListening(false);
+    try {
+      setError('');
+      mic.start();
+      setListening(true);
+    } catch {
+      setError('Could not start your microphone.');
+    }
+  }
   useEffect(() => {
+    if (!owner) return;
     let active = true;
     void usage()
       .then((s) => {
         if (active) setStats(s);
       })
       .catch(() => {
-        if (active) setError('Cannot check usage. Try Device if offline.');
+        if (active) setStats(undefined);
       });
     return () => {
       active = false;
@@ -88,27 +155,44 @@ export function CloudChat({
     }
   }
   function open(next: View) {
+    setAskCloud(false);
     if (busy) return;
     setView(next);
     setConfirm(undefined);
     setError('');
     follow.current = true;
-    if (next === 'history') void run(async () => setChats(await listChats(owner)));
-    if (next === 'usage') void run(async () => setStats(await usage()));
+    if (owner && next === 'history') void run(async () => setChats(await listChats(owner)));
+    if (owner && next === 'usage') void run(async () => setStats(await usage()));
   }
   function reset() {
+    setAllowCloud(false);
     setChatId(null);
     setTurns([]);
     setText('');
     setLookup('');
     open('chat');
   }
-  async function send() {
+  async function send(approved = false) {
     const question = text.trim();
-    if (!question || busy || disabled) return;
+    if (!question || busy || listening) return;
+    follow.current = true;
+    if (local) {
+      const reply = await answerLocal(local, prefs);
+      setTurns((old) => [...old, { question, ...reply, local: true }]);
+      setLookup('');
+      setText('');
+      return;
+    }
+    if (!owner) throw Error('Sign in for general questions. Personal tools still work here.');
+    if (!navigator.onLine) throw Error('Offline. Your spending, tasks and timers still work here.');
+    if (disabled) throw Error(stats?.paused ? 'Cloud AI is paused.' : 'Groq is not configured.');
+    if (!approved && !allowCloud) {
+      setAskCloud(true);
+      return;
+    }
+    setAskCloud(false);
     const abort = new AbortController();
     controller.current = abort;
-    follow.current = true;
     setPending({ question, answer: '' });
     setText('');
     let answer = '',
@@ -124,7 +208,10 @@ export function CloudChat({
           });
       });
       setChatId(result.chatId);
-      setTurns((old) => [...old, { question, ...result }]);
+      // A server reply cannot supply navigation targets or confirmation controls.
+      const { answer: reply, checkedAt, model: usedModel } = result;
+      const sources = result.sources?.filter(s => /^https:\/\//i.test(s.url));
+      setTurns((old) => [...old, { question, answer: reply, sources, checkedAt, model: usedModel }]);
       setLookup('');
     } catch (err) {
       setText(question);
@@ -139,14 +226,39 @@ export function CloudChat({
         .catch(() => undefined);
     }
   }
+  function finish(item: Entry, answer: string) {
+    setTurns(old => old.map(t => t === item ? { question: item.question, answer, local: true } : t));
+  }
+  function controls(item: Entry) {
+    const action = item.action;
+    if (!action) return null;
+    const cancel = <button type="button" disabled={busy} onClick={() => finish(item,'Cancelled.')}>Cancel</button>;
+    if (action.kind === 'expense') return (
+      <div className="expense-entry nx-expense">
+        <ExpenseForm draft={action.draft}
+          onSaved={() => finish(item,'Expense saved. You can review it in Transactions.')} />
+        <div className="ja-confirm">{cancel}</div>
+      </div>
+    );
+    return (
+      <div className="ja-confirm">
+        <button type="button" disabled={busy}
+          onClick={() => void run(async () => finish(item, await confirmAction(action,prefs.timezone)))}>
+          {action.kind === 'timer' ? 'Start focus' : action.kind === 'project' ? 'Create project' : 'Add task'}
+        </button>
+        {cancel}
+      </div>
+    );
+  }
   return (
     <>
       <header className="ja-top">
-        <button onClick={device} aria-label="Return to device commands">
+        <button onClick={close} aria-label="Close assistant">
           <ChevronLeft />
         </button>
         <strong>JARVIS</strong>
         <div className="ja-actions">
+          {owner && <>
           <button
             disabled={busy}
             aria-label="AI usage"
@@ -161,6 +273,7 @@ export function CloudChat({
           >
             <History size={18} />
           </button>
+          </>}
           <button disabled={busy} aria-label="New chat" onClick={reset}>
             <Plus size={20} />
           </button>
@@ -180,25 +293,28 @@ export function CloudChat({
               <div className="nx-welcome">
                 {orb}
                 <h1>Ask JARVIS</h1>
-                <p>English or Hinglish, your choice.</p>
-                <div className="ja-prompts">
-                  {['Plan my study breaks', 'Python loops Hinglish mein samjhao'].map((p) => (
-                    <button key={p} onClick={() => setText(p)}>
-                      {p}
+                <p>Check your day or ask a question.</p>
+                <div className="nx-prompts">
+                  {prompts.map(({ label, icon: Icon }) => (
+                    <button key={label} onClick={() => { setAskCloud(false); setText(label); input.current?.focus(); }}>
+                      <Icon size={18} />{label}
                     </button>
                   ))}
                 </div>
-                <small>
-                  Chat goes to Groq and is saved in your V2 account. Personal records stay separate. Use
-                  Device for actions.
-                </small>
+                <small>Personal answers stay in this session. General questions use Groq with your permission.</small>
               </div>
             )}
             {turns.map((turn, i) => (
               <article key={i}>
                 <div className="nx-ask">{turn.question}</div>
-                <div className="ja-author">JARVIS · {name(turn.model)}</div>
+                <div className="ja-author">{turn.local ? <><LockKeyhole size={12} /> LIFE OS · ON DEVICE</> : 'JARVIS · ' + name(turn.model)}</div>
                 <div className="ja-answer">{turn.answer}</div>
+                {turn.path && (
+                  <button className="nx-link" onClick={() => { close(); navigate(turn.path!); }}>
+                    {turn.label} <ArrowUpRight size={16} />
+                  </button>
+                )}
+                {i === turns.length - 1 && controls(turn)}
                 {!!turn.sources?.length && (
                   <div className="ja-sources">
                     {turn.sources.map((s) => (
@@ -222,10 +338,10 @@ export function CloudChat({
             )}
           </>
         )}
-        {view === 'history' && (
+        {owner && view === 'history' && (
           <section className="ja-section">
             <h2>Saved chats</h2>
-            <p>Latest 100 chats · Last 50 exchanges per chat</p>
+            <p>Latest 100 cloud chats · On-device replies stay in the current session.</p>
             {!busy && !chats.length && !error && <p>Your cloud chats will appear here.</p>}
             {chats.map((row) => (
               <div className="ja-row" key={row.id}>
@@ -241,6 +357,7 @@ export function CloudChat({
                           setChats((list) => list.filter((c) => c.id !== row.id));
                           setConfirm(undefined);
                           if (chatId === row.id) {
+                            setAllowCloud(false);
                             setChatId(null);
                             setTurns([]);
                             setText('');
@@ -263,6 +380,7 @@ export function CloudChat({
                         void run(async () => {
                           const past = await loadChat(owner, row.id);
                           setChatId(row.id);
+                          setAllowCloud(false);
                           setTurns(past);
                           setText('');
                           setLookup('');
@@ -309,28 +427,40 @@ export function CloudChat({
                 ? 'Web search is available for public questions.'
                 : 'Groq Browser Search is off until free API access is confirmed.'}
             </p>
-            <p>Chats use up to four prior exchanges. Lookups send only your current question.</p>
+            <p>Only cloud questions count. Groq gets up to four prior cloud exchanges. Lookups send only your current topic.</p>
           </section>
         )}
         {busy && view !== 'chat' && <p role="status">Updating…</p>}
       </div>
       <footer>
         {error && <p role="alert">{error}</p>}
-        {disabled && <p role="status">{stats.paused ? 'Cloud AI is paused.' : 'Groq is not configured.'}</p>}
+        {askCloud && external && owner && view === 'chat' && (
+          <div className="ja-permission">
+            <p>Allow general questions to go to Groq until you close JARVIS? Check the label above the keyboard before sending. Personal results stay out of Groq.</p>
+            <div className="ja-confirm">
+              <button disabled={busy || listening} onClick={() => {
+                setAllowCloud(true);
+                void run(() => send(true));
+              }}>Allow and send</button>
+              <button disabled={busy} onClick={() => setAskCloud(false)}>Cancel</button>
+            </div>
+          </div>
+        )}
+        {listening && <p role="status">Listening…</p>}
         {view !== 'chat' ? (
           <button className="ja-return" disabled={busy} onClick={() => open('chat')}>
             Back to chat
           </button>
         ) : (
           <>
-            {lookup && (
-              <p>
-                {lookup === 'wiki'
-                  ? 'Public topic only · Sent to Wikipedia and Groq'
-                  : 'Public question only · Sent to Groq Browser Search'}
+            {!!text.trim() && !pending && (
+              <p className="ja-route" role="status">
+                {local ? 'On device · Life OS' : !owner ? 'Sign in for general questions' :
+                  lookup === 'wiki' ? 'Public topic · Wikipedia and Groq' :
+                  lookup === 'web' ? 'Public question · Groq Browser Search' : 'Send to Groq · Saved in cloud history'}
               </p>
             )}
-            <div className="ja-bar">
+            {owner && <div className="ja-bar">
               <select
                 disabled={busy}
                 aria-label="Reasoning model"
@@ -342,7 +472,7 @@ export function CloudChat({
               </select>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !!local}
                 aria-pressed={lookup === 'wiki'}
                 onClick={() => setLookup(lookup === 'wiki' ? '' : 'wiki')}
               >
@@ -351,7 +481,7 @@ export function CloudChat({
               </button>
               {stats?.webEnabled && (
                 <button
-                  disabled={busy}
+                  disabled={busy || !!local}
                   aria-pressed={lookup === 'web'}
                   onClick={() => setLookup(lookup === 'web' ? '' : 'web')}
                 >
@@ -369,22 +499,30 @@ export function CloudChat({
                   {current.requests}/80
                 </button>
               )}
-            </div>
+            </div>}
             <form
               className="nx-compose"
               onSubmit={(e) => {
                 e.preventDefault();
-                void run(send);
+                if (!listening) void run(() => send());
               }}
             >
               <input
+                ref={input}
                 aria-label="Message JARVIS"
-                readOnly={!!pending}
-                placeholder={lookup === 'wiki' ? 'Public topic, e.g. Solar energy' : 'Ask anything…'}
+                readOnly={busy}
+                placeholder={lookup === 'wiki' ? 'Public Wikipedia topic…' : 'Ask JARVIS…'}
                 maxLength={lookup === 'wiki' ? 180 : 2000}
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => { setAskCloud(false); setText(e.target.value); }}
               />
+              {Recognition && !pending && (
+                <button type="button" onClick={listen} disabled={busy}
+                  title="Dictate using your browser’s speech service"
+                  aria-label="Dictate a message" aria-pressed={listening}>
+                  <Mic size={19} />
+                </button>
+              )}
               {pending ? (
                 <button
                   key="stop"
@@ -397,9 +535,9 @@ export function CloudChat({
               ) : (
                 <button
                   key="send"
-                  aria-label="Send to Groq"
+                  aria-label={external && owner ? 'Send to Groq' : 'Send message'}
                   type="submit"
-                  disabled={!text.trim() || busy || disabled}
+                  disabled={!text.trim() || busy || listening}
                 >
                   <ArrowUp size={20} />
                 </button>
