@@ -1,10 +1,11 @@
 import { needsLive, privateText, searchTopic } from '../../../supabase/functions/_shared/publicQuestions';
+import { formatMoney } from '@/lib/money';
 import { MoneyText } from '@/components/MoneyText';
-import { useState, useEffect, useRef } from 'react';
+import { Reply, ReplyTools } from './Reply';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import {
-  ChevronLeft, Mic, ArrowUpRight, Wallet, Timer, CalendarCheck, Fuel, LockKeyhole, ChevronRight,
+  ChevronLeft, Mic, ArrowUpRight, Wallet, Timer, CalendarCheck, Fuel, LockKeyhole, SlidersHorizontal, SquarePen, Search, MessageCircle, Sparkles,
   History,
-  Plus,
   ArrowUp,
   Trash2,
   Square,
@@ -28,7 +29,7 @@ import {
   type Lookup,
 } from './jarvis';
 
-import { formatMoney } from '@/lib/money';
+
 import { useNavigate } from 'react-router-dom';
 import { usePreferences } from '@/db/hooks';
 import { ExpenseForm } from '@/features/finance/QuickExpensePage';
@@ -73,8 +74,13 @@ export function AssistantChat({
 }) {
   const prefs = usePreferences();
   const navigate = useNavigate();
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const speech = useRef<Speech | null>(null);
+  const [tools, setTools] = useState(false);
+  const [filter, setFilter] = useState('');
+  const picker = useRef<HTMLDivElement>(null);
+  const modeButton = useRef<HTMLButtonElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [allowCloud, setAllowCloud] = useState(false);
   const [askCloud, setAskCloud] = useState(false);
   const [listening, setListening] = useState(false);
@@ -102,6 +108,32 @@ export function AssistantChat({
   const autoSearch = !lookup && external && !privateText(text) && needsLive(text);
   const mode: Lookup = autoSearch ? 'live' : lookup;
   const warning = !!current && (current.requests >= 64 || current.tokens >= 128000);
+  useEffect(()=>{ if (tools) picker.current?.querySelector('select')?.focus({preventScroll:true}); },[tools]);
+  const welcome = view === 'chat' && !turns.length && !pending;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const visibleChats = chats.filter(c => c.title.toLowerCase().includes(filter.trim().toLowerCase()));
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = field.scrollHeight + 'px';
+    if (follow.current && feed.current && !welcome && view === 'chat')
+      feed.current.scrollTop = feed.current.scrollHeight;
+  }, [text, view, welcome, askCloud]);
+  useEffect(() => {
+    if (!tools) return;
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !picker.current?.contains(event.target)
+        && !toggle.current?.contains(event.target) && !modeButton.current?.contains(event.target)) setTools(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+    };
+  }, [tools]);
   const Recognition =
     (
       window as unknown as {
@@ -152,7 +184,7 @@ export function AssistantChat({
   }, []);
   useEffect(() => {
     const el = feed.current;
-    if (el && follow.current && view === 'chat') el.scrollTop = el.scrollHeight;
+    if (el && follow.current) el.scrollTop = view === 'chat' && (turns.length || pending) ? el.scrollHeight : 0;
   }, [turns, pending, view, error]);
 
   async function run(fn: () => Promise<void>) {
@@ -170,14 +202,21 @@ export function AssistantChat({
   function open(next: View) {
     setAskCloud(false);
     if (busy) return;
+    if (next !== 'chat') speech.current?.abort();
+    setTools(false);
+    setFilter('');
     setView(next);
     setConfirm(undefined);
     setError('');
     follow.current = true;
-    if (owner && next === 'history') void run(async () => setChats(await listChats(owner)));
+    if (owner && next === 'history') {
+      setChats([]);
+      void run(async () => setChats(await listChats(owner)));
+    }
     if (owner && next === 'usage') void run(async () => setStats(await usage()));
   }
   function reset() {
+    speech.current?.abort();
     setAllowCloud(false);
     setChatId(null);
     setTurns([]);
@@ -201,6 +240,7 @@ export function AssistantChat({
   async function send(approved = false) {
     const question = text.trim();
     if (!question || busy || listening) return;
+    setTools(false);
     follow.current = true;
     if (local) {
       const reply = await answerLocal(local, prefs);
@@ -285,37 +325,30 @@ export function AssistantChat({
   return (
     <>
       <header className="ja-top">
-        <button onClick={close} aria-label="Close assistant">
-          <ChevronLeft />
+        <button onClick={view === 'chat' ? close : () => open('chat')} disabled={view !== 'chat' && busy}
+          data-close-panel={view !== 'chat' ? '' : undefined}
+          aria-label={view === 'chat' ? 'Close assistant' : 'Back to chat'}>
+          <ChevronLeft size={21}/>
         </button>
         <strong>JARVIS</strong>
         <div className="ja-actions">
           {owner && <>
-          <button
-            disabled={busy}
-            className={warning ? 'ja-warn' : undefined}
-            aria-label="AI usage"
-            aria-pressed={view === 'usage'}
-            onClick={() => open(view === 'usage' ? 'chat' : 'usage')}
-          >
-            <Gauge size={18} />
-          </button>
-          <button
-            disabled={busy}
-            aria-label="Saved chats"
-            aria-pressed={view === 'history'}
-            onClick={() => open(view === 'history' ? 'chat' : 'history')}
-          >
-            <History size={18} />
-          </button>
+            <button disabled={busy} className={warning ? 'ja-warn' : ''} title="AI usage" aria-label="AI usage"
+              aria-pressed={view==='usage'} onClick={()=>open(view==='usage'?'chat':'usage')}>
+              <Gauge size={19}/><span>Usage</span>
+            </button>
+            <button disabled={busy} title="Saved chats" aria-label="Saved chats"
+              aria-pressed={view==='history'} onClick={()=>open(view==='history'?'chat':'history')}>
+              <History size={19}/><span>History</span>
+            </button>
           </>}
-          <button disabled={busy} aria-label="New chat" onClick={reset}>
-            <Plus size={20} />
+          <button disabled={busy} title="New chat" aria-label="New chat" onClick={reset}>
+            <SquarePen size={18}/><span>New chat</span>
           </button>
         </div>
       </header>
       <div
-        className="nx-feed ja-feed"
+        className="nx-feed ja-feed" data-view={view}
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -324,18 +357,16 @@ export function AssistantChat({
       >
         {view === 'chat' && (
           <>
-            {!turns.length && !pending && (
+            {welcome && (
               <div className="nx-welcome">
-                <div className="ja-aura">{orb}</div>
-                <h1>Hi, {prefs.profileName.trim().split(/\s+/)[0] || 'there'}.</h1>
+                {orb}
+                <h1>{greeting}, <em>{prefs.profileName.trim().split(/\s+/)[0] || 'there'}.</em></h1>
                 <p>What’s on your mind?</p>
-                <div className="ja-shortcuts" aria-label="Quick actions">
+                <div className="ja-shortcuts" role="group" aria-label="Quick actions">
                   {prompts.map(({ label, question, icon: Icon }) => (
                     <button key={label} type="button" disabled={busy || listening}
                       onClick={() => askDevice(question)}>
-                      <span className="ja-icon"><Icon size={18} /></span>
-                      <span>{label}{Icon === Fuel && <small><MoneyText value={formatMoney(15000, prefs.currency)} /> · Review first</small>}</span>
-                      <ChevronRight size={16} />
+                      <Icon size={17} />{label}{Icon === Fuel && <span><MoneyText value={formatMoney(15000,prefs.currency)} /></span>}
                     </button>
                   ))}
                 </div>
@@ -344,7 +375,11 @@ export function AssistantChat({
             {turns.map((turn, i) => (
               <article key={i}>
                 <div className="nx-ask">{turn.question}</div>
-                <div className="ja-author">{turn.local ? <><LockKeyhole size={12} /> On device</> : turn.sources?.length ? <><Globe2 size={13} /> JARVIS · Sources</> : 'JARVIS · ' + name(turn.model)}</div>
+                <div className="ja-author">
+                  <span className="j-mark"><Sparkles size={15}/></span> Jarvis
+                  {turn.local ? <small><LockKeyhole size={12}/> On device</small> :
+                    turn.sources?.length ? <small><Globe2 size={12}/> Sources</small> : null}
+                </div>
                 {turn.spending ? (
                   <section className="ja-spend" aria-label="Spending summary">
                     <div>
@@ -369,7 +404,7 @@ export function AssistantChat({
                       </div>
                     }
                   </section>
-                ) : <div className="ja-answer">{turn.answer}</div>}
+                ) : turn.local ? <div className="ja-answer">{turn.answer}</div> : <Reply text={turn.answer}/>}
                 {turn.path && (
                   <button className="nx-link" onClick={() => { close(); navigate(turn.path!); }}>
                     {turn.label} <ArrowUpRight size={16} />
@@ -386,14 +421,15 @@ export function AssistantChat({
                     {turn.checkedAt && <small>Checked {new Date(turn.checkedAt).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' })}</small>}
                   </div>
                 )}
+                {!turn.local && <ReplyTools text={turn.answer}/>}
               </article>
             ))}
             {pending && (
               <article>
                 <div className="nx-ask">{pending.question}</div>
-                <div className="ja-author">JARVIS · {name(model)}</div>
+                <div className="ja-author"><span className="j-mark"><Sparkles size={15}/></span> Jarvis</div>
                 <div className="ja-answer">
-                  {pending.answer || <span role="status">{searching ? 'Checking sources…' : 'Thinking…'}</span>}
+                  {pending.answer || <span className="j-busy" role="status">{searching ? 'Checking sources…' : 'Thinking…'}</span>}
                 </div>
               </article>
             )}
@@ -402,9 +438,14 @@ export function AssistantChat({
         {owner && view === 'history' && (
           <section className="ja-section">
             <h2>Saved chats</h2>
-            <p>Latest 100 cloud chats · On-device replies stay in the current session.</p>
+            <p>Your last 100 cloud conversations. Personal replies stay on this device.</p>
+            <label className="j-filter"><Search size={18}/>
+              <input type="search" placeholder="Search conversations" aria-label="Search conversations" value={filter}
+                onChange={e=>{ setFilter(e.target.value); setConfirm(undefined); }} />
+            </label>
+            {!busy && !!chats.length && !visibleChats.length && <p>No chats match this search.</p>}
             {!busy && !chats.length && !error && <p>Your cloud chats will appear here.</p>}
-            {chats.map((row) => (
+            {visibleChats.map((row) => (
               <div className="ja-row" key={row.id}>
                 {confirm === row.id ? (
                   <>
@@ -450,7 +491,7 @@ export function AssistantChat({
                         })
                       }
                     >
-                      {row.title}
+                      <MessageCircle size={18}/><span>{row.title}</span>
                       <small>{new Date(row.updated_at).toLocaleDateString()}</small>
                     </button>
                     <button
@@ -469,14 +510,14 @@ export function AssistantChat({
         {view === 'usage' && (
           <section className="ja-section">
             <h2>AI usage</h2>
-            <p>Last 24 hours · Life OS trial caps</p>
+            <p>Last 24 hours · Free plan</p>
             {stats?.models.map((m) => (
               <div className="ja-meter" key={m.model}>
-                <strong>GPT-OSS {name(m.model)}</strong>
+                <strong>{m.model === models[0] ? 'Everyday' : 'Advanced'} <small>GPT-OSS {name(m.model)}</small></strong>
                 <p>{m.requests} / 80 requests</p>
-                <progress max={80} value={m.requests} />
+                <progress aria-label="Requests" max={80} value={m.requests} />
                 <p>{m.tokens.toLocaleString()} / 160,000 tokens</p>
-                <progress max={160000} value={m.tokens} />
+                <progress aria-label="Tokens" max={160000} value={m.tokens} />
               </div>
             ))}
             <small>
@@ -489,8 +530,9 @@ export function AssistantChat({
         )}
         {busy && view !== 'chat' && <p role="status">Updating…</p>}
       </div>
-      <footer className="ja-footer">
-        {error && <p role="alert">{error}</p>}
+      <footer className="ja-footer" hidden={view !== 'chat' && !error}>
+        {error && <div className="j-error" role="alert"><span>{error}</span>
+          <button type="button" aria-label="Dismiss error" onClick={()=>setError('')}><X size={16}/></button></div>}
         {askCloud && external && owner && view === 'chat' && (
           <div className="ja-permission">
             <p>{mode
@@ -506,92 +548,69 @@ export function AssistantChat({
           </div>
         )}
         {listening && <p role="status">Listening…</p>}
-        {view !== 'chat' ? (
-          <button className="ja-return" disabled={busy} onClick={() => open('chat')}>
-            Back to chat
-          </button>
-        ) : (
-          <>
-            {!!text.trim() && !pending && (
-              <p className="ja-route" role="status">
-                {local ? 'On device · Life OS' : !owner ? 'Sign in for general questions' :
-                  lookup === 'wiki' ? 'Public topic · Wiki' :
-                  autoSearch ? 'Automatic web check · This question only' : mode ? 'Check public sources · This question only' : 'Send to Groq · Saved in cloud history'}
-              </p>
-            )}
-            {owner && <div className="ja-bar">
-              <select
-                disabled={busy}
-                aria-label="Reasoning model"
-                value={model}
-                onChange={(e) => setModel(e.target.value as Model)}
-              >
-                <option value={models[0]}>Everyday · 20B</option>
-                <option value={models[1]}>Advanced · 120B</option>
-              </select>
-              <button
-                type="button"
-                disabled={busy || !!local}
-                aria-pressed={lookup === 'wiki'}
-                onClick={() => { setAskCloud(false); setLookup(lookup === 'wiki' ? '' : 'wiki'); }}
-              >
-                <BookOpen size={15} />
-                Wiki
-              </button>
-              <button type="button" disabled={busy || !!local} aria-pressed={!local && lookup === 'live'}
-                onClick={() => { setAskCloud(false); setLookup(lookup === 'live' ? '' : 'live'); }}>
-                <Globe2 size={15} /> Web
-              </button>
-              {current && warning && (
-                <button className="ja-warn" disabled={busy} onClick={() => open('usage')}>
-                  Check limit
-                </button>
-              )}
-            </div>}
-            <form
-              className="nx-compose"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!listening) void run(() => send());
+        {view === 'chat' && (
+          <form className="nx-compose" onSubmit={e=>{
+            e.preventDefault();
+            if (!listening) void run(()=>send());
+          }}>
+            <textarea ref={input} rows={1} aria-label="Message JARVIS"
+              readOnly={busy} placeholder={lookup==='wiki' ? 'Look up a Wikipedia topic…' :
+                lookup === 'live' ? 'Search public sources…' : 'Ask Jarvis anything…'}
+              maxLength={2000} value={text}
+              onKeyDown={e=>{
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing &&
+                    !window.matchMedia('(pointer: coarse)').matches) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
               }}
-            >
-              <input
-                ref={input}
-                aria-label="Message JARVIS"
-                readOnly={busy}
-                placeholder={lookup === 'wiki' ? 'Public Wikipedia topic…' : 'Message JARVIS…'}
-                maxLength={2000}
-                value={text}
-                onChange={(e) => { setAskCloud(false); setText(e.target.value); }}
-              />
-              {Recognition && !pending && (
-                <button type="button" onClick={listen} disabled={busy}
-                  title="Dictate using your browser’s speech service"
-                  aria-label="Dictate a message" aria-pressed={listening}>
-                  <Mic size={19} />
+              onChange={e=>{setAskCloud(false); setError(''); setText(e.target.value);}} />
+            <div className="j-controls">
+              {owner && <button ref={toggle} type="button" title="Chat tools" aria-label="Chat tools"
+                aria-expanded={tools} disabled={busy || listening} onClick={()=>setTools(!tools)}>
+                <SlidersHorizontal size={18}/>
+              </button>}
+              {owner && !local && <button ref={modeButton} className="j-mode" type="button" disabled={busy}
+                aria-label={lookup ? 'Clear search mode' : 'Select mode'}
+                title={lookup ? 'Clear search mode' : 'Select mode'}
+                onClick={()=>{ if (lookup) {setLookup('');setAskCloud(false);} else setTools(!tools); }}>
+                {mode ? mode==='wiki' ? <BookOpen size={15}/> : <Globe2 size={15}/> : null}
+                {mode ? mode==='wiki' ? 'Wiki' : 'Web' : model===models[0] ? 'Everyday' : 'Advanced'}
+                {lookup && <X size={13}/>}
+              </button>}
+              {local && <span className="j-mode"><LockKeyhole size={13}/> On device</span>}
+              {!local && !owner && <span className="j-mode">Device only</span>}
+              <div className="j-space"/>
+              {Recognition && !pending && <button type="button" onClick={listen} disabled={busy}
+                title="Dictate using your browser’s speech service" aria-label="Dictate a message" aria-pressed={listening}>
+                <Mic size={20}/>
+              </button>}
+              {pending ? <button className="j-submit" type="button" aria-label="Stop response" onClick={()=>controller.current?.abort()}>
+                <Square size={16} fill="currentColor"/>
+              </button> : <button className="j-submit" aria-label={external && owner ? mode ? 'Review public search' : 'Send to Groq' : 'Send message'}
+                type="submit" disabled={!text.trim() || busy || listening}>
+                <ArrowUp size={21} strokeWidth={2.3}/>
+              </button>}
+            </div>
+            {owner && tools && <div className="j-tools" ref={picker} role="group" aria-label="Chat options">
+              <div><strong>Chat tools</strong><button type="button" data-close-panel aria-label="Close tools"
+                onClick={()=>{setTools(false);toggle.current?.focus();}}><X size={17}/></button></div>
+              <label>Model
+                <select aria-label="Reasoning model" value={model}
+                  onChange={e=>setModel(e.target.value as Model)}>
+                  <option value={models[0]}>Everyday · 20B</option>
+                  <option value={models[1]}>Advanced · 120B</option>
+                </select>
+              </label>
+              <p>{local ? 'Personal requests stay on this device.' : 'Search this question only'}</p>
+              {([['live','Web',Globe2],['wiki','Wiki',BookOpen]] as const).map(([key,label,Icon])=>(
+                <button key={key} type="button" aria-pressed={!local && lookup===key} disabled={!!local}
+                  onClick={()=>{setAskCloud(false);setLookup(lookup===key?'':key);setTools(false);input.current?.focus();}}>
+                  <Icon size={17}/>{label}{lookup===key && <Check size={16}/>}
                 </button>
-              )}
-              {pending ? (
-                <button
-                  key="stop"
-                  type="button"
-                  aria-label="Stop response"
-                  onClick={() => controller.current?.abort()}
-                >
-                  <Square size={17} />
-                </button>
-              ) : (
-                <button
-                  key="send"
-                  aria-label={external && owner ? mode ? 'Review public search' : 'Send to Groq' : 'Send message'}
-                  type="submit"
-                  disabled={!text.trim() || busy || listening}
-                >
-                  <ArrowUp size={20} />
-                </button>
-              )}
-            </form>
-          </>
+              ))}
+            </div>}
+          </form>
         )}
       </footer>
     </>
