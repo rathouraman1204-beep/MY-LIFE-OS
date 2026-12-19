@@ -1,6 +1,6 @@
 import { getSupabaseClient } from '@/sync/supabaseClient';
 
-export const models = ['gpt-6-luna'] as const;
+export const models = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'] as const;
 export type Model = (typeof models)[number];
 export type Lookup = '' | 'wiki' | 'live' | 'web';
 export type Usage = {
@@ -24,7 +24,7 @@ const client = () => {
 };
 
 async function call<T>(body: Record<string, unknown>, signal?: AbortSignal) {
-  const { data, error } = await client().functions.invoke<T>('jarvis-openai', { body, signal });
+  const { data, error } = await client().functions.invoke<T>('jarvis', { body, signal });
   if (error || !data) {
     const detail = await error?.context?.json?.().catch(() => null);
     throw Error(

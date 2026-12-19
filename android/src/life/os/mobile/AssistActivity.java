@@ -116,7 +116,7 @@ public final class AssistActivity extends Activity {
     draft.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1800)});
     panel.addView(draft);
-    TextView privacy = label("Your phone transcribes speech. Simple expenses save immediately with Undo. General questions go to OpenAI.",12);
+    TextView privacy = label("Your phone transcribes speech. Simple expenses save immediately with Undo. General questions go to Groq. Web searches use public sources.",12);
     privacy.setTextColor(0xffc0bfd6);
     privacy.setPadding(0,dp(10),0,dp(17));
     panel.addView(privacy);

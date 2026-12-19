@@ -1,3 +1,4 @@
+import { privateText } from '../../../supabase/functions/_shared/publicQuestions';
 import { readExpense, type ExpenseDraft } from '@/features/finance/expenseText';
 
 export type Topic = 'spend' | 'savings' | 'work' | 'leave' | 'study' | 'tasks' | 'review';
@@ -56,6 +57,11 @@ export function routeQuestion(raw: string, currency: string, previous?: Topic): 
     if (minutes < 5 || minutes > 180) return hint('Choose a focus length from 5 to 180 minutes.');
     return review('Start a ' + minutes + '-minute focus session?', { kind: 'timer', minutes });
   }
+
+  // A public pump price question is different from the owner's fuel spending.
+  if (!privateText(line) && !/\b(?:add|log|record|spent|paid|spend|kharcha)\b|₹|खर्च/.test(line)
+      && /\b(?:petrol|diesel|fuel)\b|पेट्रोल/.test(line)
+      && /\b(?:rate|price|prices|cost|daam)\b|कीमत/.test(line)) return null;
 
   // Keep advice and tutorials distinct from queries about logged activity.
   if (/^(?:plan my study breaks|how does .+ work|explain |teach me |how (?:can i|to) (?:improve|learn|study|focus))/.test(line)

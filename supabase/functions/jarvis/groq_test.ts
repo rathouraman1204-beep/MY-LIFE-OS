@@ -113,6 +113,13 @@ Deno.test(
         if (path.endsWith('/chat/completions')) {
           check(req.headers.get('Authorization') === 'Bearer mock-server-secret');
           const body = await req.json();
+          if (body.tools) {
+            check(body.tools.length===1 && body.tools[0].type==='browser_search' && body.tool_choice==='required');
+            check(body.stream===false && body.messages.length===2 && body.messages[1].content==='Jensen Huang this week');
+            return Response.json({ choices:[{finish_reason:'stop',message:{content:'A recent announcement.',executed_tools:[
+              {type:'browser_search', browser_results:[{url:'https://example.org/article',title:'News article'}]}
+            ]}}], usage:{prompt_tokens:2050,completion_tokens:240} });
+          }
           check(!body.tools && body.stream && body.messages.length === 2 && body.model === models[0]);
           if (provider !== 200)
             return new Response('raw-provider-error', { status: provider, headers: { 'retry-after': '12' } });
@@ -174,6 +181,12 @@ Deno.test(
         const reply=await res.text();
         check(reply.includes('Alex D. Sample is the current President'),reply);
       }
+      Deno.env.delete('GROQ_FREE_SEARCH_CONFIRMED');
+      check((await send({prompt:'Search for my salary',lookup:'web'})).status===400);
+      const web = await send({prompt:'Jensen Huang this week',lookup:'web',chatId:id});
+      const webResult=await web.text();
+      check(webResult.includes('A recent announcement.') && webResult.includes('https://example.org/article'),webResult);
+      check(saved.at(-1)?.p_input===2050 && saved.at(-1)?.p_output===240);
     } finally {
       globalThis.fetch = original;
       for (const [key, value] of previous)
@@ -304,4 +317,24 @@ Deno.test('Named publication windows exclude recent but out-of-range reports', (
     .join('');
   const hits = headlines(items, now, dates.term, dates.start, dates.end);
   check(hits.length === 1 && hits[0].date.startsWith('2026-11-30'));
+});
+
+Deno.test('Groq browser pages take priority over snippets and unsafe or repeated URLs are excluded', async()=>{
+  const msg = {
+    executed_tools: [
+      {browser_results:[{url:'https://www.example.org/report',title:'Primary report',content:'untrusted'}]},
+      {browser_results:[{url:'https://www.example.org/report'},{url:'javascript:alert(0)'},{url:'https://user:pass@example.org'}]},
+      {search_results:{results:[{url:'https://example.org/secondary',title:'Secondary'}]}}
+    ],
+    content: 'The current report confirms it 【2†L119-L124】.',
+    reasoning: 'hidden'
+  };
+  const answer = await readReply(Response.json({choices:[{finish_reason:'stop',message:msg}],usage:{prompt_tokens:1520,completion_tokens:40}}),true,()=>{});
+  check(answer.sources.length===2 && answer.sources[0].title==='Primary report');
+  check(answer.answer==='The current report confirms it.' && answer.input===1520);
+  check(!JSON.stringify(answer).includes('hidden') && !JSON.stringify(answer).includes('untrusted'));
+  let rejected=false;
+  try {await readReply(Response.json({choices:[{finish_reason:'stop',message:{content:'I checked the web.'}}]}),true,()=>{});}
+  catch{rejected=true;}
+  check(rejected);
 });

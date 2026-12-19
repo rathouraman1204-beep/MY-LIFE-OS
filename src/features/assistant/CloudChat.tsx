@@ -1,5 +1,5 @@
 import { androidCommand, directAndroid } from '@/lib/androidTimers';
-import { needsLive, privateText, searchTopic } from '../../../supabase/functions/_shared/publicQuestions';
+import { publicSearchMode, privateText, searchTopic } from '../../../supabase/functions/_shared/publicQuestions';
 import { formatMoney } from '@/lib/money';
 import { MoneyText } from '@/components/MoneyText';
 import { Reply, ReplyTools } from './Reply';
@@ -38,7 +38,7 @@ import { answerLocal } from './personal';
 import { saveVoiceExpense, undoVoiceExpense, type Receipt } from '../finance/voiceExpense';
 import { confirmAction } from './confirmAction';
 
-type Entry = Turn & Partial<LocalReply> & { local?: boolean; receipt?: Receipt; speak?: boolean };
+type Entry = Turn & Partial<LocalReply> & { local?: boolean; receipt?: Receipt; speak?: boolean; spokenText?: string };
 type Speech = {
   start: () => void;
   abort: () => void;
@@ -82,7 +82,8 @@ export function AssistantChat({
   const modeButton = useRef<HTMLButtonElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const [listening, setListening] = useState(false);
-  const model = models[0];
+  const [model,setModel] = useState<(typeof models)[number]>(models[0]);
+  const [failedTopic,setFailedTopic] = useState('');
   const [lookup, setLookup] = useState<Lookup>('');
   const [searching, setSearching] = useState(false);
   const [view, setView] = useState<View>('chat');
@@ -103,8 +104,7 @@ export function AssistantChat({
   const previous = turns.at(-1)?.topic;
   const local = text.trim() ? routeQuestion(text, prefs.currency, previous) : null;
   const external = !!text.trim() && !local;
-  const autoSearch = !lookup && external && !privateText(text) && needsLive(text);
-  const mode: Lookup = autoSearch ? 'live' : lookup;
+  const mode: Lookup = lookup || (external ? publicSearchMode(text) : '');
   const warning = !!current && (current.requests >= 64 || current.tokens >= 128000);
   useEffect(()=>{ if (tools) picker.current?.querySelector('button')?.focus({preventScroll:true}); },[tools]);
   const welcome = view === 'chat' && !turns.length && !pending;
@@ -191,6 +191,7 @@ export function AssistantChat({
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
+    setFailedTopic('');
     setBusy(true);
     setError('');
     try {
@@ -289,13 +290,16 @@ export function AssistantChat({
     const request = routeQuestion(question, prefs.currency, previous);
     if (request) {
       const reply = await answerLocal(request, prefs);
-      if (spoken && reply.action?.kind === 'expense') {
+      if (reply.action?.kind === 'expense') {
         const draft = reply.action.draft;
         const receipt = await saveVoiceExpense(question, draft);
         if (receipt) {
-          androidCommand('expense_saved');
+          setText('');
+          setLookup('');
+          if (spoken) androidCommand('expense_saved');
           const answer = 'Added ₹' + draft.amount + ' for ' + draft.category.toLowerCase() + ' · ' + receipt.account;
-          setTurns(old => [...old, { question, answer, receipt, local:true, speak:true }]);
+          const spokenText = 'Sir, added ' + draft.amount + ' rupees for ' + draft.category.toLowerCase() + '.';
+          setTurns(old => [...old, { question, answer, receipt, spokenText, local:true, speak:spoken }]);
           return;
         }
       }
@@ -310,8 +314,8 @@ export function AssistantChat({
     if (!navigator.onLine) throw Error('Offline. Your spending, tasks and timers still work here.');
     if (spoken && (privateText(question) || /(?:\b(?:add|log|pay|transfer|delete|send|record|note)\b|₹|जोड़|ऐड|खर्च)/i.test(question)))
       throw Error('Kept on this device. Check your words before sending.');
-    if (disabled) throw Error(stats?.paused ? 'Cloud AI is paused.' : 'Set OPENAI_API_KEY in your V2 server secrets to enable GPT‑6.');
-    const mode = (!spoken && lookup) || (!privateText(question) && needsLive(question) ? 'live' : '');
+    if (disabled) throw Error(stats?.paused ? 'Cloud AI is paused.' : 'Groq is unavailable. Check the V2 server configuration.');
+    const mode = lookup || publicSearchMode(question);
     if (mode && (privateText(question) || question.length > 180))
       throw Error('Use a short public topic without personal details or links.');
     if (mode && !searchTopic(question))
@@ -340,6 +344,7 @@ export function AssistantChat({
       setTurns((old) => [...old, { question, answer: reply, sources, checkedAt, model: usedModel, speak: spoken }]);
       setLookup('');
     } catch (err) {
+      if (mode && !abort.signal.aborted) setFailedTopic(searchTopic(question));
       setText(question);
       throw Error(abort.signal.aborted ? 'Stopped. Check saved chats before resending.' : message(err));
     } finally {
@@ -485,7 +490,7 @@ export function AssistantChat({
                     {turn.checkedAt && <small>Checked {new Date(turn.checkedAt).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' })}</small>}
                   </div>
                 )}
-                {(!turn.local || (directAndroid && !turn.action)) && <ReplyTools text={turn.answer} autoRead={turn.speak && i===turns.length-1} onRead={()=>setTurns(old=>old.map(t=>t===turn ? {...t,speak:false} : t))}/>}
+                {(!turn.local || (directAndroid && !turn.action)) && <ReplyTools text={turn.answer} spokenText={turn.spokenText} autoRead={turn.speak && i===turns.length-1} onRead={()=>setTurns(old=>old.map(t=>t===turn ? {...t,speak:false} : t))}/>}
               </article>
             ))}
             {pending && (
@@ -572,10 +577,10 @@ export function AssistantChat({
         {view === 'usage' && (
           <section className="ja-section">
             <h2>AI usage</h2>
-            <p>Last 24 hours · OpenAI API</p>
+            <p>Last 24 hours · Groq</p>
             {stats?.models.map((m) => (
               <div className="ja-meter" key={m.model}>
-                <strong>GPT-6 Luna</strong>
+                <strong>GPT-OSS {m.model === models[0] ? '120B' : '20B'}</strong>
                 <p>{m.requests} / 80 requests</p>
                 <progress aria-label="Requests" max={80} value={m.requests} />
                 <p>{m.tokens.toLocaleString()} / 160,000 tokens</p>
@@ -583,16 +588,17 @@ export function AssistantChat({
               </div>
             ))}
             <small>
-              Counts include attempts and token reservations. OpenAI charges for API usage. Device commands are free.
+              Counts include attempts and token reservations. Groq project limits also apply. Device commands are free.
             </small>
-            <p>Web checks public sources for current questions. Wiki looks up encyclopedia topics. Dedicated live feeds cover current weather, news and exchange rates. Stock and sports news may lag live prices and scores.</p>
-            <p>Only cloud questions count. OpenAI gets up to four prior cloud exchanges. Lookups send only your current topic.</p>
+            <p>Web uses Groq Browser Search for public questions. Wiki looks up encyclopedia topics. Dedicated feeds cover current weather and exchange rates. Stock and sports news may lag live prices and scores.</p>
+            <p>Only cloud questions count. Groq gets up to four prior cloud exchanges. Lookups send only your current topic.</p>
           </section>
         )}
         {busy && view !== 'chat' && <p role="status">Updating…</p>}
       </div>
       <footer className="ja-footer" hidden={view !== 'chat' && !error}>
-        {error && <div className="j-error" role="alert"><span>{error}</span>
+        {error && <div className="j-error" role="alert"><span>{error}{failedTopic && <a className="nx-link" target="_blank" rel="noopener noreferrer"
+            href={'https://www.google.com/search?q='+encodeURIComponent(failedTopic)}>Open in browser <ArrowUpRight size={14}/></a>}</span>
           <button type="button" aria-label="Dismiss error" onClick={()=>setError('')}><X size={16}/></button></div>}
         {incoming && view === 'chat' && <div className="ja-permission">
           <p>Replace the current draft with “{incoming}”?</p>
@@ -609,7 +615,7 @@ export function AssistantChat({
           }}>
             <textarea ref={input} rows={1} aria-label="Message JARVIS"
               readOnly={busy} placeholder={lookup==='wiki' ? 'Look up a Wikipedia topic…' :
-                lookup === 'live' ? 'Search public sources…' : 'Ask Jarvis anything…'}
+                lookup === 'web' ? 'Search the web…' : 'Ask Jarvis anything…'}
               maxLength={2000} value={text}
               onKeyDown={e=>{
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing &&
@@ -629,8 +635,12 @@ export function AssistantChat({
                 title={lookup ? 'Clear search mode' : 'Select mode'}
                 onClick={()=>{ if (lookup) {setLookup('');} else setTools(!tools); }}>
                 {mode ? mode==='wiki' ? <BookOpen size={15}/> : <Globe2 size={15}/> : null}
-                {mode ? mode==='wiki' ? 'Wiki' : 'Web' : 'GPT-6'}
+                {mode ? mode==='wiki' ? 'Wiki' : 'Web' : model === models[0] ? '120B' : '20B'}
                 {lookup && <X size={13}/>}
+              </button>}
+              {owner && !local && !mode && <button type="button" title="Search the web" aria-label="Search the web"
+                disabled={busy} onClick={()=>{setTools(false); setLookup('web'); input.current?.focus();}}>
+                <Globe2 size={18}/>
               </button>}
               {local && <span className="j-mode"><LockKeyhole size={13}/> On device</span>}
               {!local && !owner && <span className="j-mode">Device only</span>}
@@ -641,7 +651,7 @@ export function AssistantChat({
               </button>}
               {pending ? <button className="j-submit" type="button" aria-label="Stop response" onClick={()=>controller.current?.abort()}>
                 <Square size={16} fill="currentColor"/>
-              </button> : <button className="j-submit" aria-label={external && owner ? mode ? 'Search public sources' : 'Send to OpenAI' : 'Send message'}
+              </button> : <button className="j-submit" aria-label={external && owner ? mode ? 'Search public sources' : 'Send to Groq' : 'Send message'}
                 type="submit" disabled={!text.trim() || busy || listening || !!incoming}>
                 <ArrowUp size={21} strokeWidth={2.3}/>
               </button>}
@@ -649,12 +659,18 @@ export function AssistantChat({
             {owner && tools && <div className="j-tools" ref={picker} role="group" aria-label="Chat options">
               <div><strong>Chat tools</strong><button type="button" data-close-panel aria-label="Close tools"
                 onClick={()=>{setTools(false);toggle.current?.focus();}}><X size={17}/></button></div>
-              <p>GPT-6 Luna · OpenAI<br/>Cloud messages are saved to your account. Web and Wiki share only your current topic.</p>
+              <label>Groq
+                <select aria-label="Groq model" value={model} onChange={event=>setModel(event.target.value as typeof model)}>
+                  <option value={models[0]}>GPT-OSS 120B</option>
+                  <option value={models[1]}>GPT-OSS 20B</option>
+                </select>
+              </label>
+              <p>Cloud chats are saved to your account. Web and Wiki use only the current question.</p>
               {directAndroid && <button type="button" onClick={()=>{setTools(false); androidCommand('assistant_settings');}}>
                 <Mic size={17}/> Android assistant settings
               </button>}
               <p>{local ? 'Personal requests stay on this device.' : 'Search this question only'}</p>
-              {([['live','Web',Globe2],['wiki','Wiki',BookOpen]] as const).map(([key,label,Icon])=>(
+              {([['web','Web',Globe2],['wiki','Wiki',BookOpen]] as const).map(([key,label,Icon])=>(
                 <button key={key} type="button" aria-pressed={!local && lookup===key} disabled={!!local}
                   onClick={()=>{setLookup(lookup===key?'':key);setTools(false);input.current?.focus();}}>
                   <Icon size={17}/>{label}{lookup===key && <Check size={16}/>}

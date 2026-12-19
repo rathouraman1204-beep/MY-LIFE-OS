@@ -29,7 +29,7 @@ export function prepare(prompt: string, history: Message[], lookup: string, refe
       ? 'Life OS already searched for the user. Answer the underlying question from the retrieved evidence. Do not attribute the sources to the user or discuss your browsing capabilities.'
       : '',
     lookup === 'web'
-      ? 'Check current sources with browser search. If evidence is missing, say so.'
+      ? 'Search the web now. Open relevant pages, prefer primary sources, check dates and verify the premise. Try a simpler query when spelling is unclear. Explain the answer briefly with citations. If evidence is missing, say exactly what you could not verify.'
       : lookup === 'live'
         ? 'Use only the supplied sources. Distinguish headlines from verified facts. Give dates and cite the numbered links when available. Say what remains uncertain. No invented details or URLs.'
       : lookup === 'wiki'
@@ -115,21 +115,29 @@ export async function wiki(query: string, signal: AbortSignal) {
 
 export function webSources(message: Record<string, unknown>) {
   const links = new Map<string, Source>();
-  const add = (raw: unknown) => {
+  const add = (raw: unknown, label?: unknown) => {
     if (typeof raw !== 'string' || raw.length > 2048 || links.size >= 5) return;
     try {
       const u = new URL(raw);
-      if (u.protocol === 'https:' && !u.username && !u.password)
-        links.set(u.href, { url: u.href, title: u.hostname });
+      if (u.protocol !== 'https:' || u.username || u.password || links.has(u.href)) return;
+      const title = typeof label === 'string' ? label.replace(/\s+/g,' ').trim() : '';
+      links.set(u.href, { url: u.href, title: title ? title.slice(0, 86) : u.hostname });
     } catch {
       /* ignore malformed links */
     }
   };
+  // GPT-OSS returns the visited pages separately from search suggestions.
+  if (Array.isArray(message.executed_tools)) {
+    for (const tool of message.executed_tools) {
+      if (Array.isArray(tool?.browser_results))
+        for (const page of tool.browser_results) add(page?.url, page?.title);
+    }
+  }
   if (Array.isArray(message.annotations)) for (const a of message.annotations) add(a?.url_citation?.url);
   if (Array.isArray(message.executed_tools))
     for (const t of message.executed_tools) {
-      if (Array.isArray(t?.search_results?.results)) for (const r of t.search_results.results) add(r?.url);
-      if (Array.isArray(t?.search_results)) for (const r of t.search_results) add(r?.url);
+      if (Array.isArray(t?.search_results?.results)) for (const r of t.search_results.results) add(r?.url,r?.title);
+      if (Array.isArray(t?.search_results)) for (const r of t.search_results) add(r?.url,r?.title);
     }
   return [...links.values()];
 }
@@ -150,8 +158,8 @@ export async function askGroq(
       model,
       messages,
       reasoning_effort: 'low',
-      max_completion_tokens: limit,
-      ...(web ? { stream: false, tools: [{ type: 'browser_search' }] } : { stream: true }),
+      max_completion_tokens: web ? 2048 : limit,
+      ...(web ? { stream: false, tool_choice: 'required', tools: [{ type: 'browser_search' }] } : { stream: true }),
     }),
   });
   if (res.status === 429) {
@@ -183,7 +191,9 @@ export async function readReply(response: Response, web: boolean, onText: (text:
     const message = data.choices?.[0]?.message;
     sources = webSources(message ?? {});
     if (!sources.length) throw new ChatError(502, 'Search returned no verifiable links.');
-    answer = message?.content;
+    // Groq's line references are internal browser window IDs, not indexes in our source list.
+    answer = typeof message?.content === 'string'
+      ? message.content.replace(/\s*【\d+†[^】]*】/g, '').trim() : '';
     usage = data.usage;
     finished = data.choices?.[0]?.finish_reason === 'stop';
   } else {

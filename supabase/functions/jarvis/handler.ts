@@ -11,7 +11,7 @@ import {
   type Source,
 } from './groq.ts';
 
-import { officeFor, privateText } from '../_shared/publicQuestions.ts';
+import { officeFor, privateText, searchTopic } from '../_shared/publicQuestions.ts';
 import { officeAnswer, publicLookup, type Evidence } from './live.ts';
 
 const problem = (status: number, message: string) =>
@@ -38,7 +38,7 @@ export async function handler(req: Request) {
     const body = await req.json().catch(() => null);
     // The original V2 staging secret was saved with mixed casing.
     const key = Deno.env.get('GROQ_API_KEY')?.trim() || Deno.env.get('Groq_api_key')?.trim();
-    const webEnabled = Deno.env.get('GROQ_FREE_SEARCH_CONFIRMED') === 'true';
+    const webEnabled = Deno.env.get('GROQ_FREE_SEARCH_CONFIRMED') !== 'false';
     if (body?.op === 'status') {
       const [usage, settings] = await Promise.all([
         userClient
@@ -82,7 +82,8 @@ export async function handler(req: Request) {
     )
       return problem(400, 'Check the message and model.');
     if (lookup === 'web' && !webEnabled)
-      return problem(403, 'Browser Search is off until free access is confirmed.');
+      return problem(403, 'Groq Browser Search is disabled for this server. Try Wiki.');
+    if (lookup && !searchTopic(prompt)) return problem(400,'Include a public name or topic to search for.');
     if (lookup && (prompt.length > 180 || privateText(prompt)))
       return problem(400,'Enter a short public topic without personal details or links.');
     let office = officeFor(prompt);
@@ -119,7 +120,7 @@ export async function handler(req: Request) {
       p_owner: userId,
       p_request: requestId,
       p_model: model,
-      p_estimate: office ? 1 : mode === 'web' ? 7000 : prepared.estimate + (mode ? 2400 : 0),
+      p_estimate: office ? 1 : prepared.estimate + (mode === 'web' ? 2048 : mode ? 2400 : 0),
     });
     if (reserve.error) return problem(503, 'Cannot check the allowance. No AI request sent.');
     if (reserve.data !== 'ok')
@@ -142,11 +143,29 @@ export async function handler(req: Request) {
         .eq('status', 'reserved');
     };
     let response: Response | undefined;
+    let browsed: Awaited<ReturnType<typeof readReply>> | undefined;
     let answer: string | undefined;
     let sources: Source[] = [];
     try {
       let page: Evidence | undefined;
-      if (office) page = await officeAnswer(office, prompt, signal);
+      if (mode === 'web') {
+        try {
+          const searchSignal = AbortSignal.any([signal, AbortSignal.timeout(32000)]);
+          const result = await askGroq(key, model, prepared.messages, true, searchSignal);
+          browsed = await readReply(result, true, () => {});
+          sources = browsed.sources;
+        } catch (err) {
+          // Never answer a failed live search from training data or run a second model request.
+          if (signal.aborted) throw err;
+          if (err instanceof ChatError && err.status === 429) throw err;
+          const backup = await publicLookup(prompt, signal).catch(() => undefined);
+          if (!backup?.answer || !backup.sources.length)
+            throw new ChatError(502, 'I couldn’t verify this on the web. Try a shorter search or open it in your browser.');
+          answer = 'Limited results · ' + backup.answer;
+          sources = backup.sources;
+        }
+      }
+      else if (office) page = await officeAnswer(office, prompt, signal);
       else if (mode === 'live') page = await publicLookup(prompt,signal);
       else if (mode === 'wiki') page = await wiki(prompt,signal);
       if (page) {
@@ -154,7 +173,7 @@ export async function handler(req: Request) {
         answer = page.answer;
         if (!answer) prepared = prepare(prompt, [], mode, page.reference);
       }
-      if (!answer) response = await askGroq(key, model, prepared.messages, mode === 'web', signal);
+      if (!answer && !browsed) response = await askGroq(key, model, prepared.messages, false, signal);
     } catch (err) {
       clearTimeout(timeout);
       await release();
@@ -166,11 +185,10 @@ export async function handler(req: Request) {
         const emit = (value: unknown) =>
           controller.enqueue(encoder.encode('data: ' + JSON.stringify(value) + '\n\n'));
         try {
-          const result = answer
+          const result = browsed ?? (answer
             ? {answer, sources, input:0, output:0}
-            : await readReply(response!, mode === 'web', (part) => emit({ part }));
+            : await readReply(response!, false, (part) => emit({ part })));
           if (signal.aborted) throw new Error();
-          if (mode === 'web') sources = result.sources;
           const checkedAt = sources.length ? new Date().toISOString() : null;
           const done = await adminClient.rpc('jarvis_finish', {
             p_owner: userId,

@@ -48,7 +48,7 @@ export function Reply({ text }: { text:string }) {
 }
 
 let nativeReader: symbol | undefined;
-export function ReplyTools({ text, autoRead, onRead }: { text:string; autoRead?:boolean; onRead?:()=>void }) {
+export function ReplyTools({ text, spokenText, autoRead, onRead }: { text:string; spokenText?:string; autoRead?:boolean; onRead?:()=>void }) {
   const [status,setStatus] = useState('');
   const [speaking,setSpeaking] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
@@ -89,14 +89,14 @@ export function ReplyTools({ text, autoRead, onRead }: { text:string; autoRead?:
     if (directAndroid) {
       window.dispatchEvent(new Event('lifeos-voice-end'));
       if (speaking) { androidCommand('read_answer',''); return; }
-      if (androidCommand('read_answer',text) === 'ok') {
+      if (androidCommand('read_answer',spokenText ?? text) === 'ok') {
         nativeReader=key.current;
         setSpeaking(true);
       } else setStatus('Voice unavailable.');
       return;
     }
     if (speaking) { current.current=null; voice.cancel(); setSpeaking(false); return; }
-    const speech = new SpeechSynthesisUtterance(text);
+    const speech = new SpeechSynthesisUtterance(spokenText ?? text);
     speech.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
     speech.onend = ()=>{ if (current.current === speech) {current.current=null; setSpeaking(false);} };
     speech.onerror = e=>{
