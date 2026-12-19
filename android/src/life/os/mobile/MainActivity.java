@@ -197,8 +197,22 @@ public class MainActivity extends Activity {
             && AssistantRequest.pending(SystemClock.elapsedRealtime()) ? "yes" : "";
       case "assistant_take":
         if (getSystemService(KeyguardManager.class).isDeviceLocked()) return "";
+        if (!hasWindowFocus()) return "";
+        boolean spoken=AssistantRequest.isVoice();
         String draft=AssistantRequest.take(SystemClock.elapsedRealtime());
-        return draft==null ? "" : new JSONObject().put("text",draft).toString();
+        return draft==null ? "" : new JSONObject().put("text",draft).put("spoken",spoken).toString();
+      case "expense_saved":
+        if (hasWindowFocus() && !getSystemService(KeyguardManager.class).isDeviceLocked()) {
+          try {
+            android.media.ToneGenerator tone = new android.media.ToneGenerator(
+                android.media.AudioManager.STREAM_MUSIC, 36);
+            new Handler(Looper.getMainLooper()).postDelayed(tone::release, 350);
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 140);
+          } catch (RuntimeException ignored) {
+            // Media output can be unavailable during calls. The receipt is still valid.
+          }
+        }
+        return "";
       case "read_answer":
         if (value==null || value.isEmpty()) { reader.stop(); endSpeech(); return ""; }
         if (!hasWindowFocus()) return "";
@@ -336,6 +350,12 @@ public class MainActivity extends Activity {
   private void refresh() {
     if (web != null)
       web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-android'))", null);
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean focused) {
+    super.onWindowFocusChanged(focused);
+    if (focused && AssistantRequest.pending(SystemClock.elapsedRealtime())) refresh();
   }
 
   @Override

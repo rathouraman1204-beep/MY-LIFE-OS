@@ -1,0 +1,109 @@
+import { db } from '@/db/database';
+import { todayIso } from '@/lib/dates';
+import { parseToMinor } from '@/lib/money';
+import { generateId } from '@/lib/utils';
+import { transactionSchema } from '@/types/schemas';
+import type { ExpenseDraft } from './expenseText';
+
+export const LAST_ACCOUNT_KEY = 'life_os_quick_expense_account';
+export const categories = [
+  { label: 'Food', category: 'Dining & Coffee', essentiality: 'discretionary' },
+  { label: 'Petrol', category: 'Transport', essentiality: 'essential' },
+  { label: 'Other', category: 'General', essentiality: 'essential' },
+] as const;
+
+export type Receipt = { id: string; updatedAt: string; account: string };
+
+// Only explicit instructions can bypass the form. Never run on partial speech, model output or suggestions.
+export function directExpense(text: string, currency: string, draft: ExpenseDraft) {
+  if (currency !== 'INR' || draft.category === 'Other') return false;
+  const line = text
+    .trim()
+    .toLowerCase()
+    .replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 2406))
+    .replace(/^(?:hey )?(?:jarvis|जार्विस|जारविस)[, ]+/, '')
+    .replace(/^please /, '')
+    .replace(/[.!।]$/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/पेट्रोल/g, 'petrol')
+    .replace(/खाना/g, 'food')
+    .replace(/चाय/g, 'chai')
+    .replace(/(\d) *(?:rupees?|rupay[e]?|rupaiye|रुपये|रुपए)(?= |$)/g, '$1');
+  const prefix = /^(?:add|log|record|note|खर्च जोड़ो) (?:an? )?(?:expense )?/;
+  const suffix = / (?:add kar(?: ?d[eo]|o)?|जोड़ दो|ऐड कर दो|ऐड करो|जोड़ो)$/;
+  if (!prefix.test(line) && !suffix.test(line)) return false;
+  const body = line.replace(prefix, '').replace(suffix, '').replace(/₹ */, '');
+  const parsed =
+    body.match(/^(\d+(?:\.\d{1,2})?) (?:for |on )?([a-z]+)$/) ??
+    body.match(/^([a-z]+) (?:(?:ke|ka|के|का) )?(\d+(?:\.\d{1,2})?)$/);
+  if (!parsed || !parsed.slice(1).includes(draft.amount)) return false;
+  const label = parsed[1] === draft.amount ? parsed[2] : parsed[1];
+  return draft.category === 'Petrol'
+    ? /^(petrol|fuel|diesel|gasoline)$/.test(label!)
+    : /^(food|lunch|dinner|breakfast|tea|coffee|chai|snacks?|meal)$/.test(label!);
+}
+
+export async function saveVoiceExpense(text: string, draft: ExpenseDraft) {
+  let preferred = '';
+  try {
+    preferred = localStorage.getItem(LAST_ACCOUNT_KEY) ?? '';
+  } catch {
+    /* first use */
+  }
+  return db.transaction('rw', db.preferences, db.accounts, db.transactions, async () => {
+    const prefs = await db.preferences.get('default');
+    if (!prefs || !directExpense(text, prefs.currency, draft)) return;
+    const active = await db.accounts.filter((a) => !a.isArchived && !a.isDemo).sortBy('createdAt');
+    const account = preferred
+      ? active.find((a) => a.id === preferred)
+      : active.length === 1
+        ? active[0]
+        : undefined;
+    if (!account) return;
+    const category = categories.find((c) => c.label === draft.category)!;
+    const amountMinor = parseToMinor(draft.amount);
+    const date = todayIso(prefs.timezone);
+    const now = new Date();
+    const timestamp = now.toISOString();
+    const repeated = await db.transactions
+      .where('date')
+      .equals(date)
+      .and(
+        (row) =>
+          row.type === 'expense' &&
+          row.accountId === account.id &&
+          row.amountMinor === amountMinor &&
+          row.category === category.category &&
+          Math.abs(now.getTime() - Date.parse(row.createdAt)) < 60000,
+      )
+      .first();
+    if (repeated) return;
+    const row = transactionSchema.parse({
+      id: generateId(),
+      type: 'expense',
+      amountMinor,
+      accountId: account.id,
+      category: category.category,
+      essentiality: category.essentiality,
+      date,
+      occurredAt: timestamp,
+      description: category.label,
+      notes: draft.note.trim() || undefined,
+      isRecurring: false,
+      recurrenceRule: 'none',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    await db.transactions.add(row);
+    return { id: row.id, updatedAt: timestamp, account: account.name };
+  });
+}
+
+export async function undoVoiceExpense(receipt: Receipt) {
+  return db.transaction('rw', db.transactions, async () => {
+    const item = await db.transactions.get(receipt.id);
+    if (!item || item.updatedAt !== receipt.updatedAt)
+      throw Error('This entry has changed. Review it in Transactions.');
+    await db.transactions.delete(receipt.id);
+  });
+}

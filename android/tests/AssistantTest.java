@@ -9,11 +9,13 @@ public final class AssistantTest {
   }
 
   public static void main(String[] args) {
-    AssistantRequest.submit("private",1);
+    AssistantRequest.submit("private",1,true);
+    assert AssistantRequest.isVoice();
     assert AssistantRequest.pending(2);
     assert "private".equals(AssistantRequest.take(3));
     assert AssistantRequest.take(4)==null;
     AssistantRequest.submit("stale",0);
+    assert !AssistantRequest.isVoice();
     assert AssistantRequest.take(90000L)==null;
     AssistantRequest.submit("",50);
     assert "".equals(AssistantRequest.take(51));

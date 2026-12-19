@@ -48,7 +48,7 @@ export function Reply({ text }: { text:string }) {
 }
 
 let nativeReader: symbol | undefined;
-export function ReplyTools({ text }: { text:string }) {
+export function ReplyTools({ text, autoRead, onRead }: { text:string; autoRead?:boolean; onRead?:()=>void }) {
   const [status,setStatus] = useState('');
   const [speaking,setSpeaking] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
@@ -75,6 +75,12 @@ export function ReplyTools({ text }: { text:string }) {
     return ()=>clearTimeout(timer);
   },[status]);
   useEffect(()=>()=>{ if (current.current) { current.current=null; voice?.cancel(); } },[voice]);
+  useEffect(()=>{
+    if (!directAndroid || !autoRead) return;
+    // Defer past StrictMode remount and cancel when the response disappears.
+    const timer = window.setTimeout(()=>{ read(); onRead?.(); },100);
+    return ()=>clearTimeout(timer);
+  },[autoRead]);
   async function copy() {
     try { await navigator.clipboard.writeText(text); setStatus('Copied'); }
     catch { setStatus('Select the text to copy it.'); }

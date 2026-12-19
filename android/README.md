@@ -4,14 +4,22 @@ This personal-install build bundles the web app for offline use. It needs Androi
 
 ## JARVIS on Android
 
-For V2 Preview 4, install 2.1 Preview 1 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
+For V2.1, install 2.2 Preview 1 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
 
 1. Search Android Settings for **Digital assistant app** and select **Life OS V2** or **JARVIS** if listed. On phones set up to launch the assistant with the power button, hold it while unlocked.
 2. If your phone filters the list of assistants, edit Quick Settings and add the **JARVIS** tile. The microphone in the JARVIS composer also opens the panel.
-3. Select English (India) or Hindi, tap **Speak**, then allow microphone access. Android's speech service may process audio remotely. Typing works without microphone access.
-4. Try “Petrol ke 150 rupay add kar de” and tap **Open Jarvis**. Check the amount, category, date and account, then cancel the test or save a real expense. Try “25 minute ka timer lagao” and check the duration before starting.
+3. Allow microphone access with **Speak** on the first launch if needed. After that, the visible panel listens once on launch while unlocked. Tap **Stop** to change language or turn off **Listen on launch and send voice requests**. Android's speech service may process audio remotely.
+4. Try “Add 150 for petrol” or “Petrol ke 150 rupay add kar de”. Check the amount and account in the receipt. **Undo expense** removes this entry if it has not been edited. Test the media volume and install an English or Hindi offline voice for automatic spoken replies.
 
-Opening the panel never starts recording. Life OS ignores caller-supplied text and screen contents. The pending draft is held in memory for up to 90 seconds and can be picked up once. General questions wait in the composer until you send them. **Read aloud** requires an installed offline voice.
+Only final spoken commands with one clear INR amount and a recognized food or fuel category qualify. The last quick expense account or the single active non-demo account is used. If needed, save a real expense through the form first to select the account. Suspected duplicates within one minute, ambiguous expenses, timers, tasks and projects retain review. **Stop** and **Open Jarvis** let you use manual review.
+
+The panel accepts system UI and same-app launches. Use the Quick Settings tile or in-app mic if the manufacturer's power shortcut lacks Android's status bar permission. JARVIS ignores caller text and screen contents. The pending draft expires in 90 seconds. General questions are sent to OpenAI and saved to your V2 account. The server can include up to four prior OpenAI exchanges. Public lookups use the current topic only. No model output triggers a local action.
+
+### V2.2 cloud setup
+
+Apply `0013_jarvis_openai.sql` after the V2 budget and owner migrations, then deploy `jarvis-openai` with JWT verification. In the V2 project's Edge Function secrets set `OPENAI_API_KEY` for an OpenAI API project with billing and `gpt-6-luna` access. Keep secrets out of the web build and APK. Reopen JARVIS to refresh its status. The prior endpoint remains available for older builds.
+
+The service estimates cost using the configured exchange rate and tax multiplier. Check the model pricing before adjusting the rates in the SQL routines. A failed stream with unknown final usage retains its budget reservation. No paid OpenAI web search tools are enabled.
 
 ## Timer and alerts
 

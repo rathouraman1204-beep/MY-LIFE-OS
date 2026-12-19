@@ -12,12 +12,11 @@ import { useAppStore } from '@/stores/useAppStore';
 import type { ExpenseDraft } from './expenseText';
 import { transactionSchema } from '@/types/schemas';
 
-const LAST_ACCOUNT_KEY = 'life_os_quick_expense_account';
-const CATEGORIES = [
-  { label: 'Food', category: 'Dining & Coffee', essentiality: 'discretionary', icon: Utensils },
-  { label: 'Petrol', category: 'Transport', essentiality: 'essential', icon: Fuel },
-  { label: 'Other', category: 'General', essentiality: 'essential', icon: CircleEllipsis },
-] as const;
+import { categories, LAST_ACCOUNT_KEY } from './voiceExpense';
+
+const CATEGORIES = categories.map(item=>({...item,icon: {
+  Food:Utensils,Petrol:Fuel,Other:CircleEllipsis,
+}[item.label]}));
 
 export default function QuickExpensePage() {
   const navigate = useNavigate();
@@ -50,7 +49,7 @@ export function ExpenseForm({ draft, preset, onSaved }: ExpenseFormProps) {
   );
   const initialCategory =
     CATEGORIES.find((item) => item.label.toLowerCase() === presetParam?.toLowerCase()) ??
-    CATEGORIES[2];
+    CATEGORIES[2]!;
   const pushToast = useAppStore((s) => s.pushToast);
   const [amount, setAmount] = useState(draft?.amount ?? '');
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(initialCategory);

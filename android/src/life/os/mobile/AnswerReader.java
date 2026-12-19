@@ -10,7 +10,7 @@ import android.speech.tts.Voice;
 import android.widget.Toast;
 import java.util.Locale;
 
-/** Speak only on explicit request and only with an installed, offline Android voice. */
+/** Speak voice replies and requested text only with an installed, offline Android voice. */
 final class AnswerReader {
   private final Activity host;
   private final Runnable onEnd;
@@ -58,11 +58,30 @@ final class AnswerReader {
     pending = null;
     if (line == null || locked()) { onEnd.run(); return; }
     Locale language = new Locale(line.matches("(?s).*[\u0900-\u097F].*")?"hi":"en", "IN");
-    if (engine.setLanguage(language)<0) { unavailable(); return; }
+    // Many Android engines default to a network voice even with local voices installed.
+    engine.setLanguage(language);
     Voice voice=engine.getVoice();
-    if (voice==null || voice.isNetworkConnectionRequired() ||
+    if (!usable(voice,language)) {
+      Voice best=null;
+      java.util.Set<Voice> voices=engine.getVoices();
+      if (voices!=null) for (Voice item:voices) {
+        if (!usable(item,language)) continue;
+        if (best==null || item.getLocale().equals(language)) best=item;
+      }
+      if (best==null || engine.setVoice(best)!=TextToSpeech.SUCCESS) { unavailable(); return; }
+    }
+    engine.setAudioAttributes(new android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+    if (
         engine.speak(line, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(generation)) == TextToSpeech.ERROR)
       unavailable();
+  }
+
+  private boolean usable(Voice voice,Locale language) {
+    return voice!=null && !voice.isNetworkConnectionRequired()
+        && voice.getLocale().getLanguage().equals(language.getLanguage())
+        && (voice.getFeatures()==null || !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
   }
 
   private void unavailable() {

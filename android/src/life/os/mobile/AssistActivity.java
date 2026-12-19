@@ -14,13 +14,17 @@ import android.view.*;
 import android.widget.*;
 import java.util.ArrayList;
 
-/** Visible, tap-to-speak entry point. Never read intent extras, screen contents or caller data. */
+/** Visible, foreground-only entry point. Never read intent extras, screen contents or caller data. */
 public final class AssistActivity extends Activity {
   private EditText draft;
   private TextView status;
   private Button mic, language, submit;
   private SpeechRecognizer recognizer;
   private boolean hindi, granted;
+  private View orb;
+  private android.animation.ObjectAnimator pulse;
+  private CheckBox handsFree;
+  private boolean handingOff;
   private static final int AUDIO = 17;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable timeout = () -> stop("Timed out. Tap Speak to try again.");
@@ -64,7 +68,7 @@ public final class AssistActivity extends Activity {
 
     LinearLayout top = new LinearLayout(this);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    View orb = new View(this);
+    orb = new View(this);
     GradientDrawable pearl = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
         new int[]{0xfff8feff,0xff8bdfff,0xff9586fa,0xff442c8a,0xfff9a9ee});
     pearl.setGradientType(GradientDrawable.RADIAL_GRADIENT);
@@ -112,7 +116,7 @@ public final class AssistActivity extends Activity {
     draft.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1800)});
     panel.addView(draft);
-    TextView privacy = label("Your phone’s speech service may process audio. Review actions in Life OS.",12);
+    TextView privacy = label("Your phone transcribes speech. Simple expenses save immediately with Undo. General questions go to OpenAI.",12);
     privacy.setTextColor(0xffc0bfd6);
     privacy.setPadding(0,dp(10),0,dp(17));
     panel.addView(privacy);
@@ -129,18 +133,39 @@ public final class AssistActivity extends Activity {
     });
     actions.addView(mic,new LinearLayout.LayoutParams(0,dp(52),1));
     submit = button("Open Jarvis  ↗",true);
-    submit.setOnClickListener(v -> {
-      if (locked() || recognizer != null) return;
-      AssistantRequest.submit(draft.getText().toString().trim(),SystemClock.elapsedRealtime());
-      startActivity(new Intent(this,MainActivity.class)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
-      finish();
-    });
+    submit.setOnClickListener(v -> deliver(false));
     LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0,dp(52),1.22f);
     right.leftMargin=dp(10);
     actions.addView(submit,right);
     panel.addView(actions);
+    handsFree = new CheckBox(this);
+    handsFree.setText("Listen on launch and send voice requests");
+    handsFree.setTextColor(0xffdde2ff);
+    handsFree.setTextSize(13);
+    handsFree.setMinHeight(dp(48));
+    handsFree.setChecked(getSharedPreferences("assistant", MODE_PRIVATE).getBoolean("auto",true));
+    handsFree.setOnCheckedChangeListener((v,on) ->
+        getSharedPreferences("assistant",MODE_PRIVATE).edit().putBoolean("auto",on).apply());
+    panel.addView(handsFree);
     setContentView(root);
+    if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+      scroll.setAlpha(0f);
+      scroll.setTranslationY(dp(38));
+      scroll.animate().alpha(1f).translationY(0f).setDuration(300)
+          .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+    }
+    // Only system UI or this package can launch the activity. Never prompt again on launch.
+    granted=state==null && handsFree.isChecked() &&
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
+  }
+
+  private void deliver(boolean spoken) {
+    if (handingOff || locked() || recognizer!=null || isFinishing() || !hasWindowFocus()) return;
+    handingOff=true;
+    AssistantRequest.submit(draft.getText().toString().trim(),SystemClock.elapsedRealtime(),spoken);
+    startActivity(new Intent(this,MainActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    finish();
   }
 
   private int dp(int n) { return Math.round(getResources().getDisplayMetrics().density*n); }
@@ -193,11 +218,18 @@ public final class AssistActivity extends Activity {
       final SpeechRecognizer active = SpeechRecognizer.createSpeechRecognizer(this);
       recognizer = active;
       mic.setText("Stop"); submit.setEnabled(false); language.setEnabled(false);
-      draft.setEnabled(false);
+      draft.setEnabled(false); handsFree.setEnabled(false);
       status.setText("Starting microphone…");
       active.setRecognitionListener(new RecognitionListener() {
         @Override public void onReadyForSpeech(Bundle b) {
-          if (active==recognizer) status.setText(hindi?"सुन रहा हूँ…":"Listening…");
+          if (active!=recognizer) return;
+          status.setText(hindi?"सुन रहा हूँ…":"Listening…");
+          if (pulse==null && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            pulse=android.animation.ObjectAnimator.ofFloat(orb,View.ALPHA,1f,.46f,1f);
+            pulse.setDuration(1200);
+            pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            pulse.start();
+          }
         }
         @Override public void onPartialResults(Bundle b) {
           String partial=first(b);
@@ -208,8 +240,13 @@ public final class AssistActivity extends Activity {
           String result=first(b);
           stop(result.isEmpty()?"No speech detected. Try again.":"Check your words, then open Jarvis.");
           if (!result.isEmpty()) {
+            float[] scores=b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+            boolean uncertain=scores!=null && scores.length>0 && scores[0]>=0 && scores[0]<.60f;
+            boolean auto=handsFree.isChecked() && draft.length()==0 && !uncertain && result.length()<=1800;
             if (draft.length()>0) draft.append(" ");
             draft.append(result);
+            if (auto) deliver(true);
+            else if (uncertain) status.setText("I’m unsure what I heard. Check the text first.");
           }
         }
         @Override public void onError(int code) {
@@ -237,10 +274,11 @@ public final class AssistActivity extends Activity {
   }
   private void stop(String message) {
     handler.removeCallbacks(timeout);
+    if (pulse!=null) { pulse.cancel(); pulse=null; orb.setAlpha(1f); }
     SpeechRecognizer old=recognizer;
     recognizer=null;
     if (old!=null) { old.cancel(); old.destroy(); }
-    mic.setText("Speak"); language.setEnabled(true); submit.setEnabled(true); draft.setEnabled(true);
+    mic.setText("Speak"); language.setEnabled(true); submit.setEnabled(true); draft.setEnabled(true); handsFree.setEnabled(true);
     status.setText(message);
   }
   @Override protected void onPause() {
