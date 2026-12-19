@@ -29,7 +29,7 @@ const digits = (s: string) => s.replace(/[०-९]/g, (n) => String(n.charCodeAt
 
 // Only user input can create a local action. Never interpret a model reply as a command.
 export function routeQuestion(raw: string, currency: string, previous?: Topic): LocalRequest | null {
-  const question = digits(raw.trim()).replace(/^(?:hey\s+)?(?:jarvis[,\s]+)?(?:please\s+)?/i, '').trim();
+  const question = digits(raw.trim()).replace(/^(?:hey\s+)?(?:(?:jarvis|जार्विस|जारविस)[,\s]+)?(?:please\s+)?/i, '').trim();
   const line = question.toLowerCase().replace(/[?.!।]+$/, '').trim();
   const query = (topic: Topic): LocalRequest => ({ topic, line });
 
@@ -49,7 +49,7 @@ export function routeQuestion(raw: string, currency: string, previous?: Topic): 
       : review('Create “' + title + '” in Projects?', { kind: 'project', title });
   }
 
-  const timer = line.match(/^(?:(?:start|set|run|begin)\s+)?(?:an?\s+)?(\d+)\s*[- ]?\s*(?:min(?:ute)?s?|मिनट)(?:\s+का)?\s+(?:coding|study|focus|pomodoro|timer|टाइमर|पढ़ाई)(?:\s|$)/i);
+  const timer = line.match(/^(?:(?:start|set|run|begin)\s+)?(?:an?\s+)?(\d+)\s*[- ]?\s*(?:min(?:ute)?s?|मिनट)(?:\s+(?:का|की|ka|ki))?\s+(?:coding|study|focus|pomodoro|timer|टाइमर|पढ़ाई)(?:\s|$)/i);
   const reverse = line.match(/^(?:start |set )?(?:a )?(?:focus |coding |study |pomodoro )?(?:session|timer|pomodoro) (?:for )?(\d+)\s*min/);
   if (timer || reverse) {
     const minutes = Number((timer ?? reverse)![1]);
@@ -66,8 +66,14 @@ export function routeQuestion(raw: string, currency: string, previous?: Topic): 
   if (!asking && dated && expenseWord && /\d/.test(line) && /^(add|log|spent|record|paid|note)\b/.test(line))
     return hint('Use a single amount and category, then choose the date on the expense form before saving.');
   if (!asking && !dated && expenseWord && /\d/.test(line) && !/\b(?:salary|income|save|savings|budget|minutes?|days?|weeks?|months?|leave)\b/.test(line)) {
+    if (currency !== 'INR' && /rupees?|rupay|rupaiye|रुपए|रुपये/i.test(question))
+      return hint('This amount is in rupees. Check the currency before adding the expense.');
     const input = question.replace(/^(?:(?:log|add|note|spent|record|paid)(?: an?)?(?: expense)?\s+|खर्च जोड़ो\s+)/i, '')
-      .replace(/[.!।]$/, '').replace(/पेट्रोल/g, 'petrol').replace(/चाय/g, 'chai').replace(/खाना/g, 'food');
+      .replace(/[.!।]$/, '')
+      .replace(/\s+(?:add kar(?: ?d[eo]|o)?|जोड़ दो|ऐड कर दो|ऐड करो|जोड़ो)$/i, '')
+      .replace(/(?:^|\s)(?:ke|का|के|ka)\s+(?=₹?\d)/ig, ' ')
+      .replace(/(\d)\s*(?:rupees?|rupay[e]?|rupaiye|रुपए|रुपये)(?=\s|$)/ig,'$1')
+      .replace(/पेट्रोल/g, 'petrol').replace(/चाय/g, 'chai').replace(/खाना/g, 'food');
     const draft = readExpense(input, currency);
     if (!draft) return hint('Use one amount in ' + currency + ', for example “150 petrol”.');
     return review('Check the amount, date and account before saving.', {

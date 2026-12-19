@@ -33,7 +33,7 @@ import { usePreferences, useBudgets, useHabits, usePlannerTasks, useTransactions
 import { Appearance } from '@/features/settings/Appearance';
 import { clearDemoData } from '@/db/seed';
 import { consumePendingAndroidWidgetToggles, pushAndroidWidgetsAndReminders } from '@/lib/androidBridge';
-import { directAndroid } from '@/lib/androidTimers';
+import { androidCommand, directAndroid } from '@/lib/androidTimers';
 import { currentMonthIso, todayIso } from '@/lib/dates';
 import { useTimerClock } from '@/lib/useTimerClock';
 import { formatTimerClock } from '@/lib/studyMath';
@@ -168,6 +168,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!directAndroid) return;
     let active = true;
     const handleResume = () => {
+      if (androidCommand('assistant_pending') === 'yes') {
+        setOpenPanel(null);
+        setNexus(true);
+      }
       void consumePendingAndroidWidgetToggles().then((changes) => {
         if (!active) return;
         if (changes) delete lastSent.current.widgets;

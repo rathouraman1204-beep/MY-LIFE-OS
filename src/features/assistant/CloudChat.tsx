@@ -1,3 +1,4 @@
+import { androidCommand, directAndroid } from '@/lib/androidTimers';
 import { needsLive, privateText, searchTopic } from '../../../supabase/functions/_shared/publicQuestions';
 import { formatMoney } from '@/lib/money';
 import { MoneyText } from '@/components/MoneyText';
@@ -144,6 +145,11 @@ export function AssistantChat({
     (window as unknown as { webkitSpeechRecognition?: new () => Speech }).webkitSpeechRecognition;
   useEffect(() => () => speech.current?.abort(), []);
   function listen() {
+    if (directAndroid) {
+      setTools(false);
+      if (androidCommand('voice_panel') !== 'ok') setError('Unlock your phone to use voice input.');
+      return;
+    }
     if (listening) {
       speech.current?.abort();
       return;
@@ -205,6 +211,7 @@ export function AssistantChat({
     if (next !== 'chat') speech.current?.abort();
     setTools(false);
     setFilter('');
+    if (next !== 'chat') setIncoming('');
     setView(next);
     setConfirm(undefined);
     setError('');
@@ -219,6 +226,7 @@ export function AssistantChat({
     speech.current?.abort();
     setAllowCloud(false);
     setChatId(null);
+    setIncoming('');
     setTurns([]);
     setText('');
     setLookup('');
@@ -237,9 +245,41 @@ export function AssistantChat({
     });
   }
 
+  const [incoming, setIncoming] = useState('');
+  const hasDraft = useRef(false);
+  hasDraft.current = Boolean(text.trim() || turns.at(-1)?.action);
+
+  function acceptVoice(question: string) {
+    setAskCloud(false);
+    setIncoming('');
+    setLookup('');
+    setText('');
+    // Device requests only prepare a review or read a summary. No automatic cloud dispatch.
+    if (routeQuestion(question, prefs.currency)) askDevice(question);
+    else setText(question);
+  }
+  useEffect(() => {
+    if (!directAndroid || !owner || busy) return;
+    const receive = () => {
+      const raw = androidCommand('assistant_take');
+      if (!raw) return;
+      let request;
+      try { request = JSON.parse(raw); } catch { return; }
+      if (typeof request?.text !== 'string') return;
+      open('chat');
+      const question = request.text.trim().slice(0,1800);
+      if (!question) return;
+      if (hasDraft.current) setIncoming(question);
+      else acceptVoice(question);
+    };
+    receive();
+    window.addEventListener('lifeos-android', receive);
+    return () => window.removeEventListener('lifeos-android', receive);
+  }, [owner, busy]);
+
   async function send(approved = false) {
     const question = text.trim();
-    if (!question || busy || listening) return;
+    if (!question || busy || listening || incoming) return;
     setTools(false);
     follow.current = true;
     if (local) {
@@ -421,7 +461,7 @@ export function AssistantChat({
                     {turn.checkedAt && <small>Checked {new Date(turn.checkedAt).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' })}</small>}
                   </div>
                 )}
-                {!turn.local && <ReplyTools text={turn.answer}/>}
+                {(!turn.local || (directAndroid && !turn.action)) && <ReplyTools text={turn.answer}/>}
               </article>
             ))}
             {pending && (
@@ -533,7 +573,14 @@ export function AssistantChat({
       <footer className="ja-footer" hidden={view !== 'chat' && !error}>
         {error && <div className="j-error" role="alert"><span>{error}</span>
           <button type="button" aria-label="Dismiss error" onClick={()=>setError('')}><X size={16}/></button></div>}
-        {askCloud && external && owner && view === 'chat' && (
+        {incoming && view === 'chat' && <div className="ja-permission">
+          <p>Replace the current draft with “{incoming}”?</p>
+          <div className="ja-confirm">
+            <button disabled={busy} onClick={()=>acceptVoice(incoming)}>Use voice request</button>
+            <button onClick={()=>setIncoming('')}>Keep draft</button>
+          </div>
+        </div>}
+        {!incoming && askCloud && external && owner && view === 'chat' && (
           <div className="ja-permission">
             <p>{mode
               ? <>Search for <strong style={{ overflowWrap: 'anywhere' }}>“{searchTopic(text)}”</strong>? {mode === 'wiki' ? 'Wikipedia' : 'Wikipedia, Google News or a data provider'} may receive the topic. Groq may summarize it. Earlier messages stay private. This answer is saved to your account.</>
@@ -581,14 +628,14 @@ export function AssistantChat({
               {local && <span className="j-mode"><LockKeyhole size={13}/> On device</span>}
               {!local && !owner && <span className="j-mode">Device only</span>}
               <div className="j-space"/>
-              {Recognition && !pending && <button type="button" onClick={listen} disabled={busy}
-                title="Dictate using your browser’s speech service" aria-label="Dictate a message" aria-pressed={listening}>
+              {(directAndroid || Recognition) && !pending && <button type="button" onClick={listen} disabled={busy}
+                title={directAndroid ? 'Open voice panel' : 'Dictate using your browser’s speech service'} aria-label="Dictate a message" aria-pressed={listening}>
                 <Mic size={20}/>
               </button>}
               {pending ? <button className="j-submit" type="button" aria-label="Stop response" onClick={()=>controller.current?.abort()}>
                 <Square size={16} fill="currentColor"/>
               </button> : <button className="j-submit" aria-label={external && owner ? mode ? 'Review public search' : 'Send to Groq' : 'Send message'}
-                type="submit" disabled={!text.trim() || busy || listening}>
+                type="submit" disabled={!text.trim() || busy || listening || !!incoming}>
                 <ArrowUp size={21} strokeWidth={2.3}/>
               </button>}
             </div>
@@ -602,6 +649,9 @@ export function AssistantChat({
                   <option value={models[1]}>Advanced · 120B</option>
                 </select>
               </label>
+              {directAndroid && <button type="button" onClick={()=>{setTools(false); androidCommand('assistant_settings');}}>
+                <Mic size={17}/> Android assistant settings
+              </button>}
               <p>{local ? 'Personal requests stay on this device.' : 'Search this question only'}</p>
               {([['live','Web',Globe2],['wiki','Wiki',BookOpen]] as const).map(([key,label,Icon])=>(
                 <button key={key} type="button" aria-pressed={!local && lookup===key} disabled={!!local}

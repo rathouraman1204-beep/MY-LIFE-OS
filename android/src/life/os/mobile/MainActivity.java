@@ -18,6 +18,12 @@ import org.json.*;
 public class MainActivity extends Activity {
   private static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST;
   private WebView web;
+  private AnswerReader reader;
+  private void endSpeech() {
+    if (web!=null) web.post(() -> {
+      if (web!=null) web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-voice-end'))",null);
+    });
+  }
   private boolean notificationsAllowed;
   private GeolocationPermissions.Callback locationCallback;
   private String locationOrigin;
@@ -44,6 +50,7 @@ public class MainActivity extends Activity {
   public void onCreate(Bundle saved) {
     super.onCreate(saved);
     Timers.channels(this);
+    reader=new AnswerReader(this,this::endSpeech);
     web = new WebView(this);
     web.setBackgroundColor(0xff18171c);
     if (Build.VERSION.SDK_INT >= 35)
@@ -180,6 +187,29 @@ public class MainActivity extends Activity {
   private String command(String name, String value) throws JSONException {
     SharedPreferences p = Timers.prefs(this);
     switch (name) {
+      case "voice_panel":
+        if (getSystemService(KeyguardManager.class).isDeviceLocked()) return "";
+        startActivity(new Intent(this,AssistActivity.class).setAction(Intent.ACTION_ASSIST)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        return "ok";
+      case "assistant_pending":
+        return !getSystemService(KeyguardManager.class).isDeviceLocked()
+            && AssistantRequest.pending(SystemClock.elapsedRealtime()) ? "yes" : "";
+      case "assistant_take":
+        if (getSystemService(KeyguardManager.class).isDeviceLocked()) return "";
+        String draft=AssistantRequest.take(SystemClock.elapsedRealtime());
+        return draft==null ? "" : new JSONObject().put("text",draft).toString();
+      case "read_answer":
+        if (value==null || value.isEmpty()) { reader.stop(); endSpeech(); return ""; }
+        if (!hasWindowFocus()) return "";
+        return reader.read(value)?"ok":"";
+      case "assistant_settings":
+        try {
+          startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS));
+        } catch (ActivityNotFoundException missing) {
+          startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
+        }
+        return "ok";
       case "places":
         Places.configure(this,new JSONObject(value));
         return "";
@@ -324,6 +354,8 @@ public class MainActivity extends Activity {
 
   @Override public void onPause() {
     Places.foreground=false;
+    reader.stop();
+    endSpeech();
     super.onPause();
   }
 
@@ -346,7 +378,7 @@ public class MainActivity extends Activity {
   public void onNewIntent(Intent i) {
     super.onNewIntent(i);
     setIntent(i);
-    if (!(Timers.ACTION + "open").equals(i.getAction())) return;
+    if (!(Timers.ACTION + "open").equals(i.getAction())) { refresh(); return; }
     nextToken = i.getStringExtra("next");
     String route = safeRoute(i.getStringExtra("route"));
     if (route.equals("/") && nextToken != null) route = "/growth/timer";
@@ -386,7 +418,13 @@ public class MainActivity extends Activity {
 
   @Override
   public void onDestroy() {
+    reader.release();
     unregisterReceiver(changed);
+    if (web != null) {
+      if (web.getParent() instanceof ViewGroup) ((ViewGroup)web.getParent()).removeView(web);
+      web.destroy();
+      web = null;
+    }
     super.onDestroy();
   }
 }

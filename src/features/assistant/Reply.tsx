@@ -1,3 +1,4 @@
+import { androidCommand, directAndroid } from '@/lib/androidTimers';
 import { useState, useEffect, useRef } from 'react';
 import { AudioLines, Check, Copy, Square } from 'lucide-react';
 
@@ -46,11 +47,28 @@ export function Reply({ text }: { text:string }) {
     : <div key={i}>{blocks(chunk)}</div>)}</div>;
 }
 
+let nativeReader: symbol | undefined;
 export function ReplyTools({ text }: { text:string }) {
   const [status,setStatus] = useState('');
   const [speaking,setSpeaking] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
   const voice = window.speechSynthesis;
+  const key = useRef(Symbol());
+  useEffect(()=>{
+    if (!directAndroid) return;
+    const end = () => {
+      if (nativeReader === key.current) nativeReader = undefined;
+      setSpeaking(false);
+    };
+    window.addEventListener('lifeos-voice-end', end);
+    return () => {
+      window.removeEventListener('lifeos-voice-end', end);
+      if (nativeReader === key.current) {
+        nativeReader = undefined;
+        androidCommand('read_answer','');
+      }
+    };
+  },[]);
   useEffect(()=>{
     if (!status) return;
     const timer = setTimeout(()=>setStatus(''),2500);
@@ -62,6 +80,15 @@ export function ReplyTools({ text }: { text:string }) {
     catch { setStatus('Select the text to copy it.'); }
   }
   function read() {
+    if (directAndroid) {
+      window.dispatchEvent(new Event('lifeos-voice-end'));
+      if (speaking) { androidCommand('read_answer',''); return; }
+      if (androidCommand('read_answer',text) === 'ok') {
+        nativeReader=key.current;
+        setSpeaking(true);
+      } else setStatus('Voice unavailable.');
+      return;
+    }
     if (speaking) { current.current=null; voice.cancel(); setSpeaking(false); return; }
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = /[\u0900-\u097f]/.test(text) ? 'hi-IN' : 'en-IN';
@@ -81,7 +108,7 @@ export function ReplyTools({ text }: { text:string }) {
     <button type="button" aria-label="Copy answer" title="Copy answer" onClick={copy}>
       {status==='Copied' ? <Check size={16}/> : <Copy size={16}/>}
     </button>
-    {voice && 'SpeechSynthesisUtterance' in window && <button type="button" aria-label={speaking ? 'Stop reading' : 'Read aloud'}
+    {(directAndroid || (voice && 'SpeechSynthesisUtterance' in window)) && <button type="button" aria-label={speaking ? 'Stop reading' : 'Read aloud'}
       title="Read aloud using your device’s speech service" onClick={read}>
       {speaking ? <Square size={15}/> : <AudioLines size={18}/>}
     </button>}

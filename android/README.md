@@ -2,6 +2,17 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
+## JARVIS on Android
+
+For V2 Preview 4, install 2.1 Preview 1 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
+
+1. Search Android Settings for **Digital assistant app** and select **Life OS V2** or **JARVIS** if listed. On phones set up to launch the assistant with the power button, hold it while unlocked.
+2. If your phone filters the list of assistants, edit Quick Settings and add the **JARVIS** tile. The microphone in the JARVIS composer also opens the panel.
+3. Select English (India) or Hindi, tap **Speak**, then allow microphone access. Android's speech service may process audio remotely. Typing works without microphone access.
+4. Try “Petrol ke 150 rupay add kar de” and tap **Open Jarvis**. Check the amount, category, date and account, then cancel the test or save a real expense. Try “25 minute ka timer lagao” and check the duration before starting.
+
+Opening the panel never starts recording. Life OS ignores caller-supplied text and screen contents. The pending draft is held in memory for up to 90 seconds and can be picked up once. General questions wait in the composer until you send them. **Read aloud** requires an installed offline voice.
+
 ## Timer and alerts
 
 Open **Settings** or **Focus → Lock-screen timer & alerts**. Tap **Enable alerts**, allow notifications and, on Android 12 or later, enable precise alarms if offered. Tap **Test alert** to check delivery. Android lock-screen privacy, battery settings and Do Not Disturb still apply. Without precise alarms Android may delay completion. Running timers use the system chronometer. Pause, resume and add five minutes from the notification or widget. Extending changes the current countdown only, up to 180 minutes. The stopwatch counts up.

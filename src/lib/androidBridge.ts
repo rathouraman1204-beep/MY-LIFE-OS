@@ -31,6 +31,7 @@ export interface AndroidReminderPayload {
   body: string;
   route: string;
   triggerAtMs: number;
+  repeatDays: number; // Bit 0 is Sunday. Zero means one-shot.
 }
 
 export interface WidgetTaskToggle {
@@ -103,46 +104,45 @@ export function buildDailyReminderPayloads(params: {
   const { tasks, habits, today, nowMs = Date.now() } = params;
   const reminders: AndroidReminderPayload[] = [];
 
-  const toTriggerMs = (hhmm: string): number | null => {
-    const [hStr, mStr] = hhmm.split(':');
-    const h = Number(hStr);
-    const m = Number(mStr);
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
-    const [y, mo, d] = today.split('-').map(Number);
-    if (!y || !mo || !d) return null;
-    const dt = new Date(y, mo - 1, d, h, m, 0, 0);
-    return dt.getTime();
-  };
+  function schedule(date: string, time: string, days: number | 'weekly', item: Omit<AndroidReminderPayload, 'triggerAtMs' | 'repeatDays'>) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return;
+    const when = new Date(date + 'T' + time + ':00');
+    if (!Number.isFinite(when.getTime())) return;
+    const repeatDays = days === 'weekly' ? 1 << when.getDay() : days;
+    if (repeatDays) {
+      if (when.getTime() <= nowMs) {
+        const now = new Date(nowMs);
+        when.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+      }
+      for (let i=0; i<7 && (when.getTime()<=nowMs || !(repeatDays & (1 << when.getDay()))); i++)
+        when.setDate(when.getDate()+1);
+    }
+    if (when.getTime() > nowMs) reminders.push({ ...item, triggerAtMs: when.getTime(), repeatDays });
+  }
 
   for (const task of tasks) {
-    if (task.date !== today || task.status === 'done' || !task.startTime) continue;
-    const triggerAtMs = toTriggerMs(task.startTime);
-    if (triggerAtMs && triggerAtMs > nowMs) {
-      reminders.push({
-        id: `task-${task.id}`,
-        title: `Task · ${task.title}`,
-        body: `Scheduled at ${task.startTime} (${task.category})`,
-        route: '/planning/daily',
-        triggerAtMs,
-      });
-    }
+    if (task.status === 'done' || !task.startTime || (task.recurrence === 'none' && task.date < today)) continue;
+    schedule(task.date, task.startTime, task.recurrence === 'daily' ? 127 : task.recurrence === 'weekly' ? 'weekly' : 0, {
+      id: 'task-' + task.id,
+      title: 'Task · ' + task.title,
+      body: 'Scheduled at ' + task.startTime + ' (' + task.category + ')',
+      route: '/planning/daily',
+    });
   }
 
   for (const habit of habits) {
     if (habit.archived || !habit.reminderTime) continue;
-    const triggerAtMs = toTriggerMs(habit.reminderTime);
-    if (triggerAtMs && triggerAtMs > nowMs) {
-      reminders.push({
-        id: `habit-${habit.id}`,
-        title: `Habit · ${habit.name}`,
-        body: `Daily check-in reminder (${habit.category})`,
-        route: '/growth/habits',
-        triggerAtMs,
-      });
-    }
+    const days = habit.frequency === 'custom_days'
+      ? (habit.scheduledDays ?? []).reduce((mask,d)=> d>=0 && d<=6 ? mask | (1 << d) : mask,0)
+      : 127; // Weekly goals without specific weekdays keep a daily check-in.
+    if (days) schedule(today, habit.reminderTime, days, {
+      id: 'habit-' + habit.id,
+      title: 'Habit · ' + habit.name,
+      body: 'Check-in reminder (' + habit.category + ')',
+      route: '/growth/habits',
+    });
   }
-
-  return reminders.sort((a, b) => a.triggerAtMs - b.triggerAtMs).slice(0, 16);
+  return reminders.sort((a,b)=>a.triggerAtMs-b.triggerAtMs);
 }
 
 export async function consumePendingAndroidWidgetToggles(): Promise<number> {

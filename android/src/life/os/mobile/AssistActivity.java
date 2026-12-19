@@ -1,0 +1,254 @@
+package life.os.mobile;
+
+import android.Manifest;
+import android.app.*;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.speech.*;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import java.util.ArrayList;
+
+/** Visible, tap-to-speak entry point. Never read intent extras, screen contents or caller data. */
+public final class AssistActivity extends Activity {
+  private EditText draft;
+  private TextView status;
+  private Button mic, language, submit;
+  private SpeechRecognizer recognizer;
+  private boolean hindi, granted;
+  private static final int AUDIO = 17;
+  private final Handler handler = new Handler(Looper.getMainLooper());
+  private final Runnable timeout = () -> stop("Timed out. Tap Speak to try again.");
+
+  private boolean locked() {
+    return getSystemService(KeyguardManager.class).isDeviceLocked();
+  }
+
+  @Override public void onCreate(Bundle state) {
+    super.onCreate(state);
+    if (locked()) { finish(); return; }
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    hindi = getSharedPreferences("assistant", MODE_PRIVATE).getBoolean("hindi",false);
+    FrameLayout root = new FrameLayout(this);
+    root.setOnClickListener(v -> finish());
+    root.setOnApplyWindowInsetsListener((v, insets) -> {
+      if (Build.VERSION.SDK_INT >= 30) {
+        Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime()
+            | WindowInsets.Type.displayCutout());
+        v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+      }
+      return insets;
+    });
+    ScrollView scroll = new ScrollView(this);
+    scroll.setClickable(true);
+    scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        new int[]{0xfc272b42,0xfc1b1a2d,0xfc261f34});
+    surface.setCornerRadius(dp(30));
+    surface.setStroke(dp(1),0x35ffffff);
+    scroll.setBackground(surface);
+    FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(
+        Math.min(dp(490), getResources().getDisplayMetrics().widthPixels-dp(24)), -2,
+        Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+    bounds.setMargins(0,dp(12),0,dp(14));
+    root.addView(scroll,bounds);
+    LinearLayout panel = new LinearLayout(this);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setPadding(dp(19),dp(14),dp(19),dp(19));
+    scroll.addView(panel);
+
+    LinearLayout top = new LinearLayout(this);
+    top.setGravity(Gravity.CENTER_VERTICAL);
+    View orb = new View(this);
+    GradientDrawable pearl = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{0xfff8feff,0xff8bdfff,0xff9586fa,0xff442c8a,0xfff9a9ee});
+    pearl.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+    pearl.setGradientCenter(.38f,.29f);
+    pearl.setGradientRadius(dp(38));
+    pearl.setShape(GradientDrawable.OVAL);
+    pearl.setStroke(dp(1),0xaaffffff);
+    orb.setBackground(pearl);
+    top.addView(orb,dp(42),dp(42));
+    TextView title = label("JARVIS",15);
+    title.setLetterSpacing(.12f);
+    title.setPadding(dp(12),0,0,0);
+    title.setTypeface(Typeface.DEFAULT_BOLD);
+    top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    language = button(hindi ? "हिन्दी" : "EN • IN", false);
+    language.setContentDescription("Switch English or Hindi recognition");
+    language.setOnClickListener(v -> {
+      hindi = !hindi;
+      language.setText(hindi ? "हिन्दी" : "EN • IN");
+      getSharedPreferences("assistant",MODE_PRIVATE).edit().putBoolean("hindi",hindi).apply();
+    });
+    top.addView(language);
+    Button close = button("×",false);
+    close.setContentDescription("Close Jarvis");
+    close.setTextSize(22);
+    close.setOnClickListener(v -> finish());
+    top.addView(close);
+    panel.addView(top);
+    status = label("Tap Speak or type a request.",15);
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    status.setPadding(0,dp(21),0,dp(12));
+    panel.addView(status);
+    draft = new EditText(this);
+    draft.setSaveEnabled(false);
+    draft.setMinLines(2);
+    draft.setMaxLines(4);
+    draft.setTextSize(17);
+    draft.setGravity(Gravity.TOP|Gravity.START);
+    draft.setHint("Add ₹150 for petrol");
+    draft.setHintTextColor(0xffabaac2);
+    draft.setTextColor(Color.WHITE);
+    draft.setBackground(pill(0x16ffffff,18));
+    draft.setPadding(dp(15),dp(13),dp(15),dp(13));
+    draft.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+    draft.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1800)});
+    panel.addView(draft);
+    TextView privacy = label("Your phone’s speech service may process audio. Review actions in Life OS.",12);
+    privacy.setTextColor(0xffc0bfd6);
+    privacy.setPadding(0,dp(10),0,dp(17));
+    panel.addView(privacy);
+    LinearLayout actions = new LinearLayout(this);
+    mic = button("Speak",false);
+    mic.setBackground(pill(0x21ffffff,26));
+    mic.setCompoundDrawablesWithIntrinsicBounds(R.drawable.voice,0,0,0);
+    mic.setCompoundDrawablePadding(dp(6));
+    mic.setOnClickListener(v -> {
+      if (recognizer != null) { stop("Listening stopped."); return; }
+      if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO);
+      else listen();
+    });
+    actions.addView(mic,new LinearLayout.LayoutParams(0,dp(52),1));
+    submit = button("Open Jarvis  ↗",true);
+    submit.setOnClickListener(v -> {
+      if (locked() || recognizer != null) return;
+      AssistantRequest.submit(draft.getText().toString().trim(),SystemClock.elapsedRealtime());
+      startActivity(new Intent(this,MainActivity.class)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+      finish();
+    });
+    LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0,dp(52),1.22f);
+    right.leftMargin=dp(10);
+    actions.addView(submit,right);
+    panel.addView(actions);
+    setContentView(root);
+  }
+
+  private int dp(int n) { return Math.round(getResources().getDisplayMetrics().density*n); }
+  private GradientDrawable pill(int color,int radius) {
+    GradientDrawable shape=new GradientDrawable();
+    shape.setCornerRadius(dp(radius));
+    shape.setColor(color);
+    return shape;
+  }
+  private TextView label(String s,int size) {
+    TextView text = new TextView(this);
+    text.setText(s); text.setTextSize(size); text.setTextColor(0xfff3f2ff);
+    return text;
+  }
+  private Button button(String s,boolean primary) {
+    Button b = new Button(this);
+    b.setText(s); b.setAllCaps(false);
+    b.setTextColor(primary?0xff201831:0xffe6e4ff);
+    b.setBackground(pill(primary?0xffdcd4ff:0,26));
+    b.setTextSize(14);
+    b.setMinWidth(dp(44)); b.setMinimumWidth(dp(44));
+    b.setPadding(dp(8),0,dp(8),0);
+    b.setFilterTouchesWhenObscured(true);
+    return b;
+  }
+
+  @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+    super.onRequestPermissionsResult(request,permissions,results);
+    if (request!=AUDIO) return;
+    if (results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)
+      { granted=true; mic.post(this::afterPermission); }
+    else status.setText("Microphone access is off. Type here or enable it in Android settings.");
+  }
+
+  @Override public void onWindowFocusChanged(boolean focused) {
+    super.onWindowFocusChanged(focused);
+    if (focused) afterPermission();
+    else if (recognizer!=null) stop("Listening stopped.");
+  }
+  private void afterPermission() {
+    if (granted && hasWindowFocus()) { granted=false; listen(); }
+  }
+
+  private void listen() {
+    if (locked() || isFinishing() || isDestroyed() || !hasWindowFocus() || recognizer!=null) return;
+    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+      status.setText("No speech service found. You can type instead."); return;
+    }
+    try {
+      final SpeechRecognizer active = SpeechRecognizer.createSpeechRecognizer(this);
+      recognizer = active;
+      mic.setText("Stop"); submit.setEnabled(false); language.setEnabled(false);
+      draft.setEnabled(false);
+      status.setText("Starting microphone…");
+      active.setRecognitionListener(new RecognitionListener() {
+        @Override public void onReadyForSpeech(Bundle b) {
+          if (active==recognizer) status.setText(hindi?"सुन रहा हूँ…":"Listening…");
+        }
+        @Override public void onPartialResults(Bundle b) {
+          String partial=first(b);
+          if (active==recognizer && !partial.isEmpty()) status.setText(partial);
+        }
+        @Override public void onResults(Bundle b) {
+          if (active!=recognizer) return;
+          String result=first(b);
+          stop(result.isEmpty()?"No speech detected. Try again.":"Check your words, then open Jarvis.");
+          if (!result.isEmpty()) {
+            if (draft.length()>0) draft.append(" ");
+            draft.append(result);
+          }
+        }
+        @Override public void onError(int code) {
+          if (active==recognizer) stop(code==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
+              ? "Allow microphone access or type here." : "Couldn’t hear that. Check the language or try typing.");
+        }
+        @Override public void onBeginningOfSpeech() {}
+        @Override public void onRmsChanged(float level) {}
+        @Override public void onBufferReceived(byte[] audio) {}
+        @Override public void onEndOfSpeech() {}
+        @Override public void onEvent(int type, Bundle b) {}
+      });
+      Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+          .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE,hindi?"hi-IN":"en-IN");
+      handler.postDelayed(timeout,25000);
+      active.startListening(i);
+    } catch (RuntimeException unavailable) { stop("Speech unavailable. Type your request instead."); }
+  }
+
+  private static String first(Bundle b) {
+    ArrayList<String> rows=b==null?null:b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+    return rows==null || rows.isEmpty() || rows.get(0)==null?"":rows.get(0).trim();
+  }
+  private void stop(String message) {
+    handler.removeCallbacks(timeout);
+    SpeechRecognizer old=recognizer;
+    recognizer=null;
+    if (old!=null) { old.cancel(); old.destroy(); }
+    mic.setText("Speak"); language.setEnabled(true); submit.setEnabled(true); draft.setEnabled(true);
+    status.setText(message);
+  }
+  @Override protected void onPause() {
+    if (recognizer!=null) stop("Listening stopped.");
+    super.onPause();
+  }
+  @Override protected void onResume() {
+    super.onResume();
+    if (locked()) finish();
+  }
+}

@@ -72,6 +72,7 @@ export function PhoneTimerAlerts() {
                 ? 'Allow precise alarms so Android can deliver reminders on time.'
                 : 'Focus, breaks and reminders are on. Your lock screen follows Android privacy settings.'}
         </p>
+        {active && <p>Timed tasks and habit alerts follow your phone clock. Open Life OS after editing reminders on another device.</p>}
         <div className="flex flex-wrap gap-2">
           {settings.enabled && !settings.allowed && (
             <Button size="sm" onClick={() => run('permission')}>
