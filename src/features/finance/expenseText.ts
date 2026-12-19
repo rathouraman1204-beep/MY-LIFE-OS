@@ -6,7 +6,14 @@ export interface ExpenseDraft {
   note: string;
 }
 
-// Accept one unambiguous amount. Saving still goes through the normal expense form.
+const fuelLabel = /^(?:petrol|diesel|fuel|gasoline|refuel)$/i;
+const foodLabel = /^(?:food|meal|lunch|dinner|breakfast|tea|coffee|chai|snacks?|zomato|swiggy|soup|noodles|pizza|sandwich|burger|momos|samosa|biryani|juice|milk|water|fruit|rice|roti|paratha|dosa|idli|maggi|eggs?|salad|bread|pasta|ice cream|chicken soup|tomato soup|veg soup)$/i;
+
+export function quickCategory(label: string): ExpenseDraft['category'] {
+  return fuelLabel.test(label) ? 'Petrol' : foodLabel.test(label) ? 'Food' : 'Other';
+}
+
+// Accept one unambiguous amount. Only explicit commands can bypass review.
 export function readExpense(text: string, currency: string): ExpenseDraft | null {
   const line = text.trim();
   const matches = [...line.matchAll(/(?:^|\s)(₹|\$|€|£|INR|USD|EUR|GBP)?\s*(\d+(?:\.\d{1,2})?)(?=\s|$)/gi)];
@@ -20,7 +27,8 @@ export function readExpense(text: string, currency: string): ExpenseDraft | null
   if (minor <= 0 || !Number.isSafeInteger(minor)) return null;
   const note = line.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
   if (/[0-9₹$€£]|\b(?:inr|usd|eur|gbp)\b/i.test(note) || /(?:^|\s)[+-]$/.test(note)) return null;
-  const fuel = /\b(petrol|diesel|fuel|gasoline|refuel)\b/i.test(note);
-  const food = /\b(food|meal|lunch|dinner|breakfast|tea|coffee|chai|snacks?|zomato|swiggy)\b/i.test(note);
+  const words = note.split(/[^a-z]+/i);
+  const fuel = words.some(word => fuelLabel.test(word));
+  const food = foodLabel.test(note.replace(/^for /i,'')) || words.some(word => foodLabel.test(word));
   return { amount, category: fuel === food ? 'Other' : fuel ? 'Petrol' : 'Food', note };
 }

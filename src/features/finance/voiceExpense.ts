@@ -3,7 +3,7 @@ import { todayIso } from '@/lib/dates';
 import { parseToMinor } from '@/lib/money';
 import { generateId } from '@/lib/utils';
 import { transactionSchema } from '@/types/schemas';
-import type { ExpenseDraft } from './expenseText';
+import { quickCategory, type ExpenseDraft } from './expenseText';
 
 export const LAST_ACCOUNT_KEY = 'life_os_quick_expense_account';
 export const categories = [
@@ -25,6 +25,7 @@ export function directExpense(text: string, currency: string, draft: ExpenseDraf
     .replace(/^please /, '')
     .replace(/[.!।]$/, '')
     .replace(/\s+/g, ' ')
+    .replace(/सूप/g, 'soup')
     .replace(/पेट्रोल/g, 'petrol')
     .replace(/खाना/g, 'food')
     .replace(/चाय/g, 'chai')
@@ -34,23 +35,32 @@ export function directExpense(text: string, currency: string, draft: ExpenseDraf
   if (!prefix.test(line) && !suffix.test(line)) return false;
   const body = line.replace(prefix, '').replace(suffix, '').replace(/₹ */, '');
   const parsed =
-    body.match(/^(\d+(?:\.\d{1,2})?) (?:for |on )?([a-z]+)$/) ??
-    body.match(/^([a-z]+) (?:(?:ke|ka|के|का) )?(\d+(?:\.\d{1,2})?)$/);
+    body.match(/^(\d+(?:\.\d{1,2})?) (?:for |on )?([a-z]+(?: [a-z]+)?)$/) ??
+    body.match(/^([a-z]+(?: [a-z]+)??) (?:(?:ke|ka|के|का) )?(\d+(?:\.\d{1,2})?)$/);
   if (!parsed || !parsed.slice(1).includes(draft.amount)) return false;
   const label = parsed[1] === draft.amount ? parsed[2] : parsed[1];
-  return draft.category === 'Petrol'
-    ? /^(petrol|fuel|diesel|gasoline)$/.test(label!)
-    : /^(food|lunch|dinner|breakfast|tea|coffee|chai|snacks?|meal)$/.test(label!);
+  return !!label && quickCategory(label) === draft.category;
 }
 
-export async function saveVoiceExpense(text: string, draft: ExpenseDraft) {
+export function expenseReceipt(draft: ExpenseDraft) {
+  const note = draft.note.trim().toLowerCase();
+  const item = quickCategory(note) === draft.category ? note : draft.category.toLowerCase();
+  return {
+    title: 'Added ₹' + draft.amount + ' for ' + item,
+    speech: 'Sir, added ' + draft.amount + ' rupees for ' + item + '.',
+  };
+}
+
+// The panel has its own JS context without the app's sync hooks. Commit its outbox
+// entry in the same transaction so closing the panel cannot lose an offline edit.
+export async function saveVoiceExpense(text: string, draft: ExpenseDraft, panel = false) {
   let preferred = '';
   try {
     preferred = localStorage.getItem(LAST_ACCOUNT_KEY) ?? '';
   } catch {
     /* first use */
   }
-  return db.transaction('rw', db.preferences, db.accounts, db.transactions, async () => {
+  return db.transaction('rw', [db.preferences, db.accounts, db.transactions, db.syncOutbox], async () => {
     const prefs = await db.preferences.get('default');
     if (!prefs || !directExpense(text, prefs.currency, draft)) return;
     const active = await db.accounts.filter((a) => !a.isArchived && !a.isDemo).sortBy('createdAt');
@@ -95,15 +105,34 @@ export async function saveVoiceExpense(text: string, draft: ExpenseDraft) {
       updatedAt: timestamp,
     });
     await db.transactions.add(row);
+    if (panel)
+      await db.syncOutbox.put({
+        id: 'transactions:' + row.id,
+        tableName: 'transactions',
+        recordId: row.id,
+        op: 'upsert',
+        payload: { ...row },
+        updatedAt: timestamp,
+        queuedAt: Date.now(),
+      });
     return { id: row.id, updatedAt: timestamp, account: account.name };
   });
 }
 
-export async function undoVoiceExpense(receipt: Receipt) {
-  return db.transaction('rw', db.transactions, async () => {
+export async function undoVoiceExpense(receipt: Receipt, panel = false) {
+  return db.transaction('rw', db.transactions, db.syncOutbox, async () => {
     const item = await db.transactions.get(receipt.id);
     if (!item || item.updatedAt !== receipt.updatedAt)
       throw Error('This entry has changed. Review it in Transactions.');
     await db.transactions.delete(receipt.id);
+    if (panel)
+      await db.syncOutbox.put({
+        id: 'transactions:' + receipt.id,
+        tableName: 'transactions',
+        recordId: receipt.id,
+        op: 'delete',
+        updatedAt: new Date().toISOString(),
+        queuedAt: Date.now(),
+      });
   });
 }

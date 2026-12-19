@@ -12,6 +12,9 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      input: process.env.VITE_DIRECT_ANDROID === '1'
+        ? { main: path.resolve(__dirname,'index.html'), quick: path.resolve(__dirname,'quick.html') }
+        : path.resolve(__dirname,'index.html'),
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],

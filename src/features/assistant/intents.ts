@@ -79,7 +79,7 @@ export function routeQuestion(raw: string, currency: string, previous?: Topic): 
       .replace(/\s+(?:add kar(?: ?d[eo]|o)?|जोड़ दो|ऐड कर दो|ऐड करो|जोड़ो)$/i, '')
       .replace(/(?:^|\s)(?:ke|का|के|ka)\s+(?=₹?\d)/ig, ' ')
       .replace(/(\d)\s*(?:rupees?|rupay[e]?|rupaiye|रुपए|रुपये)(?=\s|$)/ig,'$1')
-      .replace(/पेट्रोल/g, 'petrol').replace(/चाय/g, 'chai').replace(/खाना/g, 'food');
+      .replace(/सूप/g, 'soup').replace(/पेट्रोल/g, 'petrol').replace(/चाय/g, 'chai').replace(/खाना/g, 'food');
     const draft = readExpense(input, currency);
     if (!draft) return hint('Use one amount in ' + currency + ', for example “150 petrol”.');
     return review('Check the amount, date and account before saving.', {

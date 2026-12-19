@@ -70,7 +70,21 @@ export function Nexus({ close }: { close: () => void }) {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     el.showModal();
+    const viewport = window.visualViewport;
+    const resize = () => {
+      if (!viewport || viewport.scale !== 1) return;
+      el.style.setProperty('--chat-height', viewport.height + 'px');
+      el.style.setProperty('--chat-top', viewport.offsetTop + 'px');
+      el.toggleAttribute('data-short', viewport.height < 500);
+    };
+    resize();
+    viewport?.addEventListener('resize', resize);
+    viewport?.addEventListener('scroll', resize);
+    window.addEventListener('resize', resize);
     return () => {
+      viewport?.removeEventListener('resize', resize);
+      viewport?.removeEventListener('scroll', resize);
+      window.removeEventListener('resize', resize);
       el.close();
       document.body.style.overflow = previous;
     };

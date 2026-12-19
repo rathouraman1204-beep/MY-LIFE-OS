@@ -17,7 +17,12 @@ import java.util.ArrayList;
 /** Visible, foreground-only entry point. Never read intent extras, screen contents or caller data. */
 public final class AssistActivity extends Activity {
   private EditText draft;
-  private TextView status;
+  private TextView status, privacy;
+  private FrameLayout root;
+  private PanelExpense expense;
+  private AnswerReader reader;
+  private final Runnable dismissReceipt = () -> finish();
+  private final Runnable panelTimeout = () -> showResult("timeout","","");
   private Button mic, language, submit;
   private SpeechRecognizer recognizer;
   private boolean hindi, granted;
@@ -38,7 +43,8 @@ public final class AssistActivity extends Activity {
     if (locked()) { finish(); return; }
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     hindi = getSharedPreferences("assistant", MODE_PRIVATE).getBoolean("hindi",false);
-    FrameLayout root = new FrameLayout(this);
+    root = new FrameLayout(this);
+    reader = new AnswerReader(this, () -> {});
     root.setOnClickListener(v -> finish());
     root.setOnApplyWindowInsetsListener((v, insets) -> {
       if (Build.VERSION.SDK_INT >= 30) {
@@ -116,7 +122,7 @@ public final class AssistActivity extends Activity {
     draft.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1800)});
     panel.addView(draft);
-    TextView privacy = label("Your phone transcribes speech. Simple expenses save immediately with Undo. General questions go to Groq. Web searches use public sources.",12);
+    privacy = label("Your phone transcribes speech. Simple expenses save immediately with Undo. General questions go to Groq. Web searches use public sources.",12);
     privacy.setTextColor(0xffc0bfd6);
     privacy.setPadding(0,dp(10),0,dp(17));
     panel.addView(privacy);
@@ -132,7 +138,7 @@ public final class AssistActivity extends Activity {
       else listen();
     });
     actions.addView(mic,new LinearLayout.LayoutParams(0,dp(52),1));
-    submit = button("Open Jarvis  ↗",true);
+    submit = button("Send  ↗",true);
     submit.setOnClickListener(v -> deliver(false));
     LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0,dp(52),1.22f);
     right.leftMargin=dp(10);
@@ -162,10 +168,90 @@ public final class AssistActivity extends Activity {
   private void deliver(boolean spoken) {
     if (handingOff || locked() || recognizer!=null || isFinishing() || !hasWindowFocus()) return;
     handingOff=true;
-    AssistantRequest.submit(draft.getText().toString().trim(),SystemClock.elapsedRealtime(),spoken);
+    String command = draft.getText().toString().trim();
+    if (!command.matches("(?s).*[0-9०-९].*")) { openChat(command,spoken); return; }
+    getSystemService(android.view.inputmethod.InputMethodManager.class)
+        .hideSoftInputFromWindow(draft.getWindowToken(),0);
+    draft.setEnabled(false);
+    mic.setEnabled(false);
+    submit.setEnabled(false);
+    language.setEnabled(false);
+    handsFree.setEnabled(false);
+    status.setText("Checking request…");
+    expense=new PanelExpense();
+    handler.postDelayed(panelTimeout,15000);
+    try {
+      expense.start(this,root,command,(state,title,speech)->{
+        if ("chat".equals(state)) {
+          handler.removeCallbacks(panelTimeout);
+          if (hasWindowFocus()) openChat(command,spoken); else finish();
+        } else showResult(state,title,speech);
+      });
+    } catch (RuntimeException unavailable) { showResult("failed","",""); }
+  }
+
+  private void openChat(String command, boolean spoken) {
+    if (locked() || isFinishing() || !hasWindowFocus()) return;
+    AssistantRequest.submit(command,SystemClock.elapsedRealtime(),spoken);
     startActivity(new Intent(this,MainActivity.class)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
     finish();
+  }
+
+  private void showResult(String state,String title,String speech) {
+    handler.removeCallbacks(panelTimeout);
+    handler.removeCallbacks(dismissReceipt);
+    if (isFinishing() || isDestroyed() || locked()) { finish(); return; }
+    draft.setVisibility(View.GONE);
+    privacy.setVisibility(View.GONE);
+    handsFree.setVisibility(View.GONE);
+    language.setVisibility(View.INVISIBLE);
+    status.setTextSize(20);
+    status.setTypeface(Typeface.DEFAULT_BOLD);
+    status.setPadding(0,dp(20),0,dp(20));
+    submit.setText("Done");
+    submit.setEnabled(true);
+    submit.setOnClickListener(v -> finish());
+    mic.setCompoundDrawables(null,null,null,null);
+    mic.setVisibility(View.GONE);
+    if ("saved".equals(state)) {
+      status.setText(title);
+      if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        status.setAlpha(0f);
+        status.animate().alpha(1f).setDuration(180).start();
+      }
+      mic.setVisibility(View.VISIBLE);
+      mic.setEnabled(true);
+      mic.setText("Undo");
+      mic.setOnClickListener(v -> {
+        handler.removeCallbacks(dismissReceipt);
+        reader.stop();
+        mic.setEnabled(false);
+        submit.setEnabled(false);
+        status.setText("Undoing…");
+        handler.postDelayed(panelTimeout,15000);
+        expense.undo();
+      });
+      if (hasWindowFocus()) reader.read(speech);
+      if (!getSystemService(android.view.accessibility.AccessibilityManager.class).isTouchExplorationEnabled())
+        handler.postDelayed(dismissReceipt,6500);
+    } else if ("undone".equals(state)) {
+      status.setText("Expense undone");
+      handler.postDelayed(dismissReceipt,2000);
+    } else if ("review".equals(state) || "login".equals(state) || "failed".equals(state)) {
+      status.setText("login".equals(state) ? "Sign in to Life OS to save expenses."
+          : "review".equals(state) ? "Check the amount and account before saving."
+          : "Couldn’t save. Review in Life OS.");
+      mic.setEnabled(true);
+      mic.setVisibility(View.VISIBLE);
+      mic.setText("Cancel");
+      mic.setOnClickListener(v -> finish());
+      submit.setText("Open Jarvis");
+      submit.setOnClickListener(v -> openChat(draft.getText().toString().trim(),false));
+    } else {
+      if (expense!=null) expense.close();
+      status.setText("Check Transactions before retrying.");
+    }
   }
 
   private int dp(int n) { return Math.round(getResources().getDisplayMetrics().density*n); }
@@ -238,7 +324,7 @@ public final class AssistActivity extends Activity {
         @Override public void onResults(Bundle b) {
           if (active!=recognizer) return;
           String result=first(b);
-          stop(result.isEmpty()?"No speech detected. Try again.":"Check your words, then open Jarvis.");
+          stop(result.isEmpty()?"No speech detected. Try again.":"Check your words, then tap Send.");
           if (!result.isEmpty()) {
             float[] scores=b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
             boolean uncertain=scores!=null && scores.length>0 && scores[0]>=0 && scores[0]<.60f;
@@ -283,7 +369,14 @@ public final class AssistActivity extends Activity {
   }
   @Override protected void onPause() {
     if (recognizer!=null) stop("Listening stopped.");
+    if (reader!=null) reader.stop();
     super.onPause();
+  }
+  @Override protected void onDestroy() {
+    handler.removeCallbacksAndMessages(null);
+    if (expense!=null) expense.close();
+    if (reader!=null) reader.release();
+    super.onDestroy();
   }
   @Override protected void onResume() {
     super.onResume();

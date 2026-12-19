@@ -35,7 +35,7 @@ import { usePreferences } from '@/db/hooks';
 import { ExpenseForm } from '@/features/finance/QuickExpensePage';
 import { routeQuestion, type LocalReply } from './intents';
 import { answerLocal } from './personal';
-import { saveVoiceExpense, undoVoiceExpense, type Receipt } from '../finance/voiceExpense';
+import { expenseReceipt, saveVoiceExpense, undoVoiceExpense, type Receipt } from '../finance/voiceExpense';
 import { confirmAction } from './confirmAction';
 
 type Entry = Turn & Partial<LocalReply> & { local?: boolean; receipt?: Receipt; speak?: boolean; spokenText?: string };
@@ -297,8 +297,8 @@ export function AssistantChat({
           setText('');
           setLookup('');
           if (spoken) androidCommand('expense_saved');
-          const answer = 'Added ₹' + draft.amount + ' for ' + draft.category.toLowerCase() + ' · ' + receipt.account;
-          const spokenText = 'Sir, added ' + draft.amount + ' rupees for ' + draft.category.toLowerCase() + '.';
+          const {title,speech:spokenText} = expenseReceipt(draft);
+          const answer = title + ' · ' + receipt.account;
           setTurns(old => [...old, { question, answer, receipt, spokenText, local:true, speak:spoken }]);
           return;
         }

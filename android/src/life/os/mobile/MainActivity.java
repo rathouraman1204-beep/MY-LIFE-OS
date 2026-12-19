@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
+import android.widget.FrameLayout;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -53,18 +54,20 @@ public class MainActivity extends Activity {
     reader=new AnswerReader(this,this::endSpeech);
     web = new WebView(this);
     web.setBackgroundColor(0xff18171c);
-    if (Build.VERSION.SDK_INT >= 35)
-      web.setOnApplyWindowInsetsListener(
-          (v, insets) -> {
-            android.graphics.Insets bars =
-                insets.getInsets(
-                    WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout()
-                        | WindowInsets.Type.ime());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return WindowInsets.CONSUMED;
-          });
-    setContentView(web);
+    // Padding on a WebView does not resize its fixed-position CSS viewport.
+    FrameLayout root = new FrameLayout(this);
+    root.setBackgroundColor(0xff18171c);
+    if (Build.VERSION.SDK_INT >= 30) {
+      getWindow().setDecorFitsSystemWindows(false);
+      root.setOnApplyWindowInsetsListener((v,insets) -> {
+        android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
+            | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+        v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+        return WindowInsets.CONSUMED;
+      });
+    }
+    root.addView(web, new FrameLayout.LayoutParams(-1,-1));
+    setContentView(root);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setAllowFileAccess(false);
@@ -90,42 +93,7 @@ public class MainActivity extends Activity {
           @Override
           public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             if (!local(r.getUrl())) return null;
-            String path = r.getUrl().getPath();
-            if (path == null || path.contains("..")) return missing();
-            String asset = r.isForMainFrame() ? "index.html" : path.substring(1);
-            String mime =
-                android.webkit.MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(asset.substring(asset.lastIndexOf('.') + 1));
-            if (asset.endsWith(".js")) mime = "application/javascript";
-            if (asset.endsWith(".woff2")) mime = "font/woff2";
-            try {
-              InputStream stream = getAssets().open(asset);
-              Map<String, String> headers = new HashMap<>();
-              headers.put(
-                  "Content-Security-Policy",
-                  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src"
-                      + " 'self' data: blob:; connect-src 'self' https: wss:; frame-src 'none';"
-                      + " object-src 'none'; base-uri 'none'; form-action 'none'");
-              return new WebResourceResponse(
-                  mime == null ? "application/octet-stream" : mime,
-                  null,
-                  200,
-                  "OK",
-                  headers,
-                  stream);
-            } catch (IOException e) {
-              return missing();
-            }
-          }
-
-          private WebResourceResponse missing() {
-            return new WebResourceResponse(
-                "text/plain",
-                "UTF-8",
-                404,
-                "Not found",
-                Collections.emptyMap(),
-                new ByteArrayInputStream(new byte[0]));
+            return AppAssets.serve(MainActivity.this, r, "index.html");
           }
         });
     web.setWebChromeClient(

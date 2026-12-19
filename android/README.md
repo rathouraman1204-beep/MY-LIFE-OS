@@ -4,18 +4,20 @@ This personal-install build bundles the web app for offline use. It needs Androi
 
 ## JARVIS on Android
 
-For V2.1 or V2.2 Preview 1, install 2.2 Preview 2 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
+For V2.1 or earlier V2.2 previews, install 2.2 Preview 3 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
 
 1. Search Android Settings for **Digital assistant app** and select **Life OS V2** or **JARVIS** if listed. On phones set up to launch the assistant with the power button, hold it while unlocked.
 2. If your phone filters the list of assistants, edit Quick Settings and add the **JARVIS** tile. The microphone in the JARVIS composer also opens the panel.
 3. Allow microphone access with **Speak** on the first launch if needed. After that, the visible panel listens once on launch while unlocked. Tap **Stop** to change language or turn off **Listen on launch and send voice requests**. Android's speech service may process audio remotely.
-4. Try “Add 150 for petrol” or “Petrol ke 150 rupay add kar de”. Check the amount and account in the receipt. **Undo expense** removes this entry if it has not been edited. Test the media volume and install an English or Hindi offline voice for automatic spoken replies.
+4. From another app, say “Add 60 rupees for soup” or “Petrol ke 150 rupay add kar de”. The panel shows a short receipt with **Undo** and **Done**, then returns to the previous app. Undo is available for 6.5 seconds or until dismissal with touch exploration enabled. Test the media volume and install an English or Hindi offline voice for automatic spoken replies.
 
-Only explicit typed or final spoken commands with one clear INR amount and a recognized food or fuel category qualify. The last quick expense account or the single active non-demo account is used. If needed, save a real expense through the form first to select the account. Suspected duplicates within one minute, ambiguous expenses, timers, tasks and projects retain review. **Stop** and **Open Jarvis** let you use manual review.
+Only explicit typed or final spoken commands with one clear INR amount and a recognized food or fuel category qualify. The last quick expense account or the single active non-demo account is used. If needed, save a real expense through the form first to select the account. Suspected duplicates within one minute, ambiguous expenses, timers, tasks and projects retain review. Tap **Stop** to type, then **Send**. When a request requires review, use **Open Jarvis**.
+
+The panel checks the signed-in owner and uses the same local transaction database as the app. A valid previously verified session is required offline. Saving and Undo both queue the change atomically. If the panel closes before upload finishes, normal Life OS sync retries the queued record. A local receipt confirms a saved expense, not completed cloud delivery.
 
 The panel accepts system UI and same-app launches. Use the Quick Settings tile or in-app mic if the manufacturer's power shortcut lacks Android's status bar permission. JARVIS ignores caller text and screen contents. The pending draft expires in 90 seconds. General questions are sent to Groq and saved to your V2 account. The server can include up to four prior Groq exchanges. Public lookups use the current topic only. No model output triggers a local action.
 
-### V2.2 Preview 2 cloud setup
+### V2.2 Preview 3 cloud setup
 
 This build uses the authenticated `jarvis` endpoint with the V2 Groq secret. See [JARVIS](../docs/backend/JARVIS.md) for setup, privacy and search limits. After a successful spoken expense, Android reads a short receipt without the account name.
 

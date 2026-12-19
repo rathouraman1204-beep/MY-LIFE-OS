@@ -3,6 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { createDefaultPreferences, db } from '@/db/database';
 import {
   directExpense,
+  expenseReceipt,
   LAST_ACCOUNT_KEY,
   saveVoiceExpense,
   undoVoiceExpense,
@@ -23,6 +24,7 @@ const account = {
 } as const;
 beforeEach(async () => {
   localStorage.removeItem(LAST_ACCOUNT_KEY);
+  await db.syncOutbox.clear();
   await db.transactions.clear();
   await db.accounts.clear();
   await db.accounts.put(account);
@@ -75,4 +77,43 @@ it('requires a preferred account if there are several and honors currency', asyn
   await db.preferences.update('default', { currency: 'INR' });
   await saveVoiceExpense(command, draft);
   expect((await db.transactions.toArray())[0]?.accountId).toBe('second');
+});
+
+it.each(['add 60 rupees for soup', 'Add ₹60 for soup.', 'Soup ke 60 rupay add kar de', 'सूप के ६० रुपये जोड़ दो'])(
+  'saves and reverses a panel expense with a durable outbox for %s',
+  async (text) => {
+    const request = routeQuestion(text, 'INR');
+    if (!request || !('reply' in request) || request.reply.action?.kind !== 'expense')
+      throw Error('not parsed');
+    const parsed = request.reply.action.draft;
+    expect(parsed.category).toBe('Food');
+    expect(expenseReceipt(parsed)).toEqual({
+      title: 'Added ₹60 for soup',
+      speech: 'Sir, added 60 rupees for soup.',
+    });
+    const result = await saveVoiceExpense(text, parsed, true);
+    expect(result).toBeDefined();
+    const key = 'transactions:' + result!.id;
+    expect(await db.syncOutbox.get(key)).toMatchObject({
+      op: 'upsert',
+      payload: { amountMinor: 6000, category: 'Dining & Coffee' },
+    });
+    expect(await saveVoiceExpense(text, parsed, true)).toBeUndefined();
+    await undoVoiceExpense(result!, true);
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.syncOutbox.get(key)).toMatchObject({ op: 'delete' });
+  },
+);
+
+it('rolls back the expense if a panel sync entry cannot be written', async () => {
+  function fail() {
+    throw Error('Outbox blocked');
+  }
+  db.syncOutbox.hook('creating', fail);
+  try {
+    await expect(saveVoiceExpense(command, draft, true)).rejects.toThrow('Outbox blocked');
+    expect(await db.transactions.count()).toBe(0);
+  } finally {
+    db.syncOutbox.hook('creating').unsubscribe(fail);
+  }
 });

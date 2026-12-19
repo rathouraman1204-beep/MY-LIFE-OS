@@ -198,8 +198,10 @@ export async function enqueueAllLocalRecords(skip = new Set<string>()): Promise<
   return items.length;
 }
 
-export async function pushOutbox(client: SupabaseClient, userId: string): Promise<number> {
-  const pending = await db.syncOutbox.orderBy('queuedAt').toArray();
+export async function pushOutbox(client: SupabaseClient, userId: string, onlyKey?: string): Promise<number> {
+  const pending = onlyKey
+    ? await db.syncOutbox.where('id').equals(onlyKey).toArray()
+    : await db.syncOutbox.orderBy('queuedAt').toArray();
   if (pending.length === 0) return 0;
 
   const rows: RemoteSyncRow[] = pending.map((item) => ({

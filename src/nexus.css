@@ -95,10 +95,10 @@
   --surface: color-mix(in srgb,var(--bg-surface) 78%,transparent);
   --muted: color-mix(in srgb,var(--text-primary) 66%,var(--bg-canvas));
   position:fixed;
-  inset:0;
-  margin:auto;
+  inset:var(--chat-top,0px) 0 auto;
+  margin:0 auto;
   width:100%;
-  height:100dvh;
+  height:var(--chat-height,100dvh);
   max-height:none;
   max-width:none;
   border:0;
@@ -290,8 +290,15 @@
   .j-horizon {display:none}
   .ja-top button {min-height:36px}
   .j-tools {max-height:calc(100dvh - 125px)}
-  .nx-wrap:has(.ja-permission) textarea {display:none}
 }
+.nexus[data-short] .nx-wrap {padding-block:6px 8px}
+.nexus[data-short] .nx-compose {padding:.42rem}
+.nexus[data-short] .nx-compose textarea {min-height:36px;max-height:calc(var(--chat-height)*.22)}
+.nexus[data-short] .j-controls {margin-top:0}
+.nexus[data-short] .j-horizon {display:none}
+.nexus[data-short] .j-tools {max-height:calc(var(--chat-height) - 126px)}
+.nexus[data-short] :is(.j-error,.ja-permission) {max-height:calc(var(--chat-height)*.24)}
+.nexus[data-short] .ja-top button {min-height:36px}
 @keyframes j-entry {from{opacity:0;transform:translateY(9px)}}
 @keyframes j-float {to{transform:translateY(-5%) rotate(7deg)}}
 @keyframes j-sheen {to{transform:rotate(21deg) translateY(-5%)}}
