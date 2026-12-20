@@ -54,6 +54,28 @@ export function expenseReceipt(draft: ExpenseDraft) {
 // The panel has its own JS context without the app's sync hooks. Commit its outbox
 // entry in the same transaction so closing the panel cannot lose an offline edit.
 export async function saveVoiceExpense(text: string, draft: ExpenseDraft, panel = false) {
+  return writeExpense(draft, panel, { text });
+}
+
+export function savePanelExpense(draft: ExpenseDraft, accountId: string) {
+  return writeExpense(draft, true, { accountId });
+}
+
+async function writeExpense(
+  draft: ExpenseDraft,
+  panel: boolean,
+  source: { text: string } | { accountId: string },
+) {
+  const manual = 'accountId' in source;
+  const category = categories.find((c) => c.label === draft.category);
+  const amountMinor = parseToMinor(draft.amount);
+  if (
+    !category ||
+    !/^\d+(?:\.\d{1,2})?$/.test(draft.amount) ||
+    !Number.isSafeInteger(amountMinor) ||
+    amountMinor <= 0
+  )
+    return;
   let preferred = '';
   try {
     preferred = localStorage.getItem(LAST_ACCOUNT_KEY) ?? '';
@@ -62,16 +84,17 @@ export async function saveVoiceExpense(text: string, draft: ExpenseDraft, panel 
   }
   return db.transaction('rw', [db.preferences, db.accounts, db.transactions, db.syncOutbox], async () => {
     const prefs = await db.preferences.get('default');
-    if (!prefs || !directExpense(text, prefs.currency, draft)) return;
+    if (!prefs || prefs.currency !== 'INR' || (!manual && !directExpense(source.text, prefs.currency, draft)))
+      return;
     const active = await db.accounts.filter((a) => !a.isArchived && !a.isDemo).sortBy('createdAt');
-    const account = preferred
-      ? active.find((a) => a.id === preferred)
-      : active.length === 1
-        ? active[0]
-        : undefined;
+    const account = manual
+      ? active.find((a) => a.id === source.accountId)
+      : preferred
+        ? active.find((a) => a.id === preferred)
+        : active.length === 1
+          ? active[0]
+          : undefined;
     if (!account) return;
-    const category = categories.find((c) => c.label === draft.category)!;
-    const amountMinor = parseToMinor(draft.amount);
     const date = todayIso(prefs.timezone);
     const now = new Date();
     const timestamp = now.toISOString();

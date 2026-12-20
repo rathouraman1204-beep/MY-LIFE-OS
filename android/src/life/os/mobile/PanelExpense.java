@@ -5,7 +5,7 @@ import android.app.KeyguardManager;
 import android.net.Uri;
 import android.view.ViewGroup;
 import android.webkit.*;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import org.json.JSONObject;
 
 /** Use the APK's own IndexedDB origin while keeping the calling app in view. */
@@ -16,12 +16,21 @@ final class PanelExpense {
   private WebView worker;
   private WebMessagePort port;
 
-  void start(Activity host, FrameLayout root, String text, Listener listener) {
+  void start(Activity host, LinearLayout root, String text, Listener listener) {
     worker = new WebView(host);
+    worker.setBackgroundColor(0);
+    worker.setOutlineProvider(new android.view.ViewOutlineProvider() {
+      @Override public void getOutline(android.view.View v, android.graphics.Outline outline) {
+        outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),host.getResources().getDisplayMetrics().density*16f);
+      }
+    });
+    worker.setClipToOutline(true);
+    worker.setFilterTouchesWhenObscured(true);
+    worker.setImportantForAutofill(WebView.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
     worker.setAlpha(0.01f);
     worker.setFocusable(false);
     worker.setImportantForAccessibility(WebView.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-    root.addView(worker, 0, new FrameLayout.LayoutParams(1, 1));
+    root.addView(worker, 1, 1);
     WebSettings settings = worker.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
@@ -52,6 +61,10 @@ final class PanelExpense {
             JSONObject response;
             try { response=new JSONObject(message.getData()); }
             catch (Exception invalid) { listener.result("failed","",""); return; }
+            if ("widget".equals(response.optString("state"))) {
+              ExpenseWidgetProvider.refreshFigures(host,response.optJSONObject("fields"));
+              return;
+            }
             listener.result(response.optString("state"),response.optString("title"),response.optString("speech"));
           }
         });
@@ -59,6 +72,17 @@ final class PanelExpense {
       }
     });
     worker.loadUrl(PAGE);
+  }
+
+  void editor(boolean visible) {
+    if (worker==null) return;
+    worker.setImportantForAccessibility(visible ? WebView.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        : WebView.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    worker.setFocusableInTouchMode(visible);
+    worker.setFocusable(visible);
+    worker.setAlpha(visible ? 1f : 0f);
+    worker.setLayoutParams(new LinearLayout.LayoutParams(visible ? -1 : 1,visible ? -2 : 1));
+    if (!visible) worker.clearFocus();
   }
 
   void undo() {

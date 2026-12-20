@@ -57,16 +57,12 @@ public class MainActivity extends Activity {
     // Padding on a WebView does not resize its fixed-position CSS viewport.
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(0xff18171c);
-    if (Build.VERSION.SDK_INT >= 30) {
-      getWindow().setDecorFitsSystemWindows(false);
-      root.setOnApplyWindowInsetsListener((v,insets) -> {
-        android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
-            | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-        v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
-        return WindowInsets.CONSUMED;
-      });
-    }
+    new WindowFit(this, root);
     root.addView(web, new FrameLayout.LayoutParams(-1,-1));
+    // Some WebViews leave visualViewport stale even after their native view shrinks.
+    web.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+      if (b-t!=ob-ot || r-l!=or-ol) publishHeight();
+    });
     setContentView(root);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
@@ -74,6 +70,8 @@ public class MainActivity extends Activity {
     web.getSettings().setAllowContentAccess(false);
     web.setWebViewClient(
         new WebViewClient() {
+          @Override public void onPageFinished(WebView v, String url) { publishHeight(); }
+
           @Override
           public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri target = r.getUrl();
@@ -195,6 +193,12 @@ public class MainActivity extends Activity {
       case "places":
         Places.configure(this,new JSONObject(value));
         return "";
+      case "places_health":
+        return Places.status(this);
+      case "places_settings":
+        startActivity("gps".equals(value) ? new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
+        return "";
       case "places_status":
         return Places.enabled(this)?"on":"off";
       case "places_toggle":
@@ -315,7 +319,14 @@ public class MainActivity extends Activity {
     }
   }
 
+  private void publishHeight() {
+    if (web!=null && web.getHeight()>0)
+      web.evaluateJavascript("window.lifeOSHeightPx="+web.getHeight()
+          +";window.dispatchEvent(new Event('lifeos-viewport'))",null);
+  }
+
   private void refresh() {
+    publishHeight();
     if (web != null)
       web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-android'))", null);
   }

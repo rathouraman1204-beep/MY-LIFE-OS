@@ -89,6 +89,7 @@ export function watchPlace(site: Place, visit: (inside: boolean) => void, report
   }
   let watch: number | undefined;
   let timer: number | undefined;
+  let retry: number | undefined;
   let target: boolean | null = null;
   let stable: boolean | null = null;
   let generation = 0;
@@ -98,12 +99,26 @@ export function watchPlace(site: Place, visit: (inside: boolean) => void, report
     clearTimeout(timer);
     target = null;
   }
-  function fail() {
+  function fail(error?: GeolocationPositionError) {
+    if (!active || document.hidden) return;
     clear();
-    report('Location unavailable. Allow precise location and try again.');
+    clearTimeout(retry);
+    if (error?.code !== 1) retry = window.setTimeout(restart, 30_000);
+    report(
+      error?.code === 1
+        ? 'Allow precise location in Android or browser settings.'
+        : 'Waiting for a GPS fix. Life OS will retry automatically.',
+    );
+  }
+  function watchError(error: GeolocationPositionError) {
+    // A provider handoff can interrupt a watch momentarily. Keep the scheduled
+    // verification, which still requires a second accurate, matching fix.
+    if (error.code === 2 && target !== null) return;
+    fail(error);
   }
   function sample({ coords }: GeolocationPosition) {
     if (!active || document.hidden) return;
+    clearTimeout(retry);
     const next = inside(site, coords);
     if (next === null) {
       clear();
@@ -112,7 +127,10 @@ export function watchPlace(site: Place, visit: (inside: boolean) => void, report
     }
     if (next === target) return;
     clear();
-    if (next === stable) return;
+    if (next === stable) {
+      report('');
+      return;
+    }
     target = next;
     const version = generation;
     timer = window.setTimeout(
@@ -121,32 +139,42 @@ export function watchPlace(site: Place, visit: (inside: boolean) => void, report
           ({ coords }) => {
             if (!active || document.hidden || version !== generation) return;
             clear();
-            if (inside(site, coords) !== next) return;
+            if (inside(site, coords) !== next) {
+              retry = window.setTimeout(restart, 15_000);
+              return;
+            }
             stable = next;
             report('');
             visit(next);
           },
-          () => {
-            if (version === generation) fail();
+          (error) => {
+            if (version === generation) fail(error);
           },
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
         );
       },
       next ? 15000 : 60000,
     );
   }
   function restart() {
+    clearTimeout(retry);
     clear();
     if (watch !== undefined) gps.clearWatch(watch);
     watch = undefined;
     stable = null;
     if (active && !document.hidden)
-      watch = gps.watchPosition(sample, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: 90000 });
+      watch = gps.watchPosition(sample, watchError, {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 90000,
+      });
   }
+  window.addEventListener('lifeos-check-places', restart);
   document.addEventListener('visibilitychange', restart);
   restart();
   return () => {
     active = false;
+    window.removeEventListener('lifeos-check-places', restart);
     document.removeEventListener('visibilitychange', restart);
     restart();
   };

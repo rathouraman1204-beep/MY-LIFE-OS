@@ -105,13 +105,17 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
     }
   }
   useEffect(() => {
+    let manual = false;
+    const requestCheck = () => { manual = true; };
     const stateKey = 'visit:' + key;
     function transition(next: boolean, native?: Visit, yes = false) {
       if (sending.current) return;
+      const recheck = manual;
+      manual = false;
       const direction = next ? 'inside' : 'outside';
       const previous = localStorage.getItem(stateKey);
       if (
-        !native &&
+        !native && !recheck &&
         direction === previous &&
         !localStorage.getItem(pendingKey) &&
         (!next || localStorage.getItem('day:' + key) === todayIso())
@@ -135,9 +139,8 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
           localStorage.removeItem(pendingKey);
           closeAlert(stored);
           setVisit(null);
-          return;
-        }
-        item = { id: stored, at, inside: next };
+          if (!recheck) return;
+        } else item = { id: stored, at, inside: next };
       }
       const prompt = item ?? { inside: next, id: crypto.randomUUID(), at: Date.now() };
       localStorage.setItem(pendingKey, prompt.id);
@@ -159,10 +162,12 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
     }
     nativeEvent();
     window.addEventListener('lifeos-android', nativeEvent);
+    window.addEventListener('lifeos-check-places', requestCheck);
     const stop = watchPlace(site, transition, report);
     return () => {
       stop?.();
       window.removeEventListener('lifeos-android', nativeEvent);
+      window.removeEventListener('lifeos-check-places', requestCheck);
     };
   }, [site, key, pendingKey, user]);
 

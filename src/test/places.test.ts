@@ -32,8 +32,10 @@ it('ignores boundary drift, poor readings and duplicate positions', () => {
   expect(inside(site, { ...site, accuracy: 150 })).toBeNull();
   let coords = { ...site, accuracy: 8 };
   let sample: (p: object) => void = () => {};
+  let interrupt: (error: object) => void = () => {};
   const gps = {
-    watchPosition: (cb: typeof sample) => {
+    watchPosition: (cb: typeof sample, error: typeof interrupt) => {
+      interrupt = error;
       sample = cb;
       return 1;
     },
@@ -44,7 +46,10 @@ it('ignores boundary drift, poor readings and duplicate positions', () => {
   const visit = vi.fn();
   const stop = watchPlace(site, visit, vi.fn());
   sample({ coords });
-  vi.advanceTimersByTime(14999);
+  vi.advanceTimersByTime(7000);
+  interrupt({ code: 2 });
+  sample({ coords });
+  vi.advanceTimersByTime(7999);
   expect(visit).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
   expect(visit).toHaveBeenCalledWith(true);
@@ -88,4 +93,32 @@ it('keeps newer edits from another device', async () => {
   await db.tasks.put({ ...task, updatedAt: new Date().toISOString(), title: 'Already changed' });
   expect(await decideTask(task, 'tomorrow', timezone)).toBe(false);
   expect((await db.tasks.get(task.id))?.date).toBe(task.date);
+});
+
+it('restarts on demand and retries timed out readings only while watching', () => {
+  vi.useFakeTimers();
+  let fail: (error: object) => void = () => {};
+  const gps = {
+    watchPosition: vi.fn((_cb: unknown, error: typeof fail) => {
+      fail = error;
+      return 7;
+    }),
+    clearWatch: vi.fn(),
+  };
+  vi.stubGlobal('navigator', { geolocation: gps });
+  const stop = watchPlace(site, vi.fn(), vi.fn());
+  fail({ code: 3 });
+  vi.advanceTimersByTime(30000);
+  expect(gps.watchPosition).toHaveBeenCalledTimes(2);
+  fail({ code: 1 });
+  vi.advanceTimersByTime(30000);
+  expect(gps.watchPosition).toHaveBeenCalledTimes(2);
+  window.dispatchEvent(new Event('lifeos-check-places'));
+  expect(gps.watchPosition).toHaveBeenCalledTimes(3);
+  fail({ code: 3 });
+  stop?.();
+  vi.advanceTimersByTime(30000);
+  window.dispatchEvent(new Event('lifeos-check-places'));
+  expect(gps.watchPosition).toHaveBeenCalledTimes(3);
+  expect(gps.clearWatch).toHaveBeenCalledTimes(3);
 });

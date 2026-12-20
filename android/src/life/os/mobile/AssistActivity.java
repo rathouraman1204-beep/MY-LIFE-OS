@@ -16,6 +16,11 @@ import java.util.ArrayList;
 
 /** Visible, foreground-only entry point. Never read intent extras, screen contents or caller data. */
 public final class AssistActivity extends Activity {
+  static final String EDIT = "life.os.mobile.expense.";
+  private LinearLayout panel, actions;
+  private Button addExpense;
+  private String preset;
+  private boolean light;
   private EditText draft;
   private TextView status, privacy;
   private FrameLayout root;
@@ -43,22 +48,19 @@ public final class AssistActivity extends Activity {
     if (locked()) { finish(); return; }
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     hindi = getSharedPreferences("assistant", MODE_PRIVATE).getBoolean("hindi",false);
+    light = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        == android.content.res.Configuration.UI_MODE_NIGHT_NO;
+    if (light) setTheme(R.style.JarvisLightPanel);
     root = new FrameLayout(this);
     reader = new AnswerReader(this, () -> {});
     root.setOnClickListener(v -> finish());
-    root.setOnApplyWindowInsetsListener((v, insets) -> {
-      if (Build.VERSION.SDK_INT >= 30) {
-        Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime()
-            | WindowInsets.Type.displayCutout());
-        v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
-      }
-      return insets;
-    });
+    new WindowFit(this, root);
     ScrollView scroll = new ScrollView(this);
     scroll.setClickable(true);
     scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
     GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-        new int[]{0xfc272b42,0xfc1b1a2d,0xfc261f34});
+        light ? new int[]{0xffedf4ff,0xfff9f8ff,0xfff2efff}
+              : new int[]{0xff272b42,0xff181929,0xff261f34});
     surface.setCornerRadius(dp(30));
     surface.setStroke(dp(1),0x35ffffff);
     scroll.setBackground(surface);
@@ -67,7 +69,7 @@ public final class AssistActivity extends Activity {
         Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
     bounds.setMargins(0,dp(12),0,dp(14));
     root.addView(scroll,bounds);
-    LinearLayout panel = new LinearLayout(this);
+    panel = new LinearLayout(this);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(dp(19),dp(14),dp(19),dp(19));
     scroll.addView(panel);
@@ -105,30 +107,31 @@ public final class AssistActivity extends Activity {
     panel.addView(top);
     status = label("Tap Speak or type a request.",15);
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    status.setPadding(0,dp(21),0,dp(12));
+    status.setPadding(0,dp(14),0,dp(12));
     panel.addView(status);
     draft = new EditText(this);
     draft.setSaveEnabled(false);
-    draft.setMinLines(2);
+    draft.setMinLines(1);
     draft.setMaxLines(4);
     draft.setTextSize(17);
     draft.setGravity(Gravity.TOP|Gravity.START);
     draft.setHint("Add ₹150 for petrol");
-    draft.setHintTextColor(0xffabaac2);
-    draft.setTextColor(Color.WHITE);
-    draft.setBackground(pill(0x16ffffff,18));
+    draft.setHintTextColor(light?0xff645f80:0xffabaac2);
+    draft.setTextColor(light?0xff211e3f:Color.WHITE);
+    draft.setBackground(pill(light?0x1046359c:0x16ffffff,18));
     draft.setPadding(dp(15),dp(13),dp(15),dp(13));
     draft.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     draft.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1800)});
     panel.addView(draft);
-    privacy = label("Your phone transcribes speech. Simple expenses save immediately with Undo. General questions go to Groq. Web searches use public sources.",12);
-    privacy.setTextColor(0xffc0bfd6);
+    privacy = label("Your phone transcribes speech. Expenses save here with Undo. Questions go to Groq.",12);
+    privacy.setTextColor(light?0xff585575:0xffc0bfd6);
     privacy.setPadding(0,dp(10),0,dp(17));
     panel.addView(privacy);
-    LinearLayout actions = new LinearLayout(this);
+    actions = new LinearLayout(this);
     mic = button("Speak",false);
-    mic.setBackground(pill(0x21ffffff,26));
+    mic.setBackground(pill(light?0xff534696:0x21ffffff,26));
+    mic.setTextColor(Color.WHITE);
     mic.setCompoundDrawablesWithIntrinsicBounds(R.drawable.voice,0,0,0);
     mic.setCompoundDrawablePadding(dp(6));
     mic.setOnClickListener(v -> {
@@ -144,9 +147,15 @@ public final class AssistActivity extends Activity {
     right.leftMargin=dp(10);
     actions.addView(submit,right);
     panel.addView(actions);
+    addExpense = button("＋   Add expense",false);
+    addExpense.setBackground(pill(light ? 0x1446359c : 0x1aada6ff,24));
+    addExpense.setOnClickListener(v -> beginEditor("Other"));
+    LinearLayout.LayoutParams shortcut = new LinearLayout.LayoutParams(-1,dp(48));
+    shortcut.topMargin=dp(10);
+    panel.addView(addExpense,shortcut);
     handsFree = new CheckBox(this);
-    handsFree.setText("Listen on launch and send voice requests");
-    handsFree.setTextColor(0xffdde2ff);
+    handsFree.setText("Listen and send on launch");
+    handsFree.setTextColor(light?0xff48406e:0xffdde2ff);
     handsFree.setTextSize(13);
     handsFree.setMinHeight(dp(48));
     handsFree.setChecked(getSharedPreferences("assistant", MODE_PRIVATE).getBoolean("auto",true));
@@ -161,8 +170,18 @@ public final class AssistActivity extends Activity {
           .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
     }
     // Only system UI or this package can launch the activity. Never prompt again on launch.
-    granted=state==null && handsFree.isChecked() &&
+    String action=getIntent().getAction();
+    for (String item:new String[]{"Food","Petrol","Other"})
+      if ((EDIT+item).equals(action)) preset=item;
+    granted=preset==null && state==null && handsFree.isChecked() &&
         checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
+  }
+
+  private void beginEditor(String category) {
+    if (handingOff || locked() || !hasWindowFocus()) return;
+    if (recognizer!=null) stop("");
+    handingOff=true;
+    runPanel("panel:"+category,false);
   }
 
   private void deliver(boolean spoken) {
@@ -170,6 +189,11 @@ public final class AssistActivity extends Activity {
     handingOff=true;
     String command = draft.getText().toString().trim();
     if (!command.matches("(?s).*[0-9०-९].*")) { openChat(command,spoken); return; }
+    runPanel(command,spoken);
+  }
+
+  private void runPanel(String command,boolean spoken) {
+    addExpense.setVisibility(View.GONE);
     getSystemService(android.view.inputmethod.InputMethodManager.class)
         .hideSoftInputFromWindow(draft.getWindowToken(),0);
     draft.setEnabled(false);
@@ -177,11 +201,16 @@ public final class AssistActivity extends Activity {
     submit.setEnabled(false);
     language.setEnabled(false);
     handsFree.setEnabled(false);
-    status.setText("Checking request…");
+    status.setText(command.startsWith("panel:") ? "Opening expense…" : "Checking request…");
+    draft.setVisibility(View.GONE);
+    privacy.setVisibility(View.GONE);
+    actions.setVisibility(View.GONE);
+    handsFree.setVisibility(View.GONE);
+    language.setVisibility(View.GONE);
     expense=new PanelExpense();
     handler.postDelayed(panelTimeout,15000);
     try {
-      expense.start(this,root,command,(state,title,speech)->{
+      expense.start(this,panel,command,(state,title,speech)->{
         if ("chat".equals(state)) {
           handler.removeCallbacks(panelTimeout);
           if (hasWindowFocus()) openChat(command,spoken); else finish();
@@ -205,7 +234,17 @@ public final class AssistActivity extends Activity {
     draft.setVisibility(View.GONE);
     privacy.setVisibility(View.GONE);
     handsFree.setVisibility(View.GONE);
-    language.setVisibility(View.INVISIBLE);
+    language.setVisibility(View.GONE);
+    if ("review".equals(state)) {
+      actions.setVisibility(View.GONE);
+      status.setText("New expense  ·  Today");
+      expense.editor(true);
+      return;
+    }
+    if (expense!=null) expense.editor(false);
+    getSystemService(android.view.inputmethod.InputMethodManager.class)
+        .hideSoftInputFromWindow(root.getWindowToken(),0);
+    actions.setVisibility(View.VISIBLE);
     status.setTextSize(20);
     status.setTypeface(Typeface.DEFAULT_BOLD);
     status.setPadding(0,dp(20),0,dp(20));
@@ -238,9 +277,10 @@ public final class AssistActivity extends Activity {
     } else if ("undone".equals(state)) {
       status.setText("Expense undone");
       handler.postDelayed(dismissReceipt,2000);
-    } else if ("review".equals(state) || "login".equals(state) || "failed".equals(state)) {
+    } else if ("setup".equals(state)) {
+      status.setText(title);
+    } else if ("login".equals(state) || "failed".equals(state)) {
       status.setText("login".equals(state) ? "Sign in to Life OS to save expenses."
-          : "review".equals(state) ? "Check the amount and account before saving."
           : "Couldn’t save. Review in Life OS.");
       mic.setEnabled(true);
       mic.setVisibility(View.VISIBLE);
@@ -263,14 +303,14 @@ public final class AssistActivity extends Activity {
   }
   private TextView label(String s,int size) {
     TextView text = new TextView(this);
-    text.setText(s); text.setTextSize(size); text.setTextColor(0xfff3f2ff);
+    text.setText(s); text.setTextSize(size); text.setTextColor(light?0xff211e3f:0xfff3f2ff);
     return text;
   }
   private Button button(String s,boolean primary) {
     Button b = new Button(this);
     b.setText(s); b.setAllCaps(false);
-    b.setTextColor(primary?0xff201831:0xffe6e4ff);
-    b.setBackground(pill(primary?0xffdcd4ff:0,26));
+    b.setTextColor(light ? (primary?Color.WHITE:0xff43387a) : (primary?0xff201831:0xffe6e4ff));
+    b.setBackground(pill(primary?(light?0xff5645bf:0xffdcd4ff):0,26));
     b.setTextSize(14);
     b.setMinWidth(dp(44)); b.setMinimumWidth(dp(44));
     b.setPadding(dp(8),0,dp(8),0);
@@ -288,7 +328,11 @@ public final class AssistActivity extends Activity {
 
   @Override public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
-    if (focused) afterPermission();
+    if (focused && preset!=null) {
+      String selected=preset;
+      preset=null;
+      beginEditor(selected);
+    } else if (focused) afterPermission();
     else if (recognizer!=null) stop("Listening stopped.");
   }
   private void afterPermission() {

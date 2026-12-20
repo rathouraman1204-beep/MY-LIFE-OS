@@ -6,6 +6,7 @@ import {
   expenseReceipt,
   LAST_ACCOUNT_KEY,
   saveVoiceExpense,
+  savePanelExpense,
   undoVoiceExpense,
 } from '@/features/finance/voiceExpense';
 import { routeQuestion } from '@/features/assistant/intents';
@@ -116,4 +117,24 @@ it('rolls back the expense if a panel sync entry cannot be written', async () =>
   } finally {
     db.syncOutbox.hook('creating').unsubscribe(fail);
   }
+});
+
+it('saves a custom category and note only to the selected active account', async () => {
+  const item = { amount: '85.50', category: 'Other', note: 'Parking' } as const;
+  await db.accounts.put({ ...account, id: 'secondary' });
+  await db.accounts.put({ ...account, id: 'closed', isArchived: true });
+  expect(await savePanelExpense(item, 'closed')).toBeUndefined();
+  expect(await savePanelExpense(item, 'missing')).toBeUndefined();
+  for (const amount of ['0', '-30', '20.055', '2e4', 'NaN', '1,5']) {
+    expect(await savePanelExpense({ ...item, amount }, 'bank')).toBeUndefined();
+  }
+  const saved = await savePanelExpense(item, 'secondary');
+  expect(await db.transactions.count()).toBe(1);
+  expect(await db.syncOutbox.get('transactions:' + saved!.id)).toMatchObject({
+    op: 'upsert',
+    payload: { amountMinor: 8550, notes: 'Parking', category: 'General', accountId: 'secondary' },
+  });
+  expect(await savePanelExpense(item, 'secondary')).toBeUndefined();
+  await undoVoiceExpense(saved!, true);
+  expect(await db.transactions.count()).toBe(0);
 });

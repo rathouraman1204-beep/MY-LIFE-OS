@@ -63,7 +63,8 @@ export async function saveSite(position: GeolocationCoordinates, kind: PlaceKind
   const other = kind === 'home' ? usePhone.getState().site : readHome(owner);
   if (other && distance(other, position) <= other.radius_meters + 150)
     throw Error('Home and work must be more than 300 m apart.');
-  if (position.accuracy > 100) throw Error('GPS accuracy is too low. Move outside and try again.');
+  if (!Number.isFinite(position.accuracy) || position.accuracy > 100)
+    throw Error('GPS accuracy is too low. Move outside and try again.');
   if (kind === 'home') {
     const home = {
       id: crypto.randomUUID(),
@@ -83,6 +84,7 @@ export async function saveSite(position: GeolocationCoordinates, kind: PlaceKind
     optInConfirmed: true,
     geofenceEnabled: true,
   });
+  if (useSyncStore.getState().userId !== owner) return;
   localStorage.setItem(siteKey, site.id);
   usePhone.setState({ site, locationMessage: 'Waiting for an accurate GPS reading.' });
 }
@@ -103,8 +105,8 @@ export async function removeSite(kind: PlaceKind = 'work') {
     .select('id')
     .single();
   if (res.error) throw Error('Could not disable the workplace. Check your connection.');
-  localStorage.removeItem(siteKey);
-  usePhone.setState({ site: null, locationMessage: '' });
+  if (localStorage.getItem(siteKey) === site.id) localStorage.removeItem(siteKey);
+  if (useSyncStore.getState().userId === owner) usePhone.setState({ site: null, locationMessage: '' });
 }
 
 let timerQueue = Promise.resolve();
@@ -145,17 +147,33 @@ export function PhoneMonitor() {
     const id = localStorage.getItem(siteKey);
     if (!user || !id) return;
     let active = true;
-    void cloud<Site[]>('/work/geofence')
-      .then((sites) => {
-        if (active && localStorage.getItem(siteKey) === id) {
-          const site = sites.find((x) => x.id === id) ?? null;
-          if (!site) localStorage.removeItem(siteKey);
-          usePhone.setState({ site });
-        }
-      })
-      .catch(() => usePhone.setState({ message: 'Could not load workplace.' }));
+    let loading = false;
+    const retry = async () => {
+      if (loading || document.hidden || localStorage.getItem(siteKey) !== id || usePhone.getState().site)
+        return;
+      loading = true;
+      try {
+        const sites = await cloud<Site[]>('/work/geofence');
+        if (!active || localStorage.getItem(siteKey) !== id) return;
+        const site = sites.find((x) => x.id === id) ?? null;
+        if (!site) localStorage.removeItem(siteKey);
+        usePhone.setState({ site, locationMessage: '' });
+      } catch {
+        if (active)
+          usePhone.setState({ locationMessage: 'Could not load work. Reconnect and tap Check now.' });
+      } finally {
+        loading = false;
+      }
+    };
+    void retry();
+    window.addEventListener('online', retry);
+    window.addEventListener('lifeos-check-places', retry);
+    document.addEventListener('visibilitychange', retry);
     return () => {
       active = false;
+      window.removeEventListener('online', retry);
+      window.removeEventListener('lifeos-check-places', retry);
+      document.removeEventListener('visibilitychange', retry);
     };
   }, [user]);
   useEffect(() => {

@@ -71,19 +71,36 @@ export function Nexus({ close }: { close: () => void }) {
     document.body.style.overflow = 'hidden';
     el.showModal();
     const viewport = window.visualViewport;
+    const keyboard = (navigator as Navigator & {
+      virtualKeyboard?: EventTarget & { boundingRect: DOMRect };
+    }).virtualKeyboard;
     const resize = () => {
-      if (!viewport || viewport.scale !== 1) return;
-      el.style.setProperty('--chat-height', viewport.height + 'px');
-      el.style.setProperty('--chat-top', viewport.offsetTop + 'px');
-      el.toggleAttribute('data-short', viewport.height < 500);
+      const native = (window as Window & { lifeOSHeightPx?: number }).lifeOSHeightPx;
+      const top = Math.max(0, viewport?.offsetTop ?? 0);
+      const keyboardTop = keyboard?.boundingRect.height ? keyboard.boundingRect.top : Infinity;
+      const bottom = Math.min(
+        window.innerHeight,
+        top + (viewport?.height || window.innerHeight),
+        native ? native / window.devicePixelRatio : Infinity,
+        keyboardTop,
+      );
+      const height = Math.floor(bottom - top);
+      if (height <= 0) return;
+      el.style.setProperty('--chat-height', height + 'px');
+      el.style.setProperty('--chat-top', top + 'px');
+      el.toggleAttribute('data-short', height < 500);
     };
     resize();
     viewport?.addEventListener('resize', resize);
     viewport?.addEventListener('scroll', resize);
+    keyboard?.addEventListener('geometrychange', resize);
+    window.addEventListener('lifeos-viewport', resize);
     window.addEventListener('resize', resize);
     return () => {
       viewport?.removeEventListener('resize', resize);
       viewport?.removeEventListener('scroll', resize);
+      keyboard?.removeEventListener('geometrychange', resize);
+      window.removeEventListener('lifeos-viewport', resize);
       window.removeEventListener('resize', resize);
       el.close();
       document.body.style.overflow = previous;

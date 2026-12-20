@@ -1,5 +1,6 @@
 package life.os.mobile;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.*;
@@ -7,6 +8,24 @@ import android.widget.RemoteViews;
 import org.json.*;
 
 public final class ExpenseWidgetProvider extends AppWidgetProvider {
+  static void refreshFigures(Context c,JSONObject fields) {
+    if (fields==null) return;
+    SharedPreferences preferences = TodoWidgetProvider.prefs(c);
+    try {
+      JSONObject snapshot = new JSONObject(preferences.getString("snapshot","{}"));
+      for (String key : new String[]{"todayExpenseText","monthExpenseText","budgetRemainingText","recentExpenseText"})
+        snapshot.put(key, fields.getString(key));
+      preferences.edit().putString("snapshot",snapshot.toString()).apply();
+      updateAll(c);
+    } catch (JSONException ignored) {}
+  }
+
+  private static PendingIntent editor(Context c,String category,int id) {
+    Intent launch = new Intent(c,AssistActivity.class).setAction(AssistActivity.EDIT + category)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    return PendingIntent.getActivity(c,id,launch,PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+  }
+
   static void updateAll(Context c) {
     AppWidgetManager mgr = AppWidgetManager.getInstance(c);
     int[] ids = mgr.getAppWidgetIds(new ComponentName(c, ExpenseWidgetProvider.class));
@@ -36,13 +55,13 @@ public final class ExpenseWidgetProvider extends AppWidgetProvider {
       views.setOnClickPendingIntent(
           R.id.expense_widget_root, Timers.openRoute(c, "/finance/transactions", null, 340));
       views.setOnClickPendingIntent(
-          R.id.expense_add_btn, Timers.openRoute(c, "/finance/quick-expense", null, 341));
+          R.id.expense_add_btn, editor(c,"Other",341));
       views.setOnClickPendingIntent(
-          R.id.expense_btn_food, Timers.openRoute(c, "/finance/quick-expense?preset=Food", null, 342));
+          R.id.expense_btn_food, editor(c,"Food",342));
       views.setOnClickPendingIntent(
-          R.id.expense_btn_petrol, Timers.openRoute(c, "/finance/quick-expense?preset=Petrol", null, 343));
+          R.id.expense_btn_petrol, editor(c,"Petrol",343));
       views.setOnClickPendingIntent(
-          R.id.expense_btn_other, Timers.openRoute(c, "/finance/quick-expense?preset=Other", null, 344));
+          R.id.expense_btn_other, editor(c,"Other",344));
 
       mgr.updateAppWidget(appWidgetId, views);
     }

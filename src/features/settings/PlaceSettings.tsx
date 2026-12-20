@@ -1,44 +1,106 @@
 import { useEffect, useState } from 'react';
-import { BriefcaseBusiness, House, MapPin } from 'lucide-react';
+import { BriefcaseBusiness, House, LocateFixed, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { androidCommand, directAndroid } from '@/lib/androidTimers';
-import { removeSite, saveSite, usePhone } from '@/sync/phone';
-import type { PlaceKind } from '@/sync/places';
+import { removeSite, saveSite, usePhone, waitingForWorkplace } from '@/sync/phone';
+import { distance, inside, type PlaceKind } from '@/sync/places';
+
+type Health = Record<
+  'requested' | 'gps' | 'precise' | 'background' | 'alerts' | 'work' | 'home' | 'passive' | 'registered',
+  boolean
+>;
+function readHealth(): Health | null {
+  const raw = androidCommand('places_health');
+  return raw ? JSON.parse(raw) : null;
+}
+function locate() {
+  return new Promise<GeolocationCoordinates>((resolve, reject) => {
+    if (!navigator.geolocation) return reject(Error('Location is unavailable on this device.'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve(p.coords),
+      (e) =>
+        reject(
+          Error(
+            e.code === 1
+              ? 'Allow precise location in Settings, then try again.'
+              : 'No GPS fix yet. Turn on Location and try near a window or outside.',
+          ),
+        ),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 },
+    );
+  });
+}
 
 export function PlaceSettings() {
   const { site, home, locationMessage } = usePhone();
-  const [busy, setBusy] = useState<PlaceKind | null>(null);
+  const [busy, setBusy] = useState<PlaceKind | 'check' | null>(null);
   const [error, setError] = useState('');
-  const [background, setBackground] = useState(false);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [fix, setFix] = useState<{ coords: GeolocationCoordinates; at: string } | null>(null);
+  const pending = waitingForWorkplace();
+  const saved = !!(home || site);
   useEffect(() => {
     if (!directAndroid) return;
-    const refresh = () => setBackground(androidCommand('places_status') === 'on');
-    refresh();
+    const refresh = () => setHealth(readHealth());
+    // Read after the saved places have been handed to Android.
+    const timer = window.setTimeout(refresh, 0);
     window.addEventListener('lifeos-android', refresh);
-    return () => window.removeEventListener('lifeos-android', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('lifeos-android', refresh);
+    };
   }, [site, home]);
-  async function toggle(kind: PlaceKind, remove: boolean) {
+
+  async function update(kind: PlaceKind | 'check', remove = false) {
     setError('');
+    setFix(null);
     setBusy(kind);
     try {
-      if (remove) await removeSite(kind);
-      else {
-        if (!navigator.geolocation) throw Error('Location is unavailable in this browser.');
-        const coords = await new Promise<GeolocationCoordinates>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(
-            (p) => resolve(p.coords),
-            () => reject(Error('Allow precise location, then try again.')),
-            { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-          ),
-        );
-        await saveSite(coords, kind);
-      }
+      if (kind === 'check') {
+        // Retry the cloud lookup even if this device cannot obtain a GPS fix.
+        if (waitingForWorkplace()) window.dispatchEvent(new Event('lifeos-check-places'));
+        const coords = await locate();
+        setFix({ coords, at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+        window.dispatchEvent(new Event('lifeos-check-places'));
+        setHealth(readHealth());
+      } else if (remove) await removeSite(kind);
+      else await saveSite(await locate(), kind);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update this place.');
     } finally {
       setBusy(null);
     }
   }
+
+  const enabled = health?.requested;
+  const blocked = health && ((site && !health.work) || (home && !health.home) || !health.alerts);
+  const problem = !health
+    ? ''
+    : !health.gps
+      ? 'Turn on Location on your phone.'
+      : !health.precise
+        ? 'Allow precise location for Life OS.'
+        : blocked
+          ? 'Enable notifications and the Work attendance and Home tasks channels.'
+          : !health.background
+            ? 'For background alerts, set Location to “Allow all the time”.'
+            : enabled && !health.registered
+              ? health.passive
+                ? 'Only passive checks are active. Restart alerts to retry.'
+                : 'Android did not register your places. Restart alerts to retry.'
+              : '';
+  function toggle(on: boolean) {
+    const result = androidCommand('places_toggle', on ? 'on' : 'off');
+    setHealth(readHealth());
+    setError(
+      result === 'permission'
+        ? 'After granting permission, tap Enable again.'
+        : result === 'unavailable'
+          ? 'Could not start background alerts. Check Android settings.'
+          : '',
+    );
+  }
+
   return (
     <details className="device-section">
       <summary>
@@ -50,24 +112,44 @@ export function PlaceSettings() {
         const isWork = kind === 'work';
         const place = isWork ? site : home;
         const Icon = isWork ? BriefcaseBusiness : House;
+        const match = place && fix ? inside(place, fix.coords) : null;
+        const meters = place && fix ? distance(place, fix.coords) : 0;
+        const range = meters >= 1000 ? (meters / 1000).toFixed(1) + ' km' : Math.round(meters) + ' m';
         return (
           <section key={kind} className="my-3 rounded-2xl border border-[var(--border-subtle)] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Icon size={17} className="text-[var(--accent)]" />
               {isWork ? 'Work' : 'Home'}
-              {place && <span className="ml-auto text-xs text-[var(--text-secondary)]">Saved</span>}
+              <span className="ml-auto text-xs text-[var(--text-secondary)]">
+                {place
+                  ? fix
+                    ? match === null
+                      ? 'Uncertain'
+                      : match
+                        ? 'Inside'
+                        : 'Outside'
+                    : 'Saved'
+                  : isWork && pending
+                    ? 'Waiting for cloud'
+                    : ''}
+              </span>
             </div>
             <p className="my-2 text-sm">
               {isWork
-                ? 'Confirm check-in and checkout. Your work location is saved to your private account.'
-                : 'Review yesterday’s unfinished tasks. Home stays on this device.'}
+                ? 'Confirm arrival and departure. Work is saved to your private account.'
+                : 'Review yesterday’s unfinished tasks once a day. Home stays on this phone.'}
             </p>
+            {fix && place && (
+              <p className="mb-2 text-sm font-semibold">
+                {range} from {kind} · ±{Math.round(fix.coords.accuracy)} m
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-4">
               <Button
                 size="sm"
-                disabled={!!busy}
+                disabled={!!busy || (!place && pending)}
                 variant={place ? 'secondary' : 'primary'}
-                onClick={() => void toggle(kind, !!place)}
+                onClick={() => void update(kind, !!place)}
               >
                 {busy === kind
                   ? 'Updating…'
@@ -75,9 +157,7 @@ export function PlaceSettings() {
                     ? isWork
                       ? 'Stop work alerts'
                       : 'Forget home'
-                    : isWork
-                      ? 'Save current location as work'
-                      : 'Save current location as home'}
+                    : 'Save current location as ' + kind}
               </Button>
               {site && isWork && (
                 <a
@@ -95,30 +175,53 @@ export function PlaceSettings() {
           </section>
         );
       })}
-      {directAndroid && (home || site) && (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => {
-            const state = androidCommand('places_toggle', background ? 'off' : 'on');
-            setBackground(state === 'on');
-            setError(
-              state === 'unavailable'
-                ? 'Background location is unavailable on this device.'
-                : state === 'permission'
-                  ? 'Allow precise location, notifications and “Allow all the time” in Android, then enable again.'
-                  : '',
-            );
-          }}
-        >
-          {background ? 'Stop background alerts' : 'Enable background alerts'}
-        </Button>
+      {(saved || pending) && (
+        <div className="my-3 flex flex-wrap gap-2">
+          <Button size="sm" disabled={!!busy} onClick={() => void update('check')}>
+            <LocateFixed size={16} />
+            {busy === 'check' ? 'Locating…' : 'Check now'}
+          </Button>
+          {directAndroid && saved && (
+            <>
+              <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => toggle(!enabled)}>
+                {enabled ? 'Stop background alerts' : 'Enable background alerts'}
+              </Button>
+              {enabled && (
+                <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => toggle(true)}>
+                  Restart alerts
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       )}
-      <p>
-        {background
-          ? 'Android watches saved places in the background.'
-          : 'Keep Life OS visible to detect arrivals and departures.'}
-      </p>
+      {fix && (
+        <p role="status">
+          Checked at {fix.at}.{' '}
+          {fix.coords.accuracy > 100
+            ? 'Move outside for a clearer reading.'
+            : 'Attendance still needs your confirmation.'}
+        </p>
+      )}
+      {saved && (
+        <p>
+          {enabled && !problem
+            ? 'Background alerts are on. Android battery restrictions can delay them.'
+            : 'Keep Life OS visible for foreground checks.'}
+        </p>
+      )}
+      {directAndroid && problem && (
+        <div className="mt-2 space-y-2">
+          <p>{problem}</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => androidCommand('places_settings', health?.gps ? 'app' : 'gps')}
+          >
+            Open Android settings
+          </Button>
+        </div>
+      )}
       {(error || locationMessage) && <p role="status">{error || locationMessage}</p>}
     </details>
   );
