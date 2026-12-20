@@ -54,7 +54,7 @@ async function refreshWidget(port: MessagePort, owner: string) {
 }
 
 async function handle(port: MessagePort, text: string) {
-  const report = (state: string, extra: Record<string, string> = {}) =>
+  const report = (state: string, extra: Record<string, unknown> = {}) =>
     port.postMessage(JSON.stringify({ state, ...extra }));
   const preset = categories.find((c) => text === 'panel:' + c.label);
   const request = routeQuestion(text, 'INR');
@@ -104,64 +104,59 @@ async function handle(port: MessagePort, text: string) {
         : 'Quick expenses need an INR account.',
     });
   if (localStorage.getItem('life_verified_owner') !== owner) return report('login');
-  const form = document.querySelector('form')!;
-  const account = form.querySelector('select')!;
-  const amount = form.querySelector<HTMLInputElement>('#amount')!;
-  const note = form.querySelector<HTMLInputElement>('#note')!;
-  const message = form.querySelector('p')!;
-  const button = form.querySelector('button')!;
+  // Only the native sheet renders fields. This page stays hidden and owns
+  // the authenticated, same-origin database connection for this one request.
   const preferred = localStorage.getItem(LAST_ACCOUNT_KEY);
-  if (accounts.length > 1) account.add(new Option('Choose account', ''));
-  for (const a of accounts) account.add(new Option(a.name, a.id, false, a.id === preferred));
-  amount.value = draft.amount;
-  note.value = draft.note.slice(0, 180);
-  form.querySelector<HTMLInputElement>('input[value="' + draft.category + '"]')!.checked = true;
-  if (!preset) message.textContent = 'Check today’s expense before saving.';
-  form.hidden = false;
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    if (button.disabled || document.hidden) return;
-    const value = amount.value.trim();
-    if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
-      message.textContent = 'Enter a positive amount with up to two decimal places.';
-      amount.focus();
-      return;
+  const selected = accounts.length === 1 ? accounts[0] : accounts.find((a) => a.id === preferred);
+  let pending = false;
+  const reject = (title: string) => report('invalid', { title });
+  port.onmessage = async ({ data }) => {
+    if (pending || document.hidden || typeof data !== 'string' || data.length > 4096) return;
+    let input;
+    try {
+      input = JSON.parse(data);
+    } catch {
+      return reject('Check your entry and try again.');
     }
-    if (!account.value) {
-      message.textContent = 'Choose a payment account.';
-      return;
-    }
-    const selection = account.value;
-    const entry: ExpenseDraft = {
-      amount: value,
-      category: (form.elements.namedItem('category') as RadioNodeList).value as ExpenseDraft['category'],
-      note: note.value.trim(),
-    };
-    button.disabled = true;
-    button.textContent = 'Saving…';
-    message.textContent = '';
+    if (input?.type !== 'save') return;
+    if (
+      typeof input.amount !== 'string' ||
+      !/^\d{1,9}(?:\.\d{1,2})?$/.test(input.amount) ||
+      Number(input.amount) <= 0
+    )
+      return reject('Enter an amount above zero with up to two decimal places.');
+    const category = categories.find((c) => c.label === input.category);
+    if (!category || typeof input.note !== 'string' || input.note.length > 180)
+      return reject('Check the category and note.');
+    const account = accounts.find((a) => a.id === input.accountId);
+    if (!account) return reject('Choose a payment account.');
+    const entry: ExpenseDraft = { amount: input.amount, category: category.label, note: input.note.trim() };
+    pending = true;
     try {
       const current = await verifiedSession();
       if (current?.owner !== owner || document.hidden) return report('login');
-      const receipt = await savePanelExpense(entry, selection);
-      if (receipt) {
-        form.hidden = true;
-        saved(receipt, entry);
-        try {
-          localStorage.setItem(LAST_ACCOUNT_KEY, selection);
-        } catch {
-          /* optional preference */
-        }
-        return;
+      const receipt = await savePanelExpense(entry, account.id);
+      if (!receipt) return reject('Check the account or wait a minute if you just saved this amount.');
+      saved(receipt, entry);
+      try {
+        localStorage.setItem(LAST_ACCOUNT_KEY, account.id);
+      } catch {
+        /* optional preference */
       }
-      message.textContent = 'Check your account or wait a minute if you just saved this amount.';
     } catch {
-      message.textContent = 'Could not verify or save. Check your connection and try again.';
+      reject('Could not verify or save. Check your connection and try again.');
+    } finally {
+      pending = false;
     }
-    button.disabled = false;
-    button.textContent = 'Save expense';
   };
-  report('review');
+  report('review', {
+    amount: draft.amount,
+    note: draft.note.slice(0, 180),
+    category: draft.category,
+    categories: categories.map((c) => c.label),
+    accounts: accounts.map(({ id, name }) => ({ id, name })),
+    accountId: selected?.id ?? '',
+  });
 }
 
 if (directAndroid && window.top === window) {

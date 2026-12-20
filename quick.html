@@ -5,39 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'"
     />
     <title>Life OS quick expense</title>
-    <link rel="stylesheet" href="/src/features/finance/expensePanel.css" />
   </head>
   <body>
-    <form hidden autocomplete="off" novalidate>
-      <label class="money"
-        ><span>₹</span
-        ><input
-          id="amount"
-          inputmode="decimal"
-          aria-label="Amount in rupees"
-          placeholder="0"
-          maxlength="12"
-          enterkeyhint="next"
-      /></label>
-      <fieldset aria-label="Category">
-        <label><input type="radio" name="category" value="Food" />Food</label>
-        <label><input type="radio" name="category" value="Petrol" />Petrol</label>
-        <label><input type="radio" name="category" value="Other" />Other</label>
-      </fieldset>
-      <label class="account">From<select id="account" aria-label="Payment account"></select></label>
-      <input
-        id="note"
-        aria-label="Note"
-        maxlength="180"
-        placeholder="Add a note (optional)"
-        enterkeyhint="done"
-      />
-      <p role="status"></p>
-      <button type="submit">Save expense</button>
-    </form>
     <script type="module" src="/src/features/finance/expensePanel.ts"></script>
   </body>
 </html>

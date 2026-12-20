@@ -4,14 +4,14 @@ This personal-install build bundles the web app for offline use. It needs Androi
 
 ## JARVIS on Android
 
-For V2.1 or earlier V2.2 previews, install 2.2 Preview 3 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
+For V2.1 or earlier V2.2 previews, install 2.2 Preview 5 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.
 
 1. Search Android Settings for **Digital assistant app** and select **Life OS V2** or **JARVIS** if listed. On phones set up to launch the assistant with the power button, hold it while unlocked.
 2. If your phone filters the list of assistants, edit Quick Settings and add the **JARVIS** tile. The microphone in the JARVIS composer also opens the panel.
 3. Allow microphone access with **Speak** on the first launch if needed. After that, the visible panel listens once on launch while unlocked. Tap **Stop** to change language or turn off **Listen on launch and send voice requests**. Android's speech service may process audio remotely.
 4. From another app, say “Add 60 rupees for soup” or “Petrol ke 150 rupay add kar de”. The panel shows a short receipt with **Undo** and **Done**, then returns to the previous app. Undo is available for 6.5 seconds or until dismissal with touch exploration enabled. Test the media volume and install an English or Hindi offline voice for automatic spoken replies.
 
-Only explicit typed or final spoken commands with one clear INR amount and a recognized food or fuel category qualify. The last quick expense account or the single active non-demo account is used. If needed, save a real expense through the form first to select the account. Suspected duplicates within one minute, ambiguous expenses, timers, tasks and projects retain review. Tap **Stop** to type, then **Send**. When a request requires review, use **Open Jarvis**.
+Only explicit typed or final spoken commands with one clear INR amount and a recognized food or fuel category qualify. The last quick expense account or the single active non-demo account is used. If needed, save a real expense through the form first to select the account. Suspected duplicates within one minute, ambiguous expenses, timers, tasks and projects retain review. Tap **Stop** to type, then **Send**. For manual entries, tap **Add expense** or choose a preset on the Quick Expenses widget. The native sheet lets you enter an amount, choose a category and account, add a note and save without opening the main app. The hidden WebView only handles data and sync. It never expands into the editor.
 
 The panel checks the signed-in owner and uses the same local transaction database as the app. A valid previously verified session is required offline. Saving and Undo both queue the change atomically. If the panel closes before upload finishes, normal Life OS sync retries the queued record. A local receipt confirms a saved expense, not completed cloud delivery.
 
@@ -47,6 +47,8 @@ Long-press an empty space on your Android home screen → **Widgets** → **LIFE
 3. **Life OS · Focus timer** shows the current timer, start, pause, resume and extension controls. You can also tap **Add timer widget** inside the lock-screen section if the launcher supports pinning. A widget works with notifications turned off.
 
 ## Verification
+
+The Android layout regression test in `android/tests/robolectric/ExpenseEditorTest.java` uses JUnit 4.13.2 and Robolectric 4.14.1 with Android API 35 and native graphics. Run it with `ExpenseEditor.java` on the test classpath. It covers compact widths, increased font size, account selection, validation, scrolling to Save with limited height and retrying after a save error.
 
 Run `npm test` for the browser and native bridge tests. For the native clock, compile `android/src/life/os/mobile/TimerClock.java` with `android/tests/TimerClockTest.java` using `javac -d <test-directory>`, then run `java -ea -cp <test-directory> life.os.mobile.TimerClockTest`. On a phone, test pause and resume while locked, extend once, verify the widget and app agree, and finish a short countdown. Check that a single completion alert uses the chosen sound and that the next phase starts once. Repeat with the stopwatch and after a reboot.
 

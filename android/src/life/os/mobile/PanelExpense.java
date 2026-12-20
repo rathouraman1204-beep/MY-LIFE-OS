@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /** Use the APK's own IndexedDB origin while keeping the calling app in view. */
 final class PanelExpense {
-  interface Listener { void result(String state, String title, String speech); }
+  interface Listener { void result(String state, JSONObject response); }
   private static final String ORIGIN = "https://appassets.androidplatform.net";
   private static final String PAGE = ORIGIN + "/quick.html";
   private WebView worker;
@@ -18,19 +18,14 @@ final class PanelExpense {
 
   void start(Activity host, LinearLayout root, String text, Listener listener) {
     worker = new WebView(host);
+    // The worker is data-only for its entire lifetime. It never becomes the
+    // visible form or participates in input focus or WebView zoom.
     worker.setBackgroundColor(0);
-    worker.setOutlineProvider(new android.view.ViewOutlineProvider() {
-      @Override public void getOutline(android.view.View v, android.graphics.Outline outline) {
-        outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),host.getResources().getDisplayMetrics().density*16f);
-      }
-    });
-    worker.setClipToOutline(true);
-    worker.setFilterTouchesWhenObscured(true);
-    worker.setImportantForAutofill(WebView.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
     worker.setAlpha(0.01f);
+    worker.setEnabled(false);
     worker.setFocusable(false);
     worker.setImportantForAccessibility(WebView.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-    root.addView(worker, 1, 1);
+    root.addView(worker, LinearLayout.LayoutParams.MATCH_PARENT, 1);
     WebSettings settings = worker.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
@@ -60,12 +55,12 @@ final class PanelExpense {
             if (host.getSystemService(KeyguardManager.class).isDeviceLocked()) { host.finish(); return; }
             JSONObject response;
             try { response=new JSONObject(message.getData()); }
-            catch (Exception invalid) { listener.result("failed","",""); return; }
+            catch (Exception invalid) { listener.result("failed",new JSONObject()); return; }
             if ("widget".equals(response.optString("state"))) {
               ExpenseWidgetProvider.refreshFigures(host,response.optJSONObject("fields"));
               return;
             }
-            listener.result(response.optString("state"),response.optString("title"),response.optString("speech"));
+            listener.result(response.optString("state"),response);
           }
         });
         view.postWebMessage(new WebMessage(text,new WebMessagePort[]{pipe[1]}),Uri.parse(ORIGIN));
@@ -74,15 +69,8 @@ final class PanelExpense {
     worker.loadUrl(PAGE);
   }
 
-  void editor(boolean visible) {
-    if (worker==null) return;
-    worker.setImportantForAccessibility(visible ? WebView.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        : WebView.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-    worker.setFocusableInTouchMode(visible);
-    worker.setFocusable(visible);
-    worker.setAlpha(visible ? 1f : 0f);
-    worker.setLayoutParams(new LinearLayout.LayoutParams(visible ? -1 : 1,visible ? -2 : 1));
-    if (!visible) worker.clearFocus();
+  void save(JSONObject entry) {
+    if (port!=null) port.postMessage(new WebMessage(entry.toString()));
   }
 
   void undo() {

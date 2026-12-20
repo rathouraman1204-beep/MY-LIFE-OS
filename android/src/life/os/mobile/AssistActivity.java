@@ -25,6 +25,8 @@ public final class AssistActivity extends Activity {
   private TextView status, privacy;
   private FrameLayout root;
   private PanelExpense expense;
+  private ExpenseEditor editor;
+  private TextView title;
   private AnswerReader reader;
   private final Runnable dismissReceipt = () -> finish();
   private final Runnable panelTimeout = () -> showResult("timeout","","");
@@ -86,7 +88,7 @@ public final class AssistActivity extends Activity {
     pearl.setStroke(dp(1),0xaaffffff);
     orb.setBackground(pearl);
     top.addView(orb,dp(42),dp(42));
-    TextView title = label("JARVIS",15);
+    title = label("JARVIS",15);
     title.setLetterSpacing(.12f);
     title.setPadding(dp(12),0,0,0);
     title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -210,11 +212,28 @@ public final class AssistActivity extends Activity {
     expense=new PanelExpense();
     handler.postDelayed(panelTimeout,15000);
     try {
-      expense.start(this,panel,command,(state,title,speech)->{
+      expense.start(this,panel,command,(state,response)->{
         if ("chat".equals(state)) {
           handler.removeCallbacks(panelTimeout);
           if (hasWindowFocus()) openChat(command,spoken); else finish();
-        } else showResult(state,title,speech);
+        } else if ("review".equals(state) || "invalid".equals(state)) {
+          handler.removeCallbacks(panelTimeout);
+          if (editor!=null) {
+            editor.showError(response.optString("title"));
+            return;
+          }
+          try {
+            editor=new ExpenseEditor(this,light,response,entry -> {
+              if (locked() || !hasWindowFocus() || isFinishing()) { finish(); return; }
+              handler.postDelayed(panelTimeout,15000);
+              expense.save(entry);
+            });
+            status.setVisibility(View.GONE);
+            title.setLetterSpacing(0);
+            title.setText("New expense");
+            panel.addView(editor,LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT);
+          } catch (org.json.JSONException invalid) { showResult("failed","",""); }
+        } else showResult(state,response.optString("title"),response.optString("speech"));
       });
     } catch (RuntimeException unavailable) { showResult("failed","",""); }
   }
@@ -235,13 +254,13 @@ public final class AssistActivity extends Activity {
     privacy.setVisibility(View.GONE);
     handsFree.setVisibility(View.GONE);
     language.setVisibility(View.GONE);
-    if ("review".equals(state)) {
-      actions.setVisibility(View.GONE);
-      status.setText("New expense  ·  Today");
-      expense.editor(true);
-      return;
+    if (editor!=null) {
+      panel.removeView(editor);
+      editor=null;
+      this.title.setText("JARVIS");
+      this.title.setLetterSpacing(.12f);
+      status.setVisibility(View.VISIBLE);
     }
-    if (expense!=null) expense.editor(false);
     getSystemService(android.view.inputmethod.InputMethodManager.class)
         .hideSoftInputFromWindow(root.getWindowToken(),0);
     actions.setVisibility(View.VISIBLE);
