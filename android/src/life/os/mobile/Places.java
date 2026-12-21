@@ -104,7 +104,8 @@ public final class Places extends BroadcastReceiver {
   static void register(Context c) {
     LocationManager lm=c.getSystemService(LocationManager.class);
     SharedPreferences p=prefs(c);
-    p.edit().remove("pending").remove("homePending").remove("lastWorkAt").apply();
+    cancelWork(c);
+    p.edit().remove("homePending").remove("lastWorkAt").apply();
     boolean success=true, requested=false, passive=false;
     NotificationManager nm=c.getSystemService(NotificationManager.class);
     nm.cancel(WORK);
@@ -131,6 +132,13 @@ public final class Places extends BroadcastReceiver {
         passive=true;
       }
     } catch (RuntimeException unavailable) { updates.cancel(); }
+    // A low-power backup for phones that suspend proximity callbacks while idle.
+    PendingIntent network=fence(c,"network");
+    try {
+      lm.removeUpdates(network);
+      if (requested && lm.getAllProviders().contains(LocationManager.NETWORK_PROVIDER))
+        lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,300000L,75f,network);
+    } catch (RuntimeException unavailable) { network.cancel(); }
     p.edit().putBoolean("registered",requested && success).putBoolean("passive",passive).apply();
   }
 
@@ -147,7 +155,7 @@ public final class Places extends BroadcastReceiver {
     SharedPreferences p=prefs(c);
     JSONObject pending=new JSONObject(p.getString("pending","{}"));
     if (!siteId.equals(pending.optString("site")) || !pending.optString("id").equals(i.getStringExtra("placeId"))) return "";
-    p.edit().remove("pending").apply();
+    cancelWork(c);
     if(System.currentTimeMillis()-pending.getLong("at")>900000L) return "";
     return pending.put("yes",i.getBooleanExtra("yes",false)).toString();
   }
@@ -159,7 +167,20 @@ public final class Places extends BroadcastReceiver {
       return;
     }
     if (!enabled(c) || !gpsOn(c)) return;
-    if ((ACTION+"passive").equals(action)) {
+    if ((ACTION+"followup").equals(action) || (ACTION+"skip").equals(action)) {
+      try {
+        JSONObject pending=new JSONObject(prefs(c).getString("pending","{}"));
+        if (!pending.optString("id").equals(i.getStringExtra("placeId"))) return;
+        if ((ACTION+"skip").equals(action)) {
+          prefs(c).edit().putString("skipped",pending.getString("id")).apply();
+          cancelWork(c);
+        }
+        else if (PlaceReading.remind(pending.getLong("at"),System.currentTimeMillis(),
+            pending.getBoolean("inside"),prefs(c).getBoolean("working",false))) showWork(c,pending,true);
+      } catch (JSONException | RuntimeException ignored) {}
+      return;
+    }
+    if ((ACTION+"passive").equals(action) || (ACTION+"network").equals(action)) {
       Location fix=i.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED);
       if (fix==null || !fix.hasAccuracy() || fix.isFromMockProvider()) return;
       long age=SystemClock.elapsedRealtime()-fix.getElapsedRealtimeNanos()/1000000L;
@@ -182,64 +203,140 @@ public final class Places extends BroadcastReceiver {
     prompt(c,home,i.getBooleanExtra(LocationManager.KEY_PROXIMITY_ENTERING,false),false);
   }
 
+  private static PendingIntent signal(Context c,String action,String id) {
+    Intent i=new Intent(c,Places.class).setAction(ACTION+action).putExtra("placeId",id);
+    return PendingIntent.getBroadcast(c,77,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+  }
+
+  static void cancelWork(Context c) {
+    prefs(c).edit().remove("pending").apply();
+    c.getSystemService(AlarmManager.class).cancel(signal(c,"followup",""));
+    c.getSystemService(NotificationManager.class).cancel(WORK);
+  }
+
+  static void workState(Context c,JSONObject state) throws JSONException {
+    SharedPreferences p=prefs(c);
+    boolean working=state.getBoolean("working");
+    String completed=state.getString("completed");
+    if (working==p.getBoolean("working",false) && completed.equals(p.getString("completed",""))) return;
+    p.edit().putString("completed",completed).apply();
+    cancelWork(c);
+    p.edit().putBoolean("working",working).remove("lastWorkAt").apply();
+  }
+
+  private static void log(Context c,String site,String kind,boolean inside) throws JSONException {
+    SharedPreferences p=prefs(c);
+    JSONArray entries=new JSONArray(p.getString("history","[]"));
+    for(int j=entries.length()-1;j>=0;j--){
+      JSONObject previous=entries.getJSONObject(j);
+      if(!site.equals(previous.optString("site"))) continue;
+      if(previous.getBoolean("inside")==inside) return;
+      break;
+    }
+    entries.put(new JSONObject().put("site",site).put("kind",kind)
+        .put("inside",inside).put("at",System.currentTimeMillis()));
+    while(entries.length()>24) entries.remove(0);
+    p.edit().putString("history",entries.toString()).apply();
+  }
+
+  static String foregroundAlert(Context c,JSONObject visit) throws JSONException {
+    if (!foreground || !enabled(c) || !gpsOn(c)) return "";
+    SharedPreferences p=prefs(c);
+    JSONObject site=new JSONObject(p.getString("sites","{}")).optJSONObject("work");
+    if (site==null || !site.getString("id").equals(visit.getString("site"))
+        || visit.getBoolean("inside")==p.getBoolean("working",false)) return "";
+    JSONObject pending=new JSONObject(p.getString("pending","{}"));
+    if (site.getString("id").equals(pending.optString("site")) &&
+        PlaceReading.repeat(visit.getBoolean("inside"),pending.optBoolean("inside"),
+            pending.optLong("at"),System.currentTimeMillis())) return pending.toString();
+    showWork(c,visit,false);
+    return "";
+  }
+
+  private static void showWork(Context c,JSONObject visit,boolean followup) throws JSONException {
+    SharedPreferences p=prefs(c);
+    boolean inside=visit.getBoolean("inside");
+    String id=visit.getString("id");
+    long now=System.currentTimeMillis(), age=now-visit.getLong("at");
+    if (age<0 || age>=900000L) return;
+    NotificationManager nm=c.getSystemService(NotificationManager.class);
+    AlertSounds.channels(nm);
+    if (nm.getNotificationChannel(Timers.WORK).getImportance()==NotificationManager.IMPORTANCE_NONE) return;
+    Notification.Builder n=new Notification.Builder(c,Timers.WORK).setSmallIcon(R.drawable.timer)
+        .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)
+        .setContentTitle(inside?"At the office? Check in":"Left the office? Check out")
+        .setContentText(followup?"Reminder · Confirm the detected time or skip.":"Tap Yes to confirm attendance, or skip this visit.")
+        .setTimeoutAfter(900000L-age).setContentIntent(open(c,id,false))
+        .addAction(0,inside?"Yes, check in":"Yes, check out",open(c,id,true))
+        .addAction(0,"Skip",signal(c,"skip",id));
+    if (!followup) {
+      p.edit().putString("pending",visit.toString()).putLong("lastWorkAt",now)
+          .putBoolean("lastWorkInside",inside).apply();
+      try {
+        c.getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime()+300000L,signal(c,"followup",id));
+      } catch (RuntimeException unavailable) { /* The first notification can still be delivered. */ }
+    }
+    nm.notify(WORK,n.build());
+  }
+
+  static void homeSeen(Context c,String id) throws JSONException {
+    SharedPreferences p=prefs(c);
+    JSONObject home=new JSONObject(p.getString("sites","{}")).optJSONObject("home");
+    if (home==null || !home.getString("id").equals(id)) return;
+    String today=LocalDate.now(ZoneId.of(p.getString("timezone","Asia/Kolkata"))).toString();
+    p.edit().putString("homeDay",today).remove("homePending").apply();
+    c.getSystemService(NotificationManager.class).cancel(HOME);
+  }
+
   private static void prompt(Context c,boolean home,boolean inside,boolean passive) {
     SharedPreferences p=prefs(c);
     NotificationManager nm=c.getSystemService(NotificationManager.class);
     try {
-      JSONObject site=new JSONObject(p.getString("sites","{}")).optJSONObject(home?"home":"work");
+      String kind=home?"home":"work";
+      JSONObject site=new JSONObject(p.getString("sites","{}")).optJSONObject(kind);
       if (site==null) return;
-      if (home && inside && p.contains("homePending") && System.currentTimeMillis()-p.getLong("homeAt",0)<900000L) return;
+      log(c,site.getString("id"),kind,inside);
       if (!home) {
-        if (inside==p.getBoolean("working",false)) {
-          p.edit().remove("lastWorkAt").remove("pending").apply();
-          nm.cancel(WORK);
+        if (inside==p.getBoolean("working",false) ||
+            (inside && LocalDate.now(ZoneId.of("Asia/Kolkata")).toString().equals(p.getString("completed","")))) {
+          p.edit().remove("lastWorkAt").apply();
+          cancelWork(c);
           return;
         }
-        // A passive fix may corroborate a crossing but should not keep asking
-        // after dismissal. Only a new crossing or a changed shift re-arms it.
         long last=p.getLong("lastWorkAt",0);
         boolean same=p.getBoolean("lastWorkInside",false)==inside;
-        if ((passive && same && last>0) || PlaceReading.repeat(inside,p.getBoolean("lastWorkInside",false),
-            last,System.currentTimeMillis())) return;
+        if ((passive && same && last>0 && System.currentTimeMillis()-last<86400000L) ||
+            PlaceReading.repeat(inside,p.getBoolean("lastWorkInside",false),last,System.currentTimeMillis())) return;
+        showWork(c,new JSONObject().put("id",UUID.randomUUID().toString()).put("site",site.getString("id"))
+            .put("at",System.currentTimeMillis()).put("inside",inside),false);
+        return;
+      }
+      if (!inside) {
+        nm.cancel(HOME);
+        p.edit().remove("homePending").apply();
+        return;
       }
       if (foreground) return;
-      NotificationChannel channel=nm.getNotificationChannel(home?Timers.HOME:Timers.WORK);
-      if (channel!=null && channel.getImportance()==NotificationManager.IMPORTANCE_NONE) return;
-      nm.cancel(home?HOME:WORK);
-      p.edit().remove(home ? "homePending" : "pending").apply();
-      if (home) {
-        if (!inside) return;
-        LocalDate today=LocalDate.now(ZoneId.of(p.getString("timezone","Asia/Kolkata")));
-        if (today.toString().equals(p.getString("homeDay",""))) return;
-        JSONArray dates=new JSONArray(p.getString("dates","[]"));
-        boolean due=false;
-        for (int j=0;j<dates.length();j++) if(today.minusDays(1).toString().equals(dates.optString(j))) due=true;
-        if (!due) return;
-      }
+      LocalDate today=LocalDate.now(ZoneId.of(p.getString("timezone","Asia/Kolkata")));
+      if (today.toString().equals(p.getString("homeDay",""))) return;
+      JSONArray dates=new JSONArray(p.getString("dates","[]"));
+      boolean due=false;
+      for(int j=0;j<dates.length();j++) if(today.minusDays(1).toString().equals(dates.optString(j))) due=true;
+      if (!due) return;
       AlertSounds.channels(nm);
-      Notification.Builder n=new Notification.Builder(c,home ? Timers.HOME : Timers.WORK).setSmallIcon(R.drawable.timer)
+      if (nm.getNotificationChannel(Timers.HOME).getImportance()==NotificationManager.IMPORTANCE_NONE) return;
+      String nonce=UUID.randomUUID().toString();
+      Intent review=new Intent(c,MainActivity.class).setAction(Timers.ACTION+"open")
+          .putExtra("route","/planning/daily").putExtra("homeId",nonce);
+      Notification.Builder n=new Notification.Builder(c,Timers.HOME).setSmallIcon(R.drawable.timer)
           .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)
-          .setContentTitle(home?"Welcome home":inside?"At work? Check in?":"Leaving work? Check out?")
-          .setContentText(home?"Review yesterday’s unfinished tasks.":"Confirm attendance or dismiss to skip.");
-      if(home) {
-        String nonce=UUID.randomUUID().toString();
-        p.edit().putString("homePending",nonce).putLong("homeAt",System.currentTimeMillis()).apply();
-        Intent review=new Intent(c,MainActivity.class).setAction(Timers.ACTION+"open")
-            .putExtra("route","/planning/daily").putExtra("homeId",nonce);
-        n.setTimeoutAfter(900000L).setContentIntent(PendingIntent.getActivity(c,74,review,
-            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-      } else {
-        String id=UUID.randomUUID().toString();
-        JSONObject pending=new JSONObject().put("id",id).put("site",site.getString("id"))
-            .put("at",System.currentTimeMillis()).put("inside",inside);
-        p.edit().putString("pending",pending.toString()).apply();
-        n.setTimeoutAfter(900000L).setContentIntent(open(c,id,false))
-          .addAction(0,inside?"Yes, check in":"Yes, check out",open(c,id,true));
-      }
-      nm.notify(home?HOME:WORK,n.build());
-      if (home) p.edit().putString("homeDay",LocalDate.now(ZoneId.of(p.getString("timezone","Asia/Kolkata"))).toString()).apply();
-      else p.edit().putLong("lastWorkAt",System.currentTimeMillis())
-          .putBoolean("lastWorkInside",inside).apply();
+          .setContentTitle("Welcome home").setContentText("Review yesterday’s unfinished tasks.")
+          .setTimeoutAfter(900000L).setContentIntent(PendingIntent.getActivity(c,74,review,
+              PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+      nm.notify(HOME,n.build());
+      p.edit().putString("homePending",nonce).putLong("homeAt",System.currentTimeMillis())
+          .putString("homeDay",today.toString()).apply();
     } catch(RuntimeException | JSONException e) {
       android.util.Log.w("LifeOS","Unable to show saved place prompt");
     }

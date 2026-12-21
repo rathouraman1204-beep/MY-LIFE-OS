@@ -208,8 +208,24 @@ public class MainActivity extends Activity {
         Places.register(this);
         return "";
       case "place_work_state":
-        Places.prefs(this).edit().putBoolean("working","inside".equals(value)).apply();
+        Places.workState(this,new JSONObject(value));
         return "";
+      case "place_dismiss":
+        if (value.equals(new JSONObject(Places.prefs(this).getString("pending","{}")).optString("id")))
+          Places.cancelWork(this);
+        return "";
+      case "place_skipped":
+        SharedPreferences work=Places.prefs(this);
+        String skipped=work.getString("skipped","");
+        work.edit().remove("skipped").apply();
+        return skipped;
+      case "place_history":
+        return Places.prefs(this).getString("history","[]");
+      case "place_home_seen":
+        Places.homeSeen(this,value);
+        return "";
+      case "place_alert":
+        return Places.foregroundAlert(this,new JSONObject(value));
       case "place_home":
         SharedPreferences places=Places.prefs(this);
         if (!Places.enabled(this) || !places.getString("homePending","").equals(getIntent().getStringExtra("homeId"))

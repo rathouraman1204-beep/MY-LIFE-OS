@@ -1,3 +1,4 @@
+import { activeShift, useAttendance } from '@/sync/attendance';
 import { MoneyText } from '@/components/MoneyText';
 import { AskJarvis } from '@/features/assistant/AskJarvis';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -48,7 +49,8 @@ export function TodaySummary({ prefs, today, clock, tasks, transactions, greetin
   const logged = shiftToday?.status === 'worked'
     ? timeRange(shiftToday.startTime, shiftToday.endTime) || workLabels.worked
     : shiftToday && workLabels[shiftToday.status];
-  const workText = logged || timeRange(shift?.startTime, shift?.endTime) || 'Log today';
+  const startTime=useAttendance(activeShift);
+  const workText = startTime ? 'Checked in' : logged || timeRange(shift?.startTime, shift?.endTime) || 'Check in';
   const days = useExpenseWeek(transactions, today);
   const spending = days[6]!.amount;
   const peak = Math.max(1, ...days.map(day => day.amount));
@@ -121,7 +123,7 @@ export function TodaySummary({ prefs, today, clock, tasks, transactions, greetin
               </span>
             </div>
           </Link>
-          <Link className="work-glance" to={shiftToday || shift ? '/work' : '/work?log=today'}>
+          <Link className="work-glance" to="/work">
             <Briefcase size={18} />{overnight ? 'Overnight shift' : 'Work today'}<strong>{workText}</strong><ChevronRight size={15} />
           </Link>
         </div>

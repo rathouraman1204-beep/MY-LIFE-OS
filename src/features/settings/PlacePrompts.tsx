@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { BriefcaseBusiness, House, Check, CalendarClock, Play } from 'lucide-react';
 import { Button, Modal } from '@/components/ui';
@@ -6,12 +7,26 @@ import { useSyncStore } from '@/stores/useSyncStore';
 import { useAppStore } from '@/stores/useAppStore';
 import { usePhone, waitingForWorkplace } from '@/sync/phone';
 import { decideTask, unfinished, watchPlace, type Choice, type Place } from '@/sync/places';
-import { cloud, deviceId } from '@/sync/cloud';
+import {
+  activeShift,
+  completedDate,
+  workDate,
+  confirmVisit,
+  refreshAttendance,
+  resetAttendance,
+  useAttendance,
+  validFor,
+  type Visit,
+} from '@/sync/attendance';
+import { recordCrossing, useCrossings } from '@/sync/placeHistory';
 import { androidCommand, directAndroid } from '@/lib/androidTimers';
 import type { PlannerTask } from '@/types/domain';
 
-type Visit = { id: string; inside: boolean; at: number };
-const validFor = 15 * 60_000;
+function logPlace(kind: 'work' | 'home', site: string, inside: boolean, at = Date.now()) {
+  const user = useSyncStore.getState().userId;
+  const { site: work, home } = usePhone.getState();
+  if (user) recordCrossing(user, [work?.id ?? '', home?.id ?? ''], { site, kind, inside, at });
+}
 const report = (locationMessage: string) => usePhone.setState({ locationMessage });
 const notify = (title: string) => useAppStore.getState().pushToast({ title, variant: 'success' });
 
@@ -52,16 +67,22 @@ async function alertPhone(id: string, title: string, work: boolean) {
 }
 
 function WorkPrompt({ site, user }: { site: Place; user: string }) {
+  const navigate = useNavigate();
   const key = 'life-workplace-v2' + site.id;
   const pendingKey = 'pending:' + key;
   const [visit, setVisit] = useState<Visit | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const start = useAttendance(activeShift);
+  useEffect(() => {
+    if (visit && visit.inside === (start !== null) && !sending.current) dismiss(visit);
+  }, [start, visit]);
 
   function dismiss(item: Visit) {
     if (localStorage.getItem(pendingKey) === item.id) localStorage.removeItem(pendingKey);
     closeAlert(item.id);
+    if (directAndroid) androidCommand('place_dismiss', item.id);
     setVisit((current) => (current?.id === item.id ? null : current));
     setError('');
   }
@@ -81,24 +102,11 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
     setBusy(true);
     setError('');
     try {
-      const result = await cloud<{ processedStatus: string; bannerMessage?: string }>(
-        '/work/geofence/events',
-        {
-          workplaceId: site.id,
-          transition: item.inside ? 'enter' : 'exit',
-          deviceId: deviceId(),
-          occurredAt: new Date(item.at).toISOString(),
-          idempotencyKey: item.id,
-        },
-      );
-      if (!['processed', 'deduplicated'].includes(result.processedStatus)) throw Error();
-      localStorage.setItem(key, item.inside ? 'inside' : 'outside');
-      if (directAndroid) androidCommand('place_work_state', item.inside ? 'inside' : 'outside');
+      const result = await confirmVisit(user, site.id, item);
       dismiss(item);
-      notify(result.bannerMessage || (item.inside ? 'Checked in' : 'Checked out'));
-      if (!item.inside) await useSyncStore.getState().syncNow();
-    } catch {
-      setError('Could not confirm attendance. Check your connection and Work log before retrying.');
+      notify(result);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Check attendance in Work.');
     } finally {
       sending.current = false;
       setBusy(false);
@@ -106,27 +114,40 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
   }
   useEffect(() => {
     let manual = false;
-    const requestCheck = () => { manual = true; };
+    const requestCheck = () => {
+      manual = true;
+    };
     const stateKey = 'visit:' + key;
     function transition(next: boolean, native?: Visit, yes = false) {
+      logPlace('work', site.id, next, native?.at);
       if (sending.current) return;
       const recheck = manual;
       manual = false;
       const direction = next ? 'inside' : 'outside';
       const previous = localStorage.getItem(stateKey);
+      const shiftToken = String(activeShift(useAttendance.getState()) ?? 'off');
       if (
-        !native && !recheck &&
+        !native &&
+        !recheck &&
         direction === previous &&
+        localStorage.getItem('shift:' + key) === shiftToken &&
         !localStorage.getItem(pendingKey) &&
         (!next || localStorage.getItem('day:' + key) === todayIso())
       )
         return;
       localStorage.setItem('day:' + key, todayIso());
       localStorage.setItem(stateKey, direction);
-      const checkedIn = localStorage.getItem(key) === 'inside';
-      if (next === checkedIn) {
+      localStorage.setItem('shift:' + key, shiftToken);
+      const checkedIn = activeShift(useAttendance.getState()) !== null;
+      if (
+        next === checkedIn ||
+        (next && completedDate(useAttendance.getState().events) === workDate(native?.at ?? Date.now()))
+      ) {
         const id = localStorage.getItem(pendingKey);
-        if (id) closeAlert(id);
+        if (id) {
+          closeAlert(id);
+          if (directAndroid) androidCommand('place_dismiss', id);
+        }
         localStorage.removeItem(pendingKey);
         setVisit(null);
         return;
@@ -139,22 +160,33 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
           localStorage.removeItem(pendingKey);
           closeAlert(stored);
           setVisit(null);
-          if (!recheck) return;
+          // A missed or expired prompt must not suppress this new visit.
         } else item = { id: stored, at, inside: next };
       }
-      const prompt = item ?? { inside: next, id: crypto.randomUUID(), at: Date.now() };
+      let prompt = item ?? { inside: next, id: crypto.randomUUID(), at: Date.now() };
+      if (!item && directAndroid) {
+        // An Android fence can fire before the second foreground GPS fix.
+        // Reuse its original timestamp and one-use ID so both buttons agree.
+        const existing = androidCommand('place_alert', JSON.stringify({ ...prompt, site: site.id }));
+        if (existing) prompt = JSON.parse(existing);
+      }
       localStorage.setItem(pendingKey, prompt.id);
       localStorage.setItem('time:' + key, String(prompt.at));
       setError('');
       setVisit(prompt);
       if (yes) void answer(prompt, true);
-      else if (!item)
+      else if (!item && !directAndroid)
         void alertPhone(prompt.id, next ? 'At work? Check in?' : 'Leaving work? Check out?', true).catch(() =>
           report('Phone alert unavailable. Use the in-app prompt.'),
         );
     }
     function nativeEvent() {
       if (!directAndroid) return;
+      const skipped = androidCommand('place_skipped');
+      if (skipped && skipped === localStorage.getItem(pendingKey)) {
+        localStorage.removeItem(pendingKey);
+        setVisit((current) => (current?.id === skipped ? null : current));
+      }
       const value = androidCommand('place_event', site.id);
       if (!value) return;
       const item = JSON.parse(value);
@@ -193,6 +225,7 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
   }, [visit]);
 
   if (!visit) return null;
+  const staleExit = !visit.inside && start !== null && (visit.at - start > 1439 * 60000 || visit.at <= start);
   const verb = visit.inside ? 'check in' : 'check out';
   const time = new Date(visit.at).toLocaleTimeString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -215,7 +248,9 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
       <p className="my-4 text-sm text-[var(--text-secondary)]">
         {visit.inside
           ? 'Save this arrival as the start of your shift?'
-          : 'End this shift and save it to Work? Skip if you’re taking a break.'}
+          : staleExit
+            ? 'This shift needs a checkout time. Choose the time you left in Work.'
+            : 'End this shift and save it to Work? Skip if you’re taking a break.'}
       </p>
       {error && (
         <p role="alert" className="mb-4 text-sm">
@@ -223,9 +258,21 @@ function WorkPrompt({ site, user }: { site: Place; user: string }) {
         </p>
       )}
       <div className="flex gap-2">
-        <Button className="flex-1" disabled={busy} onClick={() => void answer(visit, true)}>
-          {busy ? 'Saving…' : 'Yes, ' + verb}
-        </Button>
+        {staleExit ? (
+          <Button
+            className="flex-1"
+            onClick={() => {
+              dismiss(visit);
+              navigate('/work');
+            }}
+          >
+            Review shift
+          </Button>
+        ) : (
+          <Button className="flex-1" disabled={busy} onClick={() => void answer(visit, true)}>
+            {busy ? 'Saving…' : 'Yes, ' + verb}
+          </Button>
+        )}
         <Button variant="secondary" disabled={busy} onClick={() => void answer(visit, false)}>
           Skip
         </Button>
@@ -266,6 +313,7 @@ function HomePrompt({ home, tasks, timezone }: { home: Place; tasks: PlannerTask
       home,
       (inside) => {
         update();
+        logPlace('home', home.id, inside);
         setHere(inside);
         if (!inside) setOpen(false);
       },
@@ -280,6 +328,7 @@ function HomePrompt({ home, tasks, timezone }: { home: Place; tasks: PlannerTask
   useEffect(() => {
     if (!here || !items.length || localStorage.getItem(key) === day) return;
     localStorage.setItem(key, day);
+    if (directAndroid) androidCommand('place_home_seen', home.id);
     setOpen(true);
     void alertPhone(tag, 'Welcome home', false).catch(() => report('Open the in-app task list to review.'));
   }, [day, here, items.length, key, tag]);
@@ -359,6 +408,36 @@ function HomePrompt({ home, tasks, timezone }: { home: Place; tasks: PlannerTask
 export function PlacePrompts({ tasks, timezone }: { tasks: PlannerTask[]; timezone: string }) {
   const user = useSyncStore((s) => s.userId);
   const { site, home } = usePhone();
+  const ready = useAttendance((s) => s.ready && s.siteId === site?.id);
+  useEffect(() => {
+    if (!user || !site) {
+      resetAttendance();
+      return;
+    }
+    const refresh = () => {
+      if (!document.hidden) void refreshAttendance(user, site.id);
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('lifeos-check-places', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('lifeos-check-places', refresh);
+      resetAttendance();
+    };
+  }, [user, site]);
+  useEffect(() => {
+    if (!user || waitingForWorkplace()) {
+      useCrossings.setState({ entries: [] });
+      return;
+    }
+    const read = () => recordCrossing(user, [site?.id ?? '', home?.id ?? '']);
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [user, site, home]);
   useEffect(() => {
     if (!directAndroid) return;
     return useSyncStore.subscribe((state, previous) => {
@@ -382,7 +461,7 @@ export function PlacePrompts({ tasks, timezone }: { tasks: PlannerTask[]; timezo
   if (!user) return null;
   return (
     <>
-      {site && <WorkPrompt key={site.id} site={site} user={user} />}
+      {site && ready && <WorkPrompt key={site.id} site={site} user={user} />}
       {home && <HomePrompt key={home.id} home={home} tasks={tasks} timezone={timezone} />}
     </>
   );

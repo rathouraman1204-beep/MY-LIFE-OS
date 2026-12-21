@@ -83,7 +83,7 @@ import type { DashboardWidgetId } from '@/types/domain';
 
 const SHORTCUTS = [
   { label: 'Quick Expense', detail: 'Log a payment', to: '/finance/quick-expense', icon: ReceiptText, tone: 'expense' },
-  { label: 'Work & Pay', detail: 'Log a shift or leave', to: '/work?log=today', icon: Briefcase, tone: 'work' },
+  { label: 'Work & Pay', detail: 'Check in, check out or log leave', to: '/work', icon: Briefcase, tone: 'work' },
   { label: 'Focus Timer', detail: 'Start a session', to: '/growth/timer', icon: Timer, tone: 'focus' },
   { label: 'Plan today', detail: 'Open your schedule', to: '/planning/daily', icon: CalendarClock, tone: 'plan' },
 ];

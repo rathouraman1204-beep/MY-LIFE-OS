@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { activeShift, useAttendance } from '@/sync/attendance';
 import { BriefcaseBusiness, House, LocateFixed, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { androidCommand, directAndroid } from '@/lib/androidTimers';
@@ -13,7 +14,7 @@ function readHealth(): Health | null {
   const raw = androidCommand('places_health');
   return raw ? JSON.parse(raw) : null;
 }
-function locate() {
+export function locate() {
   return new Promise<GeolocationCoordinates>((resolve, reject) => {
     if (!navigator.geolocation) return reject(Error('Location is unavailable on this device.'));
     navigator.geolocation.getCurrentPosition(
@@ -37,7 +38,17 @@ export function PlaceSettings() {
   const [error, setError] = useState('');
   const [health, setHealth] = useState<Health | null>(null);
   const [fix, setFix] = useState<{ coords: GeolocationCoordinates; at: string } | null>(null);
+  const active = useAttendance(activeShift);
+  const checking = useAttendance((s) => !s.ready || s.siteId !== site?.id || s.saving);
   const pending = waitingForWorkplace();
+  useEffect(() => {
+    if (window.location.hash === '#places') {
+      const id = requestAnimationFrame(() =>
+        document.getElementById('places')?.scrollIntoView({ block: 'start' }),
+      );
+      return () => cancelAnimationFrame(id);
+    }
+  }, []);
   const saved = !!(home || site);
   useEffect(() => {
     if (!directAndroid) return;
@@ -102,7 +113,7 @@ export function PlaceSettings() {
   }
 
   return (
-    <details className="device-section">
+    <details className="device-section" open={window.location.hash === '#places'} id="places">
       <summary>
         <MapPin size={17} />
         Work &amp; home alerts
@@ -147,7 +158,7 @@ export function PlaceSettings() {
             <div className="flex flex-wrap items-center gap-4">
               <Button
                 size="sm"
-                disabled={!!busy || (!place && pending)}
+                disabled={!!busy || (!place && pending) || (isWork && !!place && (!!active || checking))}
                 variant={place ? 'secondary' : 'primary'}
                 onClick={() => void update(kind, !!place)}
               >
@@ -155,7 +166,9 @@ export function PlaceSettings() {
                   ? 'Updating…'
                   : place
                     ? isWork
-                      ? 'Stop work alerts'
+                      ? active
+                        ? 'Check out before removing work'
+                        : 'Stop work alerts'
                       : 'Forget home'
                     : 'Save current location as ' + kind}
               </Button>
@@ -194,6 +207,12 @@ export function PlaceSettings() {
             </>
           )}
         </div>
+      )}
+      {directAndroid && site && (
+        <p>
+          When background alerts are on, Android can use occasional network location updates. Missed work
+          prompts get one reminder after about five minutes. Skip cancels the reminder.
+        </p>
       )}
       {fix && (
         <p role="status">

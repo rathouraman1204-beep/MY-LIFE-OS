@@ -10,6 +10,8 @@ import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { estimateWorkPay, workedMinutes } from '@/lib/workPay';
 import { useSyncStore } from '@/stores/useSyncStore';
+import { ShiftCard } from './ShiftCard';
+import { useAttendance, activeShift, workDate, durationLabel } from '@/sync/attendance';
 import { WORK_STATUSES, WorkDayForm, WorkSettingsForm } from './workForms';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -25,7 +27,17 @@ const SYNC_LABELS = {
 export default function WorkPayPage() {
   const prefs = usePreferences();
   const syncStatus = useSyncStore((state) => state.status);
-  const today = todayIso(prefs.timezone);
+  const [today, setToday] = useState(() => todayIso(prefs.timezone));
+  useEffect(() => {
+    const update = () => setToday(todayIso(prefs.timezone));
+    update();
+    const id = setInterval(update, 30000);
+    return () => clearInterval(id);
+  }, [prefs.timezone]);
+  const start = useAttendance(activeShift);
+  const activeDate = start ? workDate(start) : null;
+  const workToday = workDate(Date.now());
+  const recorded = useLiveQuery(() => db.workDays.get(workToday), [workToday]);
   const [selectedMonth, setSelectedMonth] = useState('');
   const [editDate, setEditDate] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -48,7 +60,6 @@ export default function WorkPayPage() {
   useEffect(() => {
     if (!logToday) return;
     setSelectedMonth(today.slice(0, 7));
-    setEditDate(today);
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
       next.delete('log');
@@ -91,11 +102,13 @@ export default function WorkPayPage() {
           <Button size="sm" variant="secondary" onClick={() => setShowSettings(true)} disabled={settings === null}>
             <Settings2 className="h-4 w-4" /> Pay settings
           </Button>
-          <Button size="sm" onClick={() => { setSelectedMonth(today.slice(0, 7)); setEditDate(today); }}>
-            <Plus className="h-4 w-4" /> Log today
+          <Button size="sm" variant="secondary" disabled={activeDate === today} onClick={() => { setSelectedMonth(today.slice(0, 7)); setEditDate(today); }}>
+            <Plus className="h-4 w-4" /> Manual entry
           </Button>
         </>}
       />
+
+      <ShiftCard todayRecorded={!!recorded} />
 
       <Card className="work-balance mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
@@ -138,12 +151,13 @@ export default function WorkPayPage() {
               const entry = daysByDate.get(date);
               const status = entry && WORK_STATUSES[entry.status];
               return (
-                <button key={date} type="button" onClick={() => setEditDate(date)}
-                  aria-label={`${formatReadableDate(date)}, ${status?.label ?? 'no entry'}`} aria-current={date === today ? 'date' : undefined}
+                <button key={date} type="button" disabled={date === activeDate} onClick={() => setEditDate(date)}
+                  aria-label={`${formatReadableDate(date)}, ${date === activeDate ? 'checked in' : status?.label ?? 'no entry'}`} aria-current={date === today ? 'date' : undefined}
                   className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center rounded-lg border text-sm font-semibold hover:border-[var(--accent)]',
                     status?.color ?? 'text-[var(--text-primary)]',
                     date === today ? 'border-[var(--accent)]' : 'border-[var(--border-subtle)]')}>
                   {index + 1}
+                  {date === activeDate && <span className="text-[10px] text-[var(--accent)]">In</span>}
                   {status && <span className="max-w-full truncate px-0.5 text-[9px] sm:text-[11px]">{status.short}</span>}
                 </button>
               );
@@ -164,6 +178,7 @@ export default function WorkPayPage() {
                   <button type="button" onClick={() => setEditDate(entry.id)} className="flex w-full items-start justify-between gap-3 py-3 text-left hover:text-[var(--accent)]">
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold">{formatReadableDate(entry.id, { year: undefined })} · {status.label}{entry.units === 0.5 ? ' (half)' : ''}</span>
+                      {entry.startTime && entry.endTime && <span className="block text-xs text-[var(--text-secondary)]">{entry.startTime} – {entry.endTime}{entry.endTime<entry.startTime?' (+1 day)':''} · {durationLabel((workedMinutes(entry) ?? 0) * 60000)}</span>}
                       {entry.notes && <span className="block break-words text-xs text-[var(--text-secondary)]">{entry.notes}</span>}
                     </span>
                     <span className="shrink-0 text-sm font-semibold">{pay === null ? '—' : formatMoney(pay, rule?.currency ?? prefs.currency)}</span>
@@ -176,7 +191,7 @@ export default function WorkPayPage() {
       </div>
 
       {showSettings && <WorkSettingsForm settings={settings ?? undefined} currency={prefs.currency} onClose={() => setShowSettings(false)} />}
-      {editingDay && editingDay.date === editDate && settings !== null && (
+      {editingDay && activeDate !== editDate && editingDay.date === editDate && settings !== null && (
         <WorkDayForm key={editDate} date={editDate} day={editingDay.entry} settings={settings} currency={prefs.currency} onClose={() => setEditDate(null)} />
       )}
     </div>

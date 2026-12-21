@@ -55,9 +55,9 @@ const QUICK_ACTIONS = [
     tone: 'expense',
   },
   {
-    label: 'Log work day',
-    detail: 'Record a shift or leave',
-    path: '/work?log=today',
+    label: 'Work attendance',
+    detail: 'Check in, check out or log leave',
+    path: '/work',
     icon: Briefcase,
     tone: 'work',
   },

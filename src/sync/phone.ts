@@ -55,6 +55,24 @@ export function waitingForWorkplace() {
   return !!localStorage.getItem(siteKey) && !usePhone.getState().site;
 }
 
+export async function restoreOffice() {
+  const user = useSyncStore.getState().userId;
+  if (!user) throw Error('Sign in first.');
+  const sites = await cloud<Site[]>('/work/geofence');
+  if (sites.length !== 1)
+    throw Error(
+      sites.length
+        ? 'Multiple offices found. Choose your current location in Settings.'
+        : 'No saved office. Save your location at the office.',
+    );
+  const site = sites[0]!;
+  if (useSyncStore.getState().userId !== user || usePhone.getState().site) return;
+  const home = readHome(user);
+  if (home && distance(site, home) <= 300) throw Error('Work and home must be more than 300 m apart.');
+  localStorage.setItem(siteKey, site.id);
+  usePhone.setState({ site, locationMessage: '' });
+}
+
 export async function saveSite(position: GeolocationCoordinates, kind: PlaceKind = 'work') {
   const owner = useSyncStore.getState().userId;
   if (!owner) throw Error('Sign in to save a place.');

@@ -11,6 +11,12 @@ public class PlaceReadingTest {
     assert PlaceReading.repeat(true, true, 1000, 4000);
     assert !PlaceReading.repeat(false, true, 1000, 4000);
     assert !PlaceReading.repeat(true, true, 1000, 901000);
+    assert PlaceReading.remind(1000,301000,true,false);
+    assert PlaceReading.remind(1000,301000,false,true);
+    assert !PlaceReading.remind(1000,301000,true,true);
+    assert !PlaceReading.remind(1000,301000,false,false);
+    assert !PlaceReading.remind(1000,300999,true,false);
+    assert !PlaceReading.remind(1000,901000,true,false);
     System.out.println("PlaceReading tests passed");
   }
 }

@@ -48,11 +48,11 @@ export function CommandPalette() {
       },
       {
         id: 'qa-work',
-        label: 'Log work day',
+        label: 'Work attendance',
         group: 'Quick Actions',
         keywords: 'attendance shift leave work',
         icon: <Briefcase className="h-4 w-4 text-[var(--accent)]" />,
-        run: () => navigate('/work?log=today'),
+        run: () => navigate('/work'),
       },
       {
         id: 'qa-tx',

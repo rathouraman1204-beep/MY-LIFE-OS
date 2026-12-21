@@ -8,6 +8,10 @@ final class PlaceReading {
     return distance < 150f;
   }
 
+  static boolean remind(long detected,long now,boolean inside,boolean checkedIn) {
+    return inside!=checkedIn && detected>0 && now-detected>=300000L && now-detected<900000L;
+  }
+
   static boolean repeat(boolean inside, boolean lastInside, long lastAt, long now) {
     return inside == lastInside && lastAt > 0 && now >= lastAt && now - lastAt < 900000L;
   }
