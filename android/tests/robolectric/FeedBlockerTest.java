@@ -1,6 +1,11 @@
 package life.os.mobile;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
@@ -23,6 +28,9 @@ public class FeedBlockerTest {
   public static class Window extends org.robolectric.shadows.ShadowService {
     static AccessibilityNodeInfo first, second;
     static int calls;
+    static AccessibilityServiceInfo info;
+    @Implementation protected AccessibilityServiceInfo getServiceInfo() {return info;}
+    @Implementation protected void setServiceInfo(AccessibilityServiceInfo next) {info=next;}
     @Implementation protected AccessibilityNodeInfo getRootInActiveWindow() {
       AccessibilityNodeInfo result = first;
       first = second;
@@ -38,6 +46,7 @@ public class FeedBlockerTest {
   FeedBlocker service;
   @Before public void start() {
     Window.calls = 0;
+    Window.info=new AccessibilityServiceInfo();
     service = Robolectric.buildService(FeedBlocker.class).create().get();
     FeedBlocker.prefs(service).edit().clear().apply();
     service.onServiceConnected();
@@ -172,5 +181,38 @@ public class FeedBlockerTest {
       assertEquals(1,Window.calls);
       assertEquals("spotlight",new JSONObject(FeedBlocker.status(service)).getString("snapResult"));
     }
+  }
+
+  @Test public void separatesPermissionBindingAndReconnection() throws Exception {
+    configure(true,false);
+    Settings.Secure.putString(service.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        new ComponentName(service,FeedBlocker.class).flattenToString());
+    assertTrue(new JSONObject(FeedBlocker.status(service)).getBoolean("connected"));
+    assertArrayEquals(new String[]{INSTAGRAM},Window.info.packageNames);
+    service.onUnbind(new Intent());
+    JSONObject status=new JSONObject(FeedBlocker.status(service));
+    assertTrue(status.getJSONObject("health").getBoolean("access"));
+    assertFalse(status.getBoolean("connected"));
+    show(INSTAGRAM,INSTAGRAM);
+    assertEquals(0,Window.calls);
+    service.onServiceConnected();
+    show(INSTAGRAM,INSTAGRAM);
+    assertEquals(1,Window.calls);
+    Settings.Secure.putString(service.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,"");
+    assertFalse(new JSONObject(FeedBlocker.status(service)).getBoolean("connected"));
+  }
+
+  @Test public void lockAndLongIdleDoNotDisableRules() throws Exception {
+    configure(true,false);
+    PowerManager pm=service.getSystemService(PowerManager.class);
+    shadowOf(pm).setIsInteractive(false);
+    show(INSTAGRAM,INSTAGRAM);
+    assertEquals(0,Window.calls);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofHours(3));
+    shadowOf(pm).setIsPowerSaveMode(true);
+    shadowOf(pm).setIsInteractive(true);
+    show(INSTAGRAM,INSTAGRAM);
+    assertEquals(1,Window.calls);
+    assertTrue(ServiceHealthManager.status(service).getBoolean("saver"));
   }
 }

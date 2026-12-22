@@ -170,8 +170,18 @@ public class MainActivity extends Activity {
       case "feed_config":
         return FeedBlocker.configure(this, new JSONObject(value));
       case "feed_access":
-        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        return "opened";
+        return PermissionManager.open(this,"access");
+      case "protection_setting":
+        return PermissionManager.open(this,value);
+      case "protection_monitor":
+        if ("on".equals(value)) ServiceHealthManager.enable(this);
+        else if ("off".equals(value)) ServiceHealthManager.disable(this);
+        else return "";
+        return FeedBlocker.status(this);
+      case "protection_check":
+        if (FeedBlocker.connected()) FeedBlocker.restore();
+        ServiceHealthManager.check(this,true);
+        return FeedBlocker.status(this);
       case "voice_panel":
         if (getSystemService(KeyguardManager.class).isDeviceLocked()) return "";
         startActivity(new Intent(this,AssistActivity.class).setAction(Intent.ACTION_ASSIST)
@@ -376,6 +386,7 @@ public class MainActivity extends Activity {
   public void onResume() {
     super.onResume();
     Places.foreground=true;
+    ServiceHealthManager.check(this,true);
     try {
       Timers.render(this, Timers.read(this));
       boolean allowed = getSystemService(NotificationManager.class).areNotificationsEnabled();

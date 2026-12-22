@@ -2,7 +2,40 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
-## Protection · 2.3 Preview 2
+## Background protection · 2.3 Preview 3
+
+Open **Settings → Feed blocker → Protection health**. Select at least one external rule first. Android Accessibility remains the only component that reads the selected controls and handles overlays. The new optional monitor is separate. Enable notifications, then choose **Start monitor** if you want the ongoing notification, recovery alerts and periodic checks. Stop it from the screen or notification. This stops background monitoring and leaves your feed rules in place. Turning off all rules also stops monitoring. Accessibility remains under your control in Android Settings.
+
+**For Vivo and iQOO** look for Autostart in iManager or Settings, allow background activity and high background power usage for Life OS, then test again. If necessary review battery optimisation under All apps. If your Recents menu offers Lock, it can help when clearing apps. Names and availability vary between OriginOS and Funtouch OS releases. The health screen also gives steps for Oppo, Realme, Xiaomi, Redmi, Poco, OnePlus and Samsung. Android has no reliable public API to read all vendor toggles, so these are suggestions. An optimisation exemption can increase battery consumption.
+
+### Interpreting a two-minute dropout
+
+1. Enable the monitor and note Last connection. Lock and unlock the phone. After at least three minutes, try Reels and a normal Instagram message. Repeat after removing Life OS from Recents, with Battery saver, and after a longer idle interval.
+2. If blocking fails, open Protection health and look at **Last disconnect**, **Last app exit** and **Recent events**. A new connection on opening Life OS can indicate that Android rebound the service. An enabled switch alone does not prove a binding. If Android reports a crash, low memory, an app update or a user stop, the time and description apply to the app process. Android may omit an exit record or give an ambiguous reason.
+3. If access is allowed but the connection is down, tap **Check connection**. It can refresh live subscriptions or restart an opted-in monitor from the visible app. Only Android can bind the accessibility service. If it stays disconnected, use Android Accessibility to turn Life OS off and on again. Verify monitor status afterwards. If the connection is healthy and only one feed is missed, check the target app version and protection schedule.
+4. Check a reboot and an in-place update separately. Unlock the phone before testing. Confirm your rules are still set. Revoke access and verify that blocking stops. Re-enable it only if desired. A force stop or Android task-manager Stop can prevent recovery and suppress notifications until you open the app again.
+
+### Diagnostics for a connected development phone
+
+With a trusted development phone already attached, run the following read-only commands from Android platform-tools. They target the preview package and fixed lifecycle messages only.
+
+```
+adb devices
+adb shell pidof life.os.mobile.preview
+adb logcat -d -v time -s LifeProtection:I
+adb shell dumpsys activity services life.os.mobile.preview
+adb shell dumpsys activity exit-info life.os.mobile.preview
+```
+
+Run the checks before the failure and again after it, ideally before reopening Life OS. Avoid sharing the full system dump, device serial or any unrelated logs. Android 11 and later may report process exit reasons. Only the latest 12 fixed lifecycle messages and diagnostic counters/timestamps are retained in private preferences. No screen contents, visited sites, URLs or account identifiers are included.
+
+### Architecture and limits
+
+FeedBlocker clears its reference and pending work on unbind or destruction and restores package subscriptions on a fresh system binding. PermissionManager checks the exact enabled component, notifications, background restrictions and normal manifest grants. No usage access, general overlay permission, direct battery exemption or new wake lock is requested by the monitor.
+
+OverlayService is an opt-in, user-visible specialUse foreground service. It keeps an ongoing notification with a Stop action. It accepts a null sticky restart only when eligible. It never creates its own Accessibility connection. ServiceHealthManager uses a short disconnect grace period, persisted start backoff from one minute to an hour and a six-hour notification cooldown. The unique WorkManager check runs at most once per 15-minute interval and may be delayed. It does not launch a fresh background service from a worker. A visible app, eligible reboot or app-update broadcast can request a start. Android can refuse or delay it. Stopping the monitor, revoking access or turning off all targets cancels periodic checks. OEM management, Doze and Android 12–16 background restrictions still apply. Store distribution may require foreground special-use and Accessibility declarations and review.
+
+## Protection controls
 
 Update the existing preview in place. **Settings → Feed blocker** and **Focus → Feed blocker** open Protection. Existing Reels, Shorts and panel preferences carry over. Snapchat, website protection, strict search and temporary access start off. Preview panel uses your current appearance without changing counters or granting passes.
 
@@ -85,7 +118,7 @@ Run `npm test` for the browser and native bridge tests. For the native clock, co
 
 ## Build
 
-For a connected V2 build, supply the V2 project URL and client publishable key through `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never embed a server secret or service role key. Install project dependencies with `npm ci`. Use a JDK (17 or newer), the Android SDK platform 35, build-tools 35.0.0, Bash and zip. Set `ANDROID_HOME`, `LIFEOS_KEYSTORE`, and `LIFEOS_STORE_PASS` and run `android/build-apk.sh`. The script builds the Android assets and writes a verified signed APK to `android/out/LIFE-OS.apk`. Use a private signing keystore with the alias `lifeos`; retain it for future updates to an installed copy. Increase the manifest version code for each release. To build the web deployment, run the usual `npm run build`.
+For a connected V2 build, supply the V2 project URL and client publishable key through `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never embed a server secret or service role key. Install project dependencies with `npm ci`. Use JDK 17 or 21, Gradle 8.10.2 on PATH, the Android SDK platform 35, build-tools 35.0.0, Bash and zip. Set `ANDROID_HOME`, `LIFEOS_KEYSTORE`, and `LIFEOS_STORE_PASS` and run `android/build-apk.sh`. The script builds the Android assets and writes a verified signed APK to `android/out/LIFE-OS.apk`. Use a private signing keystore with the alias `lifeos`; retain it for future updates to an installed copy. Increase versionCode in android/build.gradle for each release. Set LIFEOS_APPLICATION_ID=life.os.mobile.preview for an existing preview installation signed by the same key. Gradle merges the AndroidX WorkManager resources and manifest. To build the web deployment, run the usual `npm run build`.
 
 ## Work and home prompts
 

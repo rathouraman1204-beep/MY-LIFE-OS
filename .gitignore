@@ -19,3 +19,6 @@ Thumbs.db
 !.vscode/extensions.json
 
 android/out/
+android/.gradle/
+android/build/
+android/local.properties

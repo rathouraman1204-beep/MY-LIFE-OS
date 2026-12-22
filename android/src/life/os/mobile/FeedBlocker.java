@@ -32,7 +32,8 @@ public final class FeedBlocker extends AccessibilityService {
 
   static String status(Context c) throws JSONException {
     FeedBlocker service=live;
-    return Protection.status(c).put("connected",service!=null)
+    return Protection.status(c).put("connected",connected() && PermissionManager.access(c))
+        .put("health",ServiceHealthManager.status(c))
         .put("probe",service!=null && service.probing())
         .put("snapResult",service!=null?service.snapResult:"unchecked")
         .put("barSeen",service!=null && service.barSeen)
@@ -46,10 +47,10 @@ public final class FeedBlocker extends AccessibilityService {
     if (live!=null) {
       live.issue="";
       live.hidePanel();
-      live.subscribe();
-      live.schedule();
+      restore();
       recheck();
     }
+    ServiceHealthManager.rulesChanged(c);
     return status(c);
   }
   static String probe(Context c) throws JSONException {
@@ -87,6 +88,22 @@ public final class FeedBlocker extends AccessibilityService {
   @Override protected void onServiceConnected() {
     super.onServiceConnected();
     live=this;
+    restore();
+    ServiceHealthManager.connected(this);
+  }
+  static boolean connected() {
+    try { return live!=null && live.getServiceInfo()!=null; }
+    catch(RuntimeException unavailable) { return false; }
+  }
+  static void restore() {
+    if(live==null) return;
+    try { live.refreshRules(); }
+    catch(RuntimeException e) {
+      live.issue="Android could not refresh protection. Check Accessibility.";
+      ServiceHealthManager.event(live,"Subscription unavailable");
+    }
+  }
+  private void refreshRules() {
     subscribe();
     schedule();
     if (Protection.enabled(this,"web") && Protection.settings(this).adult) Protection.load(this);
@@ -99,6 +116,7 @@ public final class FeedBlocker extends AccessibilityService {
 
   @Override public void onAccessibilityEvent(AccessibilityEvent event) {
     String pkg=String.valueOf(event.getPackageName());
+    if (live!=this) return;
     if (!ScreenDetector.watches(this,pkg) && !(Protection.SNAP.equals(pkg)&&probing())) return;
     pendingPackage=pkg;
     pendingWindow=event.getWindowId();
@@ -188,7 +206,7 @@ public final class FeedBlocker extends AccessibilityService {
     main.removeCallbacks(timeout);
     if(panel==null)return;
     try { getSystemService(WindowManager.class).removeView(panel); }
-    catch(IllegalArgumentException alreadyDetached) { /* Android removed it */ }
+    catch(RuntimeException alreadyDetached) { /* Android removed it */ }
     panel=null;
   }
   @Override public void onInterrupt() {
@@ -196,10 +214,22 @@ public final class FeedBlocker extends AccessibilityService {
     queued=false;
     hidePanel();
   }
-  @Override public void onDestroy() {
-    if (live==this) live=null;
+  private void detach(String reason) {
     main.removeCallbacksAndMessages(null);
     onInterrupt();
+    pendingPackage="";
+    probeUntil=0;
+    if (live==this) {
+      live=null;
+      ServiceHealthManager.disconnected(this,reason);
+    }
+  }
+  @Override public boolean onUnbind(Intent intent) {
+    detach("Accessibility unbound");
+    return super.onUnbind(intent);
+  }
+  @Override public void onDestroy() {
+    detach("Accessibility destroyed");
     super.onDestroy();
   }
   static boolean isViewer(AccessibilityNodeInfo root, String pkg) {
