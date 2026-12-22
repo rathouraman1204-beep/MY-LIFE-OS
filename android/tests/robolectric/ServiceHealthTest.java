@@ -53,6 +53,25 @@ public class ServiceHealthTest {
     ServiceHealthManager.recordExit(app,100,ApplicationExitInfo.REASON_CRASH);
     assertEquals(300,ServiceHealthManager.status(app).getLong("exitAt"));
   }
+  @Test public void distinguishesUnavailableSettingsRevocationAndExit() throws Exception {
+    state.edit().putBoolean("monitor",true).apply();
+    assertEquals("Granted",ServiceHealthManager.status(app).getString("accessState"));
+    ServiceHealthManager.recordExit(app,100,ApplicationExitInfo.REASON_CRASH);
+    assertTrue(ServiceHealthManager.status(app).getString("diagnosis").contains("crash"));
+    ServiceHealthManager.recordExit(app,200,ApplicationExitInfo.REASON_ANR);
+    assertTrue(ServiceHealthManager.status(app).getString("diagnosis").contains("responding"));
+    Settings.Secure.putString(app.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,null);
+    ServiceHealthManager.check(app,true);
+    JSONObject status=ServiceHealthManager.status(app);
+    assertEquals("Unverified",status.getString("accessState"));
+    assertTrue(status.getBoolean("unavailable"));
+    assertTrue(ServiceHealthManager.wanted(app));
+    assertNull(shadowOf(app).getNextStartedService());
+    Settings.Secure.putString(app.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,"");
+    ServiceHealthManager.check(app,true);
+    assertEquals("Revoked",ServiceHealthManager.status(app).getString("accessState"));
+    assertFalse(ServiceHealthManager.wanted(app));
+  }
   @Test public void bootAndUpdatesDoNotOptIn() {
     BootCompletedReceiver receiver=new BootCompletedReceiver();
     receiver.onReceive(app,new Intent(Intent.ACTION_BOOT_COMPLETED));

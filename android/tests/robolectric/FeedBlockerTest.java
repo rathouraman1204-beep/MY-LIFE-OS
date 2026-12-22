@@ -27,7 +27,7 @@ public class FeedBlockerTest {
   @Implements(AccessibilityService.class)
   public static class Window extends org.robolectric.shadows.ShadowService {
     static AccessibilityNodeInfo first, second;
-    static int calls;
+    static int calls, expected;
     static AccessibilityServiceInfo info;
     @Implementation protected AccessibilityServiceInfo getServiceInfo() {return info;}
     @Implementation protected void setServiceInfo(AccessibilityServiceInfo next) {info=next;}
@@ -37,7 +37,7 @@ public class FeedBlockerTest {
       return result;
     }
     @Implementation protected boolean performGlobalAction(int action) {
-      assertEquals(AccessibilityService.GLOBAL_ACTION_BACK, action);
+      assertEquals(expected,action);
       calls++;
       return true;
     }
@@ -46,6 +46,7 @@ public class FeedBlockerTest {
   FeedBlocker service;
   @Before public void start() {
     Window.calls = 0;
+    Window.expected=AccessibilityService.GLOBAL_ACTION_BACK;
     Window.info=new AccessibilityServiceInfo();
     service = Robolectric.buildService(FeedBlocker.class).create().get();
     FeedBlocker.prefs(service).edit().clear().apply();
@@ -214,5 +215,110 @@ public class FeedBlockerTest {
     show(INSTAGRAM,INSTAGRAM);
     assertEquals(1,Window.calls);
     assertTrue(ServiceHealthManager.status(service).getBoolean("saver"));
+  }
+  private void send(AccessibilityNodeInfo first,AccessibilityNodeInfo second,String pkg,long millis) {
+    Window.first=first;
+    Window.second=second;
+    AccessibilityEvent event=AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    event.setPackageName(pkg);
+    if(first!=null) ReflectionHelpers.setField(event,"mSourceWindowId",first.getWindowId());
+    service.onAccessibilityEvent(event);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis));
+  }
+  private AccessibilityNodeInfo tab(String label) {
+    AccessibilityNodeInfo root=node(Protection.SNAP,"root",1800);
+    AccessibilityNodeInfo control=node(Protection.SNAP,"a",94);
+    control.setBoundsInScreen(new Rect(0,1620,160,1770));
+    control.setCheckable(true);
+    control.setChecked(true);
+    AccessibilityNodeInfo icon=node(Protection.SNAP,"b",75);
+    icon.setBoundsInScreen(new Rect(16,1640,94,1700));
+    icon.setContentDescription(label+", Tab 4 of 5");
+    shadowOf(control).addChild(icon);
+    shadowOf(root).addChild(control);
+    return root;
+  }
+  @Test public void snapchatIndependentCheckedNavigationAndFullApp() throws Exception {
+    String pkg=Protection.SNAP;
+    for(String section:new String[]{"spotlight","stories","discover"}) {
+      FeedBlocker.configure(service,new JSONObject().put("banner",false).put(section,true));
+      assertArrayEquals(new String[]{pkg},Window.info.packageNames);
+      for(String screen:new String[]{"camera","chat","spotlight","stories","discover"}) {
+        int before=Window.calls;
+        assertEquals(section.equals(screen)?section:screen.equals("chat")||screen.equals("camera")?"essential":screen,ScreenDetector.snap(tab(screen)));
+        send(tab(screen),tab(screen),pkg,1900);
+        assertEquals(before+(section.equals(screen)?1:0),Window.calls);
+      }
+    }
+    send(tab("discover"),tab("camera"),pkg,1900);
+    assertEquals(3,Window.calls);
+    FeedBlocker.configure(service,new JSONObject().put("banner",false).put("snap",true));
+    Window.expected=AccessibilityService.GLOBAL_ACTION_HOME;
+    send(tab("chat"),tab("chat"),pkg,1900);
+    assertEquals(4,Window.calls);
+  }
+  @Test public void lateContentAndOnlyOneRetryWhenIdle() throws Exception {
+    FeedBlocker.configure(service,new JSONObject().put("banner",false).put("stories",true));
+    send(null,null,Protection.SNAP,100);
+    Window.first=tab("stories");
+    Window.second=tab("stories");
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    assertEquals(1,Window.calls);
+    send(null,null,Protection.SNAP,2000);
+    Window.first=tab("stories");
+    Window.second=tab("stories");
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofHours(1));
+    assertEquals(1,Window.calls);
+  }
+  private AccessibilityNodeInfo browser(String pkg,String id,String host,boolean webView) {
+    AccessibilityNodeInfo root=node(pkg,"root",1800);
+    AccessibilityNodeInfo toolbar=node(pkg,"chrome",100);
+    if(webView) toolbar.setClassName("android.webkit.WebView");
+    AccessibilityNodeInfo bar=node(pkg,"url_bar",80);
+    bar.setViewIdResourceName(id);
+    bar.setText(host);
+    shadowOf(toolbar).addChild(bar);
+    shadowOf(root).addChild(toolbar);
+    return root;
+  }
+  @Test public void browserRoutingPrivateAndEmbeddedFallbacks() throws Exception {
+    FeedBlocker.configure(service,new JSONObject().put("web",true).put("banner",false).put("adult",false)
+        .put("deny","example.org").put("allow","health.example.org"));
+    for(String pkg:ScreenDetector.BROWSERS.keySet()){
+      String id=pkg+":id/"+ScreenDetector.BROWSERS.get(pkg)[0];
+      assertTrue(java.util.Arrays.asList(Window.info.packageNames).contains(pkg));
+      int before=Window.calls;
+      FeedBlocker.browserProbe(service);
+      String blocked="https://news.example.org/page?q=private";
+      assertNotNull(ScreenDetector.address(browser(pkg,id,blocked,false),pkg,new ScreenDetector.Observation(),false));
+      send(browser(pkg,id,blocked,false),browser(pkg,id,blocked,false),pkg,1750);
+      assertEquals(pkg,before+1,Window.calls);
+      String status=FeedBlocker.status(service);
+      assertFalse(status.contains("private"));
+      assertFalse(status.contains("news.example.org"));
+      assertTrue(status.contains("Back requested"));
+      send(browser(pkg,id,blocked,false),browser(pkg,id,"health.example.org",false),pkg,1750);
+      send(browser(pkg,id,"health.example.org",false),browser(pkg,id,"health.example.org",false),pkg,1750);
+      send(browser(pkg,id,null,false),browser(pkg,id,null,false),pkg,1750);
+      send(browser(pkg,id,blocked,true),browser(pkg,id,blocked,true),pkg,1750);
+      assertEquals(before+1,Window.calls);
+    }
+    String pkg="org.mozilla.firefox",id="org.mozilla.components.browser.toolbar:id/toolbarUrlView";
+    int before=Window.calls;
+    send(browser(pkg,id,"example.org",false),browser(pkg,id,"example.org",false),pkg,2000);
+    assertEquals(before+1,Window.calls);
+    assertFalse(ScreenDetector.watches(service,"other.application"));
+  }
+  @Test public void simulatedHourWithBackgroundAndSwitches() throws Exception {
+    configure(true,true);
+    for(int minute=0;minute<61;minute++) {
+      String pkg=minute%2==0?INSTAGRAM:YOUTUBE;
+      show(pkg,"different.app");
+      show(pkg,pkg);
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(60));
+      assertEquals(minute+1,Window.calls);
+    }
+    assertEquals(31,Protection.today(service,"reels"));
+    assertEquals(30,Protection.today(service,"shorts"));
   }
 }

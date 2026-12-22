@@ -21,6 +21,14 @@ public class DomainRulesTest {
     assert rules.reason(DomainRules.address("https://duckduckgo.com/?q=birds&kp=1"),list,true)==null;
     assert DomainRules.address("file:///secret")==null;
     assert DomainRules.address("not a url")==null;
+    assert DomainRules.display("\u2066HTTPS://WWW.Example.COM.:443/a[b?q=hello world\u2069",false).host.equals("www.example.com");
+    assert DomainRules.display("https://example.com.evil.test/x",false).host.equals("example.com.evil.test");
+    assert DomainRules.display("https://example.com/hello%unescaped",false).host.equals("example.com");
+    assert DomainRules.display("not a website",false)==null;
+    assert DomainRules.display("https://www.google.com/search?q=birds",true).unsafeSearch;
+    assert !DomainRules.display("https://www.google.com/search?q=birds&safe=active",true).unsafeSearch;
+    assert DomainRules.display("chrome://newtab",false)==null;
+    assert DomainRules.display("example.org - result",false)==null;
     System.out.println("Domain rules OK. Bundled entries "+bundled.size());
   }
 }

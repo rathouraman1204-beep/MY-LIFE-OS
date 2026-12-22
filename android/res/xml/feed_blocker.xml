@@ -1,9 +1,9 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/feed_service_description"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewSelected|typeViewScrolled"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewSelected|typeViewScrolled|typeViewClicked|typeViewFocused"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds"
-    android:packageNames="com.instagram.android,com.google.android.youtube"
+    android:packageNames="com.instagram.android,com.google.android.youtube,com.snapchat.android,com.android.chrome,com.chrome.beta,com.brave.browser,com.microsoft.emmx,org.mozilla.firefox,com.sec.android.app.sbrowser,com.vivo.browser,com.android.browser"
     android:notificationTimeout="80"
     android:canRetrieveWindowContent="true"
     android:isAccessibilityTool="false" />

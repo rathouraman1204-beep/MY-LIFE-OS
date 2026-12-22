@@ -14,6 +14,13 @@ public final class OverlayService extends Service {
   private final Handler main=new Handler(Looper.getMainLooper());
   private final Runnable verify=()->ServiceHealthManager.check(this,false);
 
+  private boolean observing;
+  private final android.database.ContentObserver permissionChange=new android.database.ContentObserver(main) {
+    @Override public void onChange(boolean selfChange) {
+      main.removeCallbacks(verify);
+      main.postDelayed(verify,2000);
+    }
+  };
   static boolean running() { return instance!=null; }
   static void changed() {
     if (instance==null) return;
@@ -68,7 +75,14 @@ public final class OverlayService extends Service {
     }
     boolean first=instance!=this;
     instance=this;
-    if (first) ServiceHealthManager.event(this,intent==null?"Monitor restored":"Monitor started");
+    if(first) {
+      ServiceHealthManager.event(this,intent==null?"Monitor restored":"Monitor started");
+      try {
+        getContentResolver().registerContentObserver(android.provider.Settings.Secure.getUriFor(
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),false,permissionChange);
+        observing=true;
+      } catch(RuntimeException unsupported) {ServiceHealthManager.event(this,"Permission observer unavailable");}
+    }
     ServiceHealthManager.started(this);
     changed();
     return START_STICKY;
@@ -78,11 +92,15 @@ public final class OverlayService extends Service {
     super.onTaskRemoved(root);
   }
   @Override public void onDestroy() {
+    if(observing) {
+      try {getContentResolver().unregisterContentObserver(permissionChange);}
+      catch(RuntimeException ignored) {}
+      observing=false;
+    }
     main.removeCallbacksAndMessages(null);
     if(instance==this) {
       instance=null;
-      ServiceHealthManager.event(this,"Monitor stopped");
-      ServiceHealthManager.broadcast(this);
+      ServiceHealthManager.stopped(this);
     }
     super.onDestroy();
   }

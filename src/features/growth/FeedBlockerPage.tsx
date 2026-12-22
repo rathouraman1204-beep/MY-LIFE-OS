@@ -47,6 +47,9 @@ type Status = Options &
     domains: number;
     failed: boolean;
     barSeen: boolean;
+    browserCheck?: string;
+    browserProbe?: boolean;
+    snapDetail?: string;
     snapResult: string;
     probe: boolean;
     issue: string;
@@ -401,7 +404,8 @@ export default function FeedBlockerPage() {
   }
   const selected = status && keys.some((k) => status[k]);
   const connected = !!status?.connected && status.health?.access !== false;
-  const active = connected && status?.active && selected;
+  const unavailable = status?.health?.unavailable || (status?.web && status.adult && status.failed);
+  const active = connected && !unavailable && status?.active && selected;
   const row = (key: Target, icon?: ReactNode, detail?: string) => {
     if (!status) return null;
     const paused = status.snap && ['spotlight', 'stories', 'discover'].includes(key);
@@ -472,13 +476,15 @@ export default function FeedBlockerPage() {
                 />
                 {!selected
                   ? 'Blocking off'
-                  : !connected
-                    ? status.health?.access
-                      ? 'Disconnected'
-                      : 'Access needed'
-                    : !status.active
-                      ? 'Waiting for ' + (status.mode === 'focus' ? 'Focus' : 'schedule')
-                      : 'Blocking active'}
+                  : unavailable
+                    ? 'Protection limited'
+                    : !connected
+                      ? status.health?.access
+                        ? 'Disconnected'
+                        : 'Access needed'
+                      : !status.active
+                        ? 'Waiting for ' + (status.mode === 'focus' ? 'Focus' : 'schedule')
+                        : 'Blocking active'}
               </div>
               <div className="mt-3 text-4xl font-semibold tabular-nums tracking-tight">{status.total}</div>
               <p className={small}>Blocked today</p>
@@ -581,6 +587,7 @@ export default function FeedBlockerPage() {
                 <p className={'mt-2 ' + small} role="status">
                   {status.probe ? 'Check running · Open Snapchat, visit a section, then return. ' : ''}Last
                   result · {snapLabels[status.snapResult] || 'Unknown'}
+                  {status.snapDetail && <span className="mt-1 block">{status.snapDetail}</span>}
                 </p>
               </Card>
             </div>
@@ -592,8 +599,9 @@ export default function FeedBlockerPage() {
                 </h2>
                 {row('web', undefined, 'Supported address bars')}
                 <p className={small}>
-                  Chrome, Brave, Edge, Firefox and Samsung Internet are supported when they expose a visible
-                  address. Pages can load briefly. Hidden bars and in-app browsers can get through.
+                  Checks visible address bars in Chrome, Brave, Edge, Firefox, Samsung Internet and compatible
+                  Vivo Browser versions. Private tabs may hide URLs. Embedded browsers and hidden bars can get
+                  through. Pages can load before Android goes back.
                 </p>
                 <Row label="Adult websites" on={status.adult} change={() => save({ adult: !status.adult })}>
                   {!status.web
@@ -617,11 +625,33 @@ export default function FeedBlockerPage() {
                       Checks HTTPS destinations before opening links. Scripts are off. Searches you submit go
                       to DuckDuckGo. Your schedule applies here too.
                     </p>
-                    <p className={'mt-2 ' + small}>
-                      {status.barSeen
-                        ? 'External address bar recognised'
-                        : 'No external address detected yet'}
-                    </p>
+                    <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-4">
+                      <Button
+                        variant="secondary"
+                        className="w-full"
+                        disabled={!connected}
+                        onClick={() => {
+                          if (!healthAction('browser_probe'))
+                            report('Could not start the check. Review Protection health.');
+                        }}
+                      >
+                        Check browser
+                      </Button>
+                      <p className={small} role="status">
+                        {!connected
+                          ? 'Connect Accessibility to test external browsers.'
+                          : status.browserCheck ||
+                            (status.barSeen
+                              ? 'An address was readable earlier.'
+                              : 'Test address detection for 60 seconds.')}
+                      </p>
+                      {status.browserProbe && (
+                        <p className={small}>
+                          Open example.org in your browser, close the keyboard, then return here. Only the
+                          detection result stays in memory. No website is added to your lists.
+                        </p>
+                      )}
+                    </div>
                   </>
                 )}
               </Card>
@@ -671,7 +701,7 @@ export default function FeedBlockerPage() {
             {consent === 'web'
               ? 'Life OS checks supported browser address bars when you finish editing. It compares the host and SafeSearch flags locally and requests Back on a match. Addresses and search terms are never logged.'
               : consent === 'probe'
-                ? 'Open Snapchat after starting this check. Life OS inspects visible navigation controls for one minute and keeps only a section label in memory. Existing blocks remain on.'
+                ? 'Open Snapchat after starting this check. Life OS inspects visible navigation controls for one minute and keeps only a section label and control counts in memory. Existing blocks remain on.'
                 : consent === 'snap'
                   ? 'Opening Snapchat will send you Home. This also blocks messaging and camera access.'
                   : 'Life OS checks visible control IDs, layout and selected navigation labels for the chosen app and presses Back when a blocked section is recognised.'}

@@ -11,9 +11,11 @@ final class ScreenDetector {
   static {
     Map<String,String[]> ids=new LinkedHashMap<>();
     for (String pkg:new String[]{"com.android.chrome","com.chrome.beta","com.brave.browser","com.microsoft.emmx"})
-      ids.put(pkg,new String[]{"url_bar"});
-    ids.put("org.mozilla.firefox",new String[]{"mozac_browser_toolbar_url_view","toolbarUrlView"});
+      ids.put(pkg,new String[]{"url_bar","location_bar_url"});
+    ids.put("org.mozilla.firefox",new String[]{"mozac_browser_toolbar_url_view","toolbarUrlView","toolbar_url_view"});
     ids.put("com.sec.android.app.sbrowser",new String[]{"location_bar_edit_text","url_bar"});
+    for (String pkg:new String[]{"com.vivo.browser","com.android.browser"})
+      ids.put(pkg,new String[]{"url_bar","address_bar","url_edit_text","address_bar_text"});
     BROWSERS=Collections.unmodifiableMap(ids);
   }
   static boolean snapchat(Context c) {
@@ -30,36 +32,80 @@ final class ScreenDetector {
     return key!=null && ("snap".equals(key)?snapchat(c):Protection.enabled(c,key));
   }
 
-  // Never walk web page contents, editable fields or keyboard events. Only inspect
-  // a committed, non-focused browser toolbar belonging to the foreground package.
-  static DomainRules.Address address(AccessibilityNodeInfo root,String pkg) {
+  // Diagnostics are bounded, anonymous and memory-only. Never keep a node or an address.
+  static final class Observation {
+    int nodes,selected,ids;
+    boolean editing,bar,conflict;
+    String signal="";
+  }
+
+  static DomainRules.Address address(AccessibilityNodeInfo root,String pkg,Observation info,boolean strict) {
     String[] names=BROWSERS.get(pkg);
-    if (names==null) return null;
+    if (names==null || !pkg.equals(String.valueOf(root.getPackageName()))) return null;
     for (String name:names) {
       String id=pkg+":id/"+name;
-      List<AccessibilityNodeInfo> nodes=root.findAccessibilityNodeInfosByViewId(id);
+      List<AccessibilityNodeInfo> nodes;
+      try { nodes=root.findAccessibilityNodeInfosByViewId(id); }
+      catch(IllegalStateException unavailable) {
+        // A window snapshot may not support indexed queries. Only try its
+        // bounded native toolbar tree, with the same visibility checks.
+        break;
+      }
       if (nodes==null) continue;
       try {
         for (AccessibilityNodeInfo n:nodes) {
-          DomainRules.Address value=toolbar(n,pkg,id);
-          if (value!=null) return value;
+          DomainRules.Address value=toolbar(n,pkg,id,info,strict);
+          if (value!=null || info.editing) return value;
         }
       } finally { for (AccessibilityNodeInfo n:nodes) n.recycle(); }
+    }
+    // Some WebViews/browser variants omit indexed ID lookups or use a library resource
+    // namespace. Inspect only native chrome and exact toolbar IDs, never page descendants.
+    return chrome(root,pkg,names,info,strict,0);
+  }
+
+  private static boolean page(AccessibilityNodeInfo node) {
+    String cls=String.valueOf(node.getClassName());
+    return cls.endsWith("WebView") || cls.endsWith("ContentView") || cls.endsWith("GeckoView");
+  }
+  private static DomainRules.Address chrome(AccessibilityNodeInfo n,String pkg,String[] names,Observation info,boolean strict,int depth) {
+    if (++info.nodes>72 || depth>14 || page(n) || n.isPassword() || !pkg.equals(String.valueOf(n.getPackageName()))) return null;
+    String id=n.getViewIdResourceName();
+    if(id!=null) {
+      int sep=id.indexOf(":id/");
+      if(sep>0) {
+        String suffix=id.substring(sep+4);
+        for(String name:names) if(name.equals(suffix)) return toolbar(n,pkg,id,info,strict);
+      }
+    }
+    if(n.isEditable()) return null;
+    int count=Math.min(n.getChildCount(),72-info.nodes);
+    for(int i=0;i<count && info.nodes<72;i++){
+      AccessibilityNodeInfo child=n.getChild(i);
+      if(child==null){info.nodes++;continue;}
+      try {
+        DomainRules.Address result=chrome(child,pkg,names,info,strict,depth+1);
+        if(result!=null || info.editing) return result;
+      } finally {child.recycle();}
     }
     return null;
   }
   static DomainRules.Address toolbar(AccessibilityNodeInfo n,String pkg,String id) {
+    return toolbar(n,pkg,id,new Observation(),false);
+  }
+  private static DomainRules.Address toolbar(AccessibilityNodeInfo n,String pkg,String id,Observation info,boolean strict) {
     if (!pkg.equals(String.valueOf(n.getPackageName())) || !id.equals(n.getViewIdResourceName())
-        || n.isPassword() || n.isFocused() || !n.isVisibleToUser() || inPage(n)) return null;
-    CharSequence bar=n.getText();
-    return bar==null?null:DomainRules.address(bar.toString());
+        || n.isPassword() || !n.isVisibleToUser() || page(n) || inPage(n)) return null;
+    info.bar=true;
+    if(n.isFocused() || n.isShowingHintText()) {info.editing=true;return null;}
+    return DomainRules.display(n.getText(),strict);
   }
   private static boolean inPage(AccessibilityNodeInfo bar) {
     AccessibilityNodeInfo parent=bar.getParent();
     for(int i=0;parent!=null && i<24;i++) {
       AccessibilityNodeInfo node=parent;
       try {
-        if ("android.webkit.WebView".equals(String.valueOf(node.getClassName()))) return true;
+        if(page(node)) return true;
         parent=node.getParent();
       } finally { node.recycle(); }
     }
@@ -67,70 +113,101 @@ final class ScreenDetector {
     return false;
   }
 
-  // IDs vary by Snapchat release. A selected tab or a large dedicated viewer
-  // is required. A row, preview, friend avatar or caption cannot match by itself.
+  private static final java.util.regex.Pattern TAB=java.util.regex.Pattern.compile(
+      "(?:bottom_|main_)?(?:nav(?:igation)?_|tab_)?(stories|story|spotlight|discover|camera|chats?|friends|map|conversation)(?:_nav_button|_tab_button|_tab|_button|_nav|_icon|_item)?");
+  private static final java.util.regex.Pattern VIEWER=java.util.regex.Pattern.compile(
+      "(?:snap_)?(spotlight|story|stories|discover)_(viewer|player|playback|feed|fragment|page|pager|view_pager)(?:_container|_root|_pager)?");
+  private static final java.util.regex.Pattern ESSENTIAL=java.util.regex.Pattern.compile(
+      "(chat|conversation|camera|friends_feed)_(root|container|fragment|viewfinder)");
+  private static final java.util.regex.Pattern TAB_LABEL=java.util.regex.Pattern.compile(
+      "(?:selected[, ]+)?(stories|spotlight|discover|camera|chats?|map)(?:[, ]+(?:tab|selected|[1-9] of [1-9]))*");
+  private static String section(String name){
+    if("story".equals(name)) return "stories";
+    if("stories".equals(name)||"discover".equals(name)||"spotlight".equals(name)) return name;
+    return "essential";
+  }
   static String snapSignal(String id,boolean selected,boolean large) {
     if (id==null) return null;
-    if (selected) {
-      if (id.matches("(chat|camera|map|friends|conversation)s?_(tab|nav_button|tab_button)")) return "essential";
-      for (String key:new String[]{"stories","spotlight","discover"}) {
-        if (id.equals(key+"_tab") || id.equals("tab_"+key) || id.equals(key+"_tab_button")
-            || id.equals(key+"_nav_button") || id.equals("bottom_nav_"+key)) return key;
-      }
+    if(selected && (id.contains("tab") || id.contains("nav"))) {
+      java.util.regex.Matcher tab=TAB.matcher(id);
+      if(tab.matches()) return section(tab.group(1));
     }
-    if (!large) return null;
-    if (id.matches("(chat|conversation|camera|friends_feed)_(root|container|fragment|viewfinder)")) return "essential";
-    if (id.matches("spotlight_(viewer|feed|player|view_pager|fragment|pager)(_container|_root)?")) return "spotlight";
-    if (id.matches("(story|stories)_(viewer|player|playback)(_container|_root|_pager)?")) return "stories";
-    if (id.matches("discover_(feed|fragment|page|viewer)(_container|_root)?")) return "discover";
-    return null;
+    if(!large) return null;
+    if(ESSENTIAL.matcher(id).matches()) return "essential";
+    java.util.regex.Matcher viewer=VIEWER.matcher(id);
+    if(!viewer.matches()) return null;
+    String key=section(viewer.group(1));
+    if("stories".equals(key) && !Arrays.asList("viewer","player","playback").contains(viewer.group(2))) return null;
+    return key;
   }
 
-  private int left=180;
-  private String section;
-  private boolean ambiguous;
-  static String snap(AccessibilityNodeInfo root) {
+  private final Observation info;
+  private String found;
+  private ScreenDetector(Observation info){this.info=info;}
+  static String snap(AccessibilityNodeInfo root) {return snap(root,new Observation());}
+  static String snap(AccessibilityNodeInfo root,Observation info) {
     Rect frame=new Rect();
     root.getBoundsInScreen(frame);
     if(frame.isEmpty()) return "unknown";
-    ScreenDetector scan=new ScreenDetector();
-    scan.walk(root,frame,0);
-    if (scan.ambiguous || scan.section==null) return "unknown";
-    return scan.section;
+    ScreenDetector scan=new ScreenDetector(info);
+    scan.walk(root,frame,0,0);
+    if(info.conflict || scan.found==null) return "unknown";
+    return scan.found;
   }
 
-  private void walk(AccessibilityNodeInfo node,Rect frame,int depth) {
-    left--;
-    if (depth>22 || ambiguous || !Protection.SNAP.equals(String.valueOf(node.getPackageName()))) return;
-    String resource=node.getViewIdResourceName();
-    String prefix=Protection.SNAP+":id/";
-    if (node.isVisibleToUser() && !node.isEditable() && !node.isPassword()) {
+  private void accept(String key,String method) {
+    if(key==null) return;
+    if(found!=null && !found.equals(key)) info.conflict=true;
+    found=key;
+    info.signal=method;
+  }
+  private static String tabLabel(AccessibilityNodeInfo n) {
+    CharSequence text=n.getContentDescription();
+    if(text==null || text.length()>56) return null;
+    java.util.regex.Matcher match=TAB_LABEL.matcher(text.toString().trim().toLowerCase(Locale.ROOT));
+    return match.matches()?section(match.group(1)):null;
+  }
+
+  // Selection can sit on a checked parent while the icon or label is a child.
+  // Propagate only inside a compact selected navigation control, never across a feed.
+  private void walk(AccessibilityNodeInfo n,Rect frame,int depth,int inherited) {
+    info.nodes++;
+    if(depth>22 || info.conflict || !Protection.SNAP.equals(String.valueOf(n.getPackageName()))
+        || n.isEditable() || n.isPassword() || page(n)) return;
+    int pass=0;
+    if(n.isVisibleToUser()) {
       Rect r=new Rect();
-      node.getBoundsInScreen(r);
-      if (r.intersect(frame)) {
+      n.getBoundsInScreen(r);
+      if(r.intersect(frame)) {
         boolean large=r.width()>=frame.width()*.6 && r.height()>=frame.height()*.58;
-        String id=resource!=null && resource.startsWith(prefix)?resource.substring(prefix.length()):null;
-        String found=snapSignal(id,node.isSelected(),large);
-        // Fallback for selected, clickable navigation controls without a stable ID.
-        if (found==null && node.isSelected() && node.isClickable() && !large &&
-            (String.valueOf(node.getClassName()).endsWith("Button") || (id!=null && (id.contains("tab") || id.contains("nav"))))) {
-          CharSequence desc=node.getContentDescription();
-          if (desc!=null && desc.length()<28) {
-            String label=desc.toString().toLowerCase(Locale.ROOT).replaceFirst(" tab$","");
-            if (label.equals("stories") || label.equals("spotlight") || label.equals("discover")) found=label;
-            if (label.equals("camera") || label.equals("chat") || label.equals("map")) found="essential";
+        String resource=n.getViewIdResourceName();
+        String prefix=Protection.SNAP+":id/";
+        String id=resource!=null && resource.startsWith(prefix)?resource.substring(prefix.length()).toLowerCase(Locale.ROOT):null;
+        if(id!=null) info.ids++;
+        AccessibilityNodeInfo.CollectionItemInfo item=n.getCollectionItemInfo();
+        boolean selected=n.isSelected() || (n.isCheckable() && n.isChecked()) || (item!=null && item.isSelected());
+        boolean nav=id!=null && (id.contains("nav") || id.contains("tab"));
+        boolean compact=r.height()<frame.height()*.28 && r.width()<frame.width()*.68;
+        boolean control=selected && compact && (nav || item!=null || n.isClickable() || n.isCheckable());
+        if(selected) info.selected++;
+        accept(snapSignal(id,selected,large),large?"viewer":"tab");
+        if(compact && (control || inherited>0)) {
+          if(id!=null) {
+            java.util.regex.Matcher m=TAB.matcher(id);
+            if(m.matches()) accept(section(m.group(1)),"selected control");
           }
-        }
-        if (found!=null) {
-          if(section!=null && !section.equals(found)) ambiguous=true;
-          section=found;
+          // Do not inspect captions, content text, search fields or messages.
+          String cls=String.valueOf(n.getClassName());
+          if(nav || inherited>0 || item!=null || cls.endsWith("Button") || n.isCheckable()
+             || (n.isClickable() && n.getChildCount()>0)) accept(tabLabel(n),"selected label");
+          pass=control?2:inherited-1;
         }
       }
     }
-    for(int i=0;i<node.getChildCount() && left>0 && !ambiguous;i++){
-      AccessibilityNodeInfo child=node.getChild(i);
-      if(child==null){left--;continue;}
-      try { walk(child,frame,depth+1); } finally { child.recycle(); }
+    for(int i=0;i<n.getChildCount() && info.nodes<180 && !info.conflict;i++) {
+      AccessibilityNodeInfo child=n.getChild(i);
+      if(child==null) { info.nodes++;continue; }
+      try {walk(child,frame,depth+1,pass);} finally {child.recycle();}
     }
   }
 }

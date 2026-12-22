@@ -19,13 +19,25 @@ public final class FeedBlocker extends AccessibilityService {
   private String pendingPackage="", snapResult="unchecked", issue="";
   private int pendingWindow;
   private long nextScan, probeUntil;
-  private boolean queued, barSeen;
+  private boolean queued, barSeen, retried, subscribed, receiverRegistered;
+  private long browserUntil;
+  private String browserCheck="", snapDetail="", overlay="No attempt yet";
+  private final BroadcastReceiver screen=new BroadcastReceiver() {
+    @Override public void onReceive(Context context,Intent intent) {
+      if(live!=FeedBlocker.this) return;
+      if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) onInterrupt();
+      else if(Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+        restore();
+        recheck();
+      }
+    }
+  };
   private ProtectionPanel panel;
   private final Runnable inspect = this::checkViewer;
   private final Runnable clearPanel = this::hidePanel;
   private final Runnable timeout = ()->{ if(panel!=null) panel.dismiss(); };
   private final Runnable boundary = ()->{ schedule(); recheck(); };
-  private final Runnable endProbe = this::subscribe;
+  private final Runnable endProbe = FeedBlocker::restore;
 
   static SharedPreferences prefs(Context c) { return Protection.prefs(c); }
   static void count(Context c,String key) { Protection.count(c,key); }
@@ -37,6 +49,9 @@ public final class FeedBlocker extends AccessibilityService {
         .put("probe",service!=null && service.probing())
         .put("snapResult",service!=null?service.snapResult:"unchecked")
         .put("barSeen",service!=null && service.barSeen)
+        .put("snapDetail",service==null?"":service.snapDetail)
+        .put("browserProbe",service!=null && service.testingBrowser())
+        .put("browserCheck",service==null?"":service.browserCheck)
         .put("issue",service!=null?service.issue:"").toString();
   }
   static String configure(Context c,JSONObject value) throws JSONException {
@@ -46,6 +61,11 @@ public final class FeedBlocker extends AccessibilityService {
     }
     if (live!=null) {
       live.issue="";
+      if(!Protection.enabled(c,"web")) {
+        live.browserUntil=0;
+        live.browserCheck="";
+        live.barSeen=false;
+      }
       live.hidePanel();
       restore();
       recheck();
@@ -56,17 +76,27 @@ public final class FeedBlocker extends AccessibilityService {
   static String probe(Context c) throws JSONException {
     if (live!=null) {
       live.snapResult="waiting";
+      live.snapDetail="No Snapchat event yet.";
       live.probeUntil=SystemClock.elapsedRealtime()+60000;
       live.main.removeCallbacks(live.endProbe);
       live.main.postDelayed(live.endProbe,60000);
-      live.subscribe();
+      restore();
     }
     return status(c);
   }
+  static String browserProbe(Context c) throws JSONException {
+    if(live!=null && Protection.enabled(c,"web")) {
+      live.browserUntil=SystemClock.elapsedRealtime()+60000;
+      live.browserCheck="No supported browser event yet.";
+      restore();
+    }
+    return status(c);
+  }
+  private boolean testingBrowser(){return SystemClock.elapsedRealtime()<browserUntil;}
   private boolean probing() { return SystemClock.elapsedRealtime()<probeUntil; }
   private void subscribe() {
     AccessibilityServiceInfo info=getServiceInfo();
-    if (info==null) return;
+    if (info==null) {subscribed=false;return;}
     List<String> packages=new ArrayList<>();
     if (Protection.enabled(this,"reels")) packages.add(FeedRules.INSTAGRAM);
     if (Protection.enabled(this,"shorts")) packages.add(FeedRules.YOUTUBE);
@@ -75,7 +105,10 @@ public final class FeedBlocker extends AccessibilityService {
     // An empty Android package filter would subscribe to every package.
     if(packages.isEmpty()) packages.add(getPackageName());
     info.packageNames=packages.toArray(new String[0]);
+    info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+    info.eventTypes |= AccessibilityEvent.TYPE_VIEW_CLICKED | AccessibilityEvent.TYPE_VIEW_FOCUSED;
     setServiceInfo(info);
+    subscribed=true;
   }
   private void schedule() {
     main.removeCallbacks(boundary);
@@ -87,7 +120,17 @@ public final class FeedBlocker extends AccessibilityService {
   }
   @Override protected void onServiceConnected() {
     super.onServiceConnected();
+    if(live!=null && live!=this) live.detach("Binding replaced");
     live=this;
+    if(!receiverRegistered) {
+      IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
+      filter.addAction(Intent.ACTION_USER_PRESENT);
+      try {
+        if(Build.VERSION.SDK_INT>=33) registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screen,filter);
+        receiverRegistered=true;
+      } catch(RuntimeException ignored) {ServiceHealthManager.event(this,"Unlock signal unavailable");}
+    }
     restore();
     ServiceHealthManager.connected(this);
   }
@@ -95,10 +138,16 @@ public final class FeedBlocker extends AccessibilityService {
     try { return live!=null && live.getServiceInfo()!=null; }
     catch(RuntimeException unavailable) { return false; }
   }
+  static boolean ready() {return connected() && live.subscribed;}
+  static String overlayStatus() {return live==null?"Needs connection":live.overlay;}
   static void restore() {
     if(live==null) return;
-    try { live.refreshRules(); }
+    try {
+      live.refreshRules();
+      if (live.subscribed && live.issue.startsWith("Android could not refresh")) live.issue="";
+    }
     catch(RuntimeException e) {
+      live.subscribed=false;
       live.issue="Android could not refresh protection. Check Accessibility.";
       ServiceHealthManager.event(live,"Subscription unavailable");
     }
@@ -118,6 +167,15 @@ public final class FeedBlocker extends AccessibilityService {
     String pkg=String.valueOf(event.getPackageName());
     if (live!=this) return;
     if (!ScreenDetector.watches(this,pkg) && !(Protection.SNAP.equals(pkg)&&probing())) return;
+    if(probing() && Protection.SNAP.equals(pkg) && snapDetail.startsWith("No Snapchat"))
+      snapDetail="Event received. Waiting for an accessible window.";
+    if(testingBrowser() && ScreenDetector.BROWSERS.containsKey(pkg) && browserCheck.startsWith("No supported"))
+      browserCheck="Browser event received. No readable window yet.";
+    retried=false;
+    if(queued && !pendingPackage.equals(pkg)) {
+      main.removeCallbacks(inspect);
+      queued=false;
+    }
     pendingPackage=pkg;
     pendingWindow=event.getWindowId();
     queue();
@@ -128,10 +186,15 @@ public final class FeedBlocker extends AccessibilityService {
     if (key==null) return null;
     if ("snap".equals(key)) {
       if (!Protection.enabled(this,"snap") || probing()) {
-        String found=ScreenDetector.snap(root);
+        ScreenDetector.Observation scan=new ScreenDetector.Observation();
+        String found=ScreenDetector.snap(root,scan);
         // Returning via the camera should not erase the last positive check.
         // Always apply policy to the live result, never to this diagnostic.
-        if (probing() && (Protection.app(found)!=null || Protection.app(snapResult)==null)) snapResult=found;
+        if (probing() && (Protection.app(found)!=null || Protection.app(snapResult)==null)) {
+          snapResult=found;
+          snapDetail=scan.nodes+" nodes · "+scan.ids+" with IDs · "+scan.selected+" selected"
+              +(scan.conflict?" · conflicting signals":scan.signal.isEmpty()?"":" · "+scan.signal);
+        }
         if (!Protection.enabled(this,"snap")) {
           Protection.Hit hit=Protection.app(found);
           return hit!=null && Protection.enabled(this,hit.key)?hit:null;
@@ -140,33 +203,56 @@ public final class FeedBlocker extends AccessibilityService {
       return Protection.app(key);
     }
     if ("web".equals(key)) {
-      DomainRules.Address address=ScreenDetector.address(root,pkg);
-      if (address==null) return null;
+      ScreenDetector.Observation scan=new ScreenDetector.Observation();
+      DomainRules.Address address=ScreenDetector.address(root,pkg,scan,Protection.settings(this).safe);
+      if (address==null) {
+        if(testingBrowser() && !browserCheck.startsWith("Domain received"))
+          browserCheck=scan.editing?"Address still focused. Finish navigation and close the keyboard.":
+              scan.bar?"Toolbar found. No usable domain.":"Browser event received. No visible supported address bar.";
+        return null;
+      }
       barSeen=true;
-      return Protection.site(this,address);
+      Protection.Hit hit=Protection.site(this,address);
+      if(testingBrowser() && !browserCheck.endsWith("Back requested.")) {
+        browserCheck="Domain received · "+(!Protection.active(this)?"outside protection hours.":
+            hit==null?"no blocking rule matched.":Protection.allowed(hit)?"temporary access.":"rule matched.");
+      }
+      return hit;
     }
     return isViewer(root,pkg)?Protection.app(key):null;
   }
 
+  // One delayed retry covers a tab transition, initial null root or address
+  // bar losing focus without another usable event. No scan loop while idle.
+  private void retryLayout(String pkg) {
+    if(retried || queued || (!Protection.SNAP.equals(pkg) && !ScreenDetector.BROWSERS.containsKey(pkg))) return;
+    retried=true;
+    queued=true;
+    main.postDelayed(inspect,450);
+  }
   private void checkViewer() {
     queued=false;
     nextScan=SystemClock.uptimeMillis()+320;
     String pkg=pendingPackage;
     boolean probingSnap=Protection.SNAP.equals(pkg) && probing();
-    if (!probingSnap && (!ScreenDetector.watches(this,pkg) || !Protection.active(this))) return;
+    if(live!=this) return;
+    boolean probingWeb=testingBrowser() && ScreenDetector.BROWSERS.containsKey(pkg);
+    if (!probingWeb && !probingSnap && (!ScreenDetector.watches(this,pkg) || !Protection.active(this))) return;
     if (!getSystemService(PowerManager.class).isInteractive() ||
         getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
     try {
       AccessibilityNodeInfo root=getRootInActiveWindow();
-      if (root==null) return;
+      if (root==null) {retryLayout(pkg);return;}
       Protection.Hit hit;
       try {
-        if (!sameWindow(root,pkg)) return;
+        if (!sameWindow(root,pkg)) {retryLayout(pkg);return;}
+        if (pendingWindow<0) pendingWindow=root.getWindowId();
         hit=detect(root,pkg);
       } finally { root.recycle(); }
-      if (hit==null || !Protection.active(this) || Protection.allowed(hit)) return;
+      if(hit==null){retryLayout(pkg);return;}
+      if (!Protection.active(this) || Protection.allowed(hit)) return;
       AccessibilityNodeInfo current=getRootInActiveWindow();
-      if (current==null) return;
+      if (current==null) {retryLayout(pkg);return;}
       try {
         if (!sameWindow(current,pkg)) return;
         // Tabs and URLs can change in the same Android window.
@@ -175,6 +261,7 @@ public final class FeedBlocker extends AccessibilityService {
       nextScan=SystemClock.uptimeMillis()+1500;
       int action="snap".equals(hit.key)?GLOBAL_ACTION_HOME:GLOBAL_ACTION_BACK;
       if (!performGlobalAction(action)) {issue="Android could not leave the detected screen.";return;}
+      if(probingWeb) browserCheck="Domain received · rule matched · Back requested.";
       count(this,hit.key);
       issue="";
       if (Protection.settings(this).banner) showPanel(hit);
@@ -183,7 +270,7 @@ public final class FeedBlocker extends AccessibilityService {
     }
   }
   private boolean sameWindow(AccessibilityNodeInfo node,String pkg) {
-    return node.getWindowId()==pendingWindow && pkg.equals(String.valueOf(node.getPackageName()));
+    return (pendingWindow<0 || node.getWindowId()==pendingWindow) && pkg.equals(String.valueOf(node.getPackageName()));
   }
 
   private void showPanel(Protection.Hit hit) {
@@ -196,8 +283,11 @@ public final class FeedBlocker extends AccessibilityService {
       ProtectionPanel view=new ProtectionPanel(this,hit,false,clearPanel);
       getSystemService(WindowManager.class).addView(view,params);
       panel=view;
+      overlay="Displayed";
       main.postDelayed(timeout,14000);
     } catch (RuntimeException unavailable) {
+      overlay="Display failed";
+      ServiceHealthManager.event(this,"Panel display failed");
       issue="Overlay unavailable. Protection still requests Back or Home.";
       Toast.makeText(this,"Life OS · "+hit.reason,Toast.LENGTH_SHORT).show();
     }
@@ -218,7 +308,12 @@ public final class FeedBlocker extends AccessibilityService {
     main.removeCallbacksAndMessages(null);
     onInterrupt();
     pendingPackage="";
-    probeUntil=0;
+    subscribed=false;
+    probeUntil=browserUntil=0;
+    if(receiverRegistered) {
+      try {unregisterReceiver(screen);} catch(IllegalArgumentException ignored) {}
+      receiverRegistered=false;
+    }
     if (live==this) {
       live=null;
       ServiceHealthManager.disconnected(this,reason);

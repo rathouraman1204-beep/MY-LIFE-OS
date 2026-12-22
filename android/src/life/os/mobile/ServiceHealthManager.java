@@ -85,6 +85,11 @@ final class ServiceHealthManager {
     event(c,"Accessibility connected");
     OverlayService.changed();
     if (OverlayService.running() || !wanted(c)) OverlayService.clearAlert(c);
+    else if (eligible(c) && (Build.VERSION.SDK_INT<31 || PermissionManager.exempt(c))) {
+      // A confirmed system rebind can restore an opted-in monitor only under a
+      // supported FGS exemption. No restart from an ordinary background worker.
+      start(c,false);
+    } else delayed(c);
     broadcast(c);
   }
   static void disconnected(Context c,String reason) {
@@ -93,6 +98,12 @@ final class ServiceHealthManager {
     OverlayService.changed();
     broadcast(c);
     if(wanted(c) && !OverlayService.running()) delayed(c);
+  }
+  static void stopped(Context c) {
+    state(c).edit().putLong("lastStop",System.currentTimeMillis()).apply();
+    event(c,"Monitor stopped");
+    if(wanted(c)) delayed(c);
+    broadcast(c);
   }
   private static void cancelPending() {
     if(pending!=null) main.removeCallbacks(pending);
@@ -174,26 +185,35 @@ final class ServiceHealthManager {
     OverlayService.alert(c,reason);
   }
 
-  // Only the visible app and eligible restoration broadcasts initiate fresh starts.
+  // Fresh starts require a visible app, an eligible restore broadcast or an exempt rebind.
   // A background worker can refresh a live binding but never enable accessibility.
   static void check(Context c,boolean visible) {
     readExit(c);
     if(!wanted(c)) return;
     if(!selected(c)) { disable(c); return; }
-    if(!PermissionManager.access(c)) {
+    PermissionManager.Access permission=PermissionManager.accessState(c);
+    if(permission==PermissionManager.Access.UNKNOWN) {
+      // Missing settings during startup or a provider failure do not prove revocation.
+      if(!visible) warn(c,"Android could not verify Accessibility. Open Life OS to check.");
+      return;
+    }
+    if(permission==PermissionManager.Access.OFF) {
       disable(c);
       event(c,"Accessibility access off");
       if(!visible) warn(c,"Accessibility is off. Review settings if you still want protection.");
       return;
     }
-    if(!eligible(c)) {
+    // Keep the access decision from this check. A second settings read may
+    // be unavailable and must not be mistaken for revoked permission.
+    if(!PermissionManager.foreground(c) || !PermissionManager.notifications(c)) {
       disable(c);
       event(c,"Monitor permission unavailable");
       return;
     }
     if(!OverlayService.running() && visible) start(c,false);
-    if(!FeedBlocker.connected()) {
-      if(!visible) warn(c,"Accessibility is enabled but disconnected. Tap to review the connection.");
+    if(FeedBlocker.connected() && !FeedBlocker.ready()) FeedBlocker.restore();
+    if(!FeedBlocker.ready()) {
+      if(!visible) warn(c,"Accessibility is enabled but protection is unavailable. Tap to check the connection.");
       return;
     }
     if(!OverlayService.running() && !visible) warn(c,"Open Life OS to resume the background monitor.");
@@ -209,7 +229,30 @@ final class ServiceHealthManager {
   }
   static JSONObject status(Context c) throws JSONException {
     SharedPreferences p=state(c);
-    return new JSONObject().put("access",PermissionManager.access(c))
+    PermissionManager.Access permission=PermissionManager.accessState(c);
+    boolean access=permission==PermissionManager.Access.GRANTED;
+    if(access && !p.getBoolean("wasGranted",false)) p.edit().putBoolean("wasGranted",true).apply();
+    boolean revoked=permission==PermissionManager.Access.OFF &&
+        (p.getBoolean("wasGranted",false)||p.getLong("connectedAt",0)>0);
+    String label=access?"Granted":permission==PermissionManager.Access.UNKNOWN?"Unverified":revoked?"Revoked":"Off";
+    boolean unavailable=permission==PermissionManager.Access.UNKNOWN || (FeedBlocker.connected()&&!FeedBlocker.ready());
+    String diagnosis="";
+    if(permission==PermissionManager.Access.UNKNOWN) diagnosis="Android did not return your Accessibility settings. Unlock the phone and check again.";
+    else if(revoked) diagnosis="Android reports that Life OS access is off. Only you can grant it again.";
+    else if(access && !FeedBlocker.ready()) {
+      String last=p.getString("exitReason","");
+      boolean crashed=p.getLong("exitAt",0)>=p.getLong("connectedAt",0) &&
+          (last.contains("crash") || last.contains("responding"));
+      diagnosis=crashed?"Android reported "+last.toLowerCase(java.util.Locale.ROOT)+". Check the service connection and recent events.":
+          "No usable Accessibility connection. Check the switch in Settings and reopen Life OS.";
+    } else if("Display failed".equals(FeedBlocker.overlayStatus())) diagnosis="Android rejected the panel. Back or Home may still work. Check Accessibility and try again in full screen.";
+    else if(wanted(c) && !OverlayService.running()) diagnosis="The background monitor is not running. Check notification access and tap Start monitor.";
+    else if(access && c.getSystemService(PowerManager.class).isPowerSaveMode()) diagnosis="Battery saver is on. Android may delay background checks.";
+    String recovery=!wanted(c)?"Monitor off":p.getLong("next",0)>System.currentTimeMillis()?"Cooling down":
+        !OverlayService.running()?"Awaiting start":FeedBlocker.ready()?"Connected":"Check required";
+    return new JSONObject().put("access",access).put("accessState",label).put("diagnosis",diagnosis)
+        .put("unavailable",unavailable).put("overlay",FeedBlocker.overlayStatus())
+        .put("lastStop",p.getLong("lastStop",0)).put("recovery",recovery)
         .put("notifications",PermissionManager.notifications(c)).put("exempt",PermissionManager.exempt(c))
         .put("saver",c.getSystemService(PowerManager.class).isPowerSaveMode())
         .put("restricted",Build.VERSION.SDK_INT>=28 && c.getSystemService(ActivityManager.class).isBackgroundRestricted())

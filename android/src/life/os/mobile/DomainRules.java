@@ -65,6 +65,26 @@ final class DomainRules {
     }
   }
 
+  // Formatted omnibox text can contain directional markers or a non-URI display
+  // path. Validate the authority independently. Never guess a domain from a title.
+  static Address display(CharSequence text,boolean strictSearch) {
+    if(text==null || text.length()==0) return null;
+    int n=Math.min(text.length(),8192);
+    String raw=text.subSequence(0,n).toString().trim()
+        .replace("\u200e","").replace("\u200f","")
+        .replace("\u2066","").replace("\u2067","").replace("\u2068","").replace("\u2069","");
+    int start=raw.regionMatches(true,0,"https://",0,8)?8:raw.regionMatches(true,0,"http://",0,7)?7:0;
+    int end=start;
+    while(end<raw.length() && "/?#".indexOf(raw.charAt(end))<0) end++;
+    if(end==raw.length() && text.length()>n) return null;
+    String authority=raw.substring(start,end);
+    if(authority.indexOf('@')>=0 || authority.indexOf(' ')>=0) return null;
+    Address host=address(authority);
+    if(host==null || !strictSearch) return host;
+    Address search=address(raw);
+    return search!=null && search.host.equals(host.host)?search:host;
+  }
+
   // Inspect only the committed address bar. Drop the path, port, fragment and search terms.
   static Address address(String raw) {
     if (raw==null || raw.length()>8192) return null;

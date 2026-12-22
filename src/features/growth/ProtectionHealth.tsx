@@ -13,6 +13,12 @@ import { androidCommand } from '@/lib/androidTimers';
 
 export type Health = {
   access: boolean;
+  accessState?: string;
+  unavailable?: boolean;
+  diagnosis?: string;
+  overlay?: string;
+  lastStop?: number;
+  recovery?: string;
   notifications: boolean;
   exempt: boolean;
   saver: boolean;
@@ -105,10 +111,11 @@ export default function ProtectionHealth({
   const monitor = h.running && h.monitor;
   const ready = h.foreground && h.notifications;
   const rows = [
-    ['Accessibility access', h.access ? 'Allowed' : 'Off'],
+    ['Accessibility access', h.accessState || (h.access ? 'Allowed' : 'Off')],
     ['Service connection', live ? 'Connected' : 'Disconnected'],
     ['Foreground monitor', monitor ? 'Running' : h.monitor ? 'Stopped' : 'Off'],
-    ['Overlay', live ? 'Via Accessibility' : 'Needs connection'],
+    ['Protection panel', h.overlay || (live ? 'Via Accessibility' : 'Needs connection')],
+    ['Last monitor stop', when(h.lastStop || 0)],
     ['Notification access', h.notifications ? 'Allowed' : 'Off'],
     ['Battery optimisation', h.exempt ? 'Exempt' : 'Optimised'],
     ['Background restricted', h.restricted ? 'Yes' : 'No'],
@@ -120,9 +127,20 @@ export default function ProtectionHealth({
     ['Last app exit', exit(h.exitAt, h.exitReason)],
     ['Unexpected exit', exit(h.unexpected, h.unexpectedReason)],
     ['Recovery attempts', String(h.attempts)],
+    ['Recovery status', h.recovery || 'No attempts yet'],
     ['Last periodic check', when(h.checkedAt)],
   ];
-  const stage = !selected ? 0 : !h.access ? 1 : !live ? 2 : !h.notifications ? 3 : !monitor ? 4 : 5;
+  const stage = !selected
+    ? 0
+    : !h.access
+      ? 1
+      : !live || h.unavailable
+        ? 2
+        : !h.notifications
+          ? 3
+          : !monitor
+            ? 4
+            : 5;
   const steps = [
     ['Choose what to protect', 'Select a feed, app or website rule first.', 'Choose rules'],
     [
@@ -151,10 +169,17 @@ export default function ProtectionHealth({
       'Stop monitor',
     ],
   ];
-  const [title, description, action] = steps[stage]!;
+  const retryAccess = selected && h.unavailable;
+  const [title, description, action] = retryAccess
+    ? ['Check service status', 'Retry after unlocking. If this continues, review Android Accessibility.', 'Retry check']
+    : steps[stage]!;
+  function refreshConnection() {
+    setNotice(run('protection_check') ? 'Status refreshed.' : 'Could not refresh status.');
+  }
   const cooling = stage === 4 && h.retryAt > Date.now();
   function proceed() {
     if (!stage) return close();
+    if (retryAccess) return refreshConnection();
     if (stage <= 2) return setting('access');
     if (stage === 3) return setting('notifications');
     setNotice(
@@ -187,7 +212,13 @@ export default function ProtectionHealth({
           <span className="grid size-10 place-items-center rounded-full bg-[var(--bg-elevated)] text-[var(--accent)]">
             {stage === 3 ? <Bell size={20} /> : <ShieldCheck size={21} />}
           </span>
-          {live ? 'Accessibility connected' : h.access ? 'Disconnected' : 'Access off'}
+          {h.unavailable
+            ? 'Temporarily unavailable'
+            : live
+              ? 'Accessibility connected'
+              : h.access
+                ? 'Disconnected'
+                : 'Access off'}
         </div>
         <div className="flex gap-1.5" aria-hidden="true">
           {[1, 3, 4].map((i) => (
@@ -201,6 +232,11 @@ export default function ProtectionHealth({
         <div>
           <h2 className="text-lg font-semibold">{title}</h2>
           <p className={'mt-1 ' + muted}>{description}</p>
+          {h.diagnosis && (
+            <p className={'mt-3 rounded-2xl bg-[var(--bg-elevated)] p-3 ' + muted} role="status">
+              {h.diagnosis}
+            </p>
+          )}
         </div>
         {cooling && (
           <p role="status" className={muted}>
@@ -281,13 +317,7 @@ export default function ProtectionHealth({
           Exit reasons describe the whole app when Android provides them. No separate overlay or usage access
           is needed. Periodic checks run about every 15 minutes or later when enabled.
         </p>
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() =>
-            setNotice(run('protection_check') ? 'Status refreshed.' : 'Could not refresh status.')
-          }
-        >
+        <Button variant="secondary" className="w-full" onClick={refreshConnection}>
           Check connection
         </Button>
         <details>

@@ -2,6 +2,55 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
+## Protection debugging · 2.3 Preview 4
+
+### Install and reproduce safely
+
+This is a physical-test build for the existing `life.os.mobile.preview` installation. Keep your data and update in place. With the APK in your Windows Downloads folder, run the following in PowerShell from the platform-tools folder.
+
+```powershell
+.\adb.exe devices -l
+.\adb.exe install -r "$env:USERPROFILE\Downloads\LifeOS-V2.3-Preview-4.apk"
+```
+
+If Android reports a signature mismatch, stop and check the installed package. Uninstalling can erase local records. Unlock, open **Settings → Feed blocker**, check your existing rules and make sure the schedule is active. For these tests use the **All day** schedule and no temporary pass. Restore your normal schedule afterwards.
+
+**Connected** means the service has a binding. An app can still hide its controls or change its layout. Start a fresh check for each target so a previous positive result does not obscure a miss.
+
+1. In **Apps**, leave full Snapchat blocking off. Enable only Spotlight. Tap **Check Snapchat layout → Start check**, open Spotlight within a minute, then return to Life OS. Repeat separately for Stories and Discover. Check camera and chat after each test. A selected tab, a checked navigation item or a dedicated viewer can identify a section. The check reports only the section, counts and type of signal. Unknown or conflicting layouts stay open. Full Snapchat blocking is a separate opt-in fallback and includes chat and camera.
+2. In **Websites**, enable website protection and the adult list. Wait for the domain count. Tap **Check browser**, visit the harmless site `example.org` in your usual browser, finish navigating and close the keyboard. Return within a minute. First test without a matching rule. Then add `example.org` to **Block**, save and repeat. Remove overlapping exceptions first. Expect Back to be requested only on the second run. Add the same domain to **Always allow**, save and verify the exception. Remove the test entries. Repeat in private mode. This exercises domain detection and policy without visiting explicit sites.
+3. **No event** suggests checking the app package, enabled rule and subscription in Protection health. **No readable window** means Android delivered an event but the target window was unavailable. **No visible supported address bar** means a window was available but the browser did not expose a recognised control. Check with the toolbar visible and in full screen. **Domain received** means the local parser obtained a host. Review any reported exception, pass, schedule or rule result. **Back requested** means Android accepted the navigation request. Verify the browser actually left the page.
+4. If a check misses, share only the browser or app name and version, the diagnostic label and counts, and whether it was private mode. Keep full logs, URLs, screen contents, messages and UI dumps private.
+
+### Findings and changes
+
+- Preview 3 listed only Instagram and YouTube at startup. Runtime subscriptions could add other apps, so that alone cannot establish what happened on your phone. The new configuration covers all supported packages, requests view IDs, includes clicks and focus changes, then narrows the subscription to enabled targets. Disabled rules are excluded in the event handler. A single delayed retry handles an initially missing window or late layout. A second foreground check guards against acting on an earlier app, URL or section.
+- Snapchat previously missed layouts where selection and the icon are separate. A bounded traversal now recognises checked parents, selected collection items, nested navigation descriptions and viewer IDs. Camera, chat, ambiguous and unsupported views remain open with section-only settings. Localised labels, an app update or a private rendering surface can defeat these heuristics. The installed Snapchat build has not been observed.
+- Browser filtering depended on an exact indexed toolbar resource. There is now a bounded fallback for supported toolbar IDs in other resource namespaces. It skips embedded page trees, password fields and focused controls. The parser handles display formatting, directional markers and unusual paths. The bundled adult list, per-device domain rules, subdomains, exceptions, optional search flags and schedules are evaluated locally. Diagnostics retain no addresses, page text, screenshots or message contents.
+- The permission check previously treated a temporarily unreadable setting as access off. An unknown read now preserves the monitor preference and prompts a recheck. Confirmed revocation stops the monitor. Android owns Accessibility binding. Life OS never changes the switch. On rebind or unlock it refreshes enabled subscriptions. It clears pending callbacks and panels on teardown. The separate optional monitor observes permission changes, respects stop requests and only requests a foreground restart where permitted. Periodic checks can be delayed by Android. Recovery alerts require notifications and are rate-limited.
+- Health distinguishes permission state, connection, temporary unavailability, panel failures, foreground monitor status, battery settings and the latest Android process exit when available. Crash and ANR records are process-wide. A record does not identify a particular service as the cause. There is no evidence from the phone to attribute these misses to Vivo power management, a crash or permission loss.
+
+### Browser coverage and alternatives
+
+The candidate packages cover Chrome, Chrome Beta, Brave, Edge, Firefox, Samsung Internet and two Vivo or stock browser variants. External filtering reacts after navigation. A page can appear before Back, and a site can stay visible if Back does not leave it. Private tabs work only if they expose the same control. Hidden toolbars, other browsers, most in-app browsers, embedded WebViews and unrecognised search URLs lack reliable coverage. Use **Open protected reader** for supported links when external controls are hidden. The reader checks destinations before navigation, with scripts disabled. A domain list cannot classify individual pages or every new site.
+
+A local DNS filter using Android VpnService could cover more apps without reading encrypted page contents. It would require separate user consent, the active VPN slot, an ongoing foreground service, IPv4 and IPv6 routing, and a tested path for permitted DNS requests. Cached addresses, direct IPs, encrypted DNS and app-specific resolvers can still evade it. DNS cannot distinguish pages on a shared host. A hosted DNS filter would disclose lookups to that provider. This build adds no VPN, DNS redirection, TLS interception or browsing-history reporting.
+
+### Physical regression run
+
+Check your existing Reels and Shorts rules and one allowed screen in each app before and after the update. Enable the optional monitor only if desired. For a background test keep Life OS out of the foreground for at least 60 real minutes. At 0, 5, 15, 30 and 60 minutes alternate between normal phone use, feed switches, lock and unlock, removing Life OS from Recents, and Battery saver. Recheck known targets without reopening Life OS. If a test fails, capture the time and process status before launching Life OS again. Then check Protection health. Separately test a reboot after unlock, an in-place update and recovery after any unexpected process exit. Force stop is an intentional stop and is not a substitute for a process-death test.
+
+On Vivo, look in Settings or iManager for Autostart, app background activity and high background power usage. If Android shows background restriction, review the per-app battery setting. Recents lock may help where offered. These settings vary between OriginOS and Funtouch OS. A battery exemption has a power cost. Check the diagnostic result before changing these settings.
+
+For local troubleshooting, run these read-only commands in PowerShell. The exit history command requires Android 11 or newer. Keep the output local. No accessibility tree or full device log is required.
+
+```powershell
+.\adb.exe shell pidof life.os.mobile.preview
+.\adb.exe shell dumpsys activity services life.os.mobile.preview
+.\adb.exe shell dumpsys activity exit-info life.os.mobile.preview
+.\adb.exe logcat -d -s LifeProtection:I
+```
+
 ## Background protection · 2.3 Preview 3
 
 Open **Settings → Feed blocker → Protection health**. Select at least one external rule first. Android Accessibility remains the only component that reads the selected controls and handles overlays. The new optional monitor is separate. Enable notifications, then choose **Start monitor** if you want the ongoing notification, recovery alerts and periodic checks. Stop it from the screen or notification. This stops background monitoring and leaves your feed rules in place. Turning off all rules also stops monitoring. Accessibility remains under your control in Android Settings.
@@ -45,15 +94,15 @@ Update the existing preview in place. **Settings → Feed blocker** and **Focus 
 
 ### How protection works
 
-The Android service subscribes to the selected packages. ScreenDetector looks for visible resource identifiers, selected controls and viewer structure. It does not capture screenshots or read chat text. FeedRules supplies the Instagram and YouTube signatures. Snapchat section signatures are experimental. Missing or conflicting indicators let the screen stay open. **Check Snapchat layout** runs for 60 seconds. Open one section then return. Only a section label is kept in memory. Repeat for each section. App updates, localised labels, shared videos and inline previews can produce different results. Full-app blocking uses only the package.
+The Android service subscribes to the selected packages. ScreenDetector looks for visible resource identifiers, selected controls and viewer structure. It does not capture screenshots or read chat text. FeedRules supplies the Instagram and YouTube signatures. Snapchat section signatures are experimental. Missing or conflicting indicators let the screen stay open. **Check Snapchat layout** runs for 60 seconds. Open one section then return. Only the section result, signal type and aggregate control counts are kept in memory. Repeat for each section. App updates, localised labels, shared videos and inline previews can produce different results. Full-app blocking uses only the package.
 
 Protection applies the schedule, current timer, domain policies, temporary access and daily statistics. The service rechecks the active window and requests Back for a recognised section or site, Home for full Snapchat. The optional ProtectionPanel uses an accessibility overlay. Android can reject the overlay, in which case a short text notice is attempted. The reader uses the same panel inline. Counters measure accepted navigation requests and reader blocks, so they cannot prove the destination closed. Check diagnostics on the Protection page. No general draw-over-apps privilege, microphone access, VPN or new network service is needed for these rules.
 
-Settings, custom lists, cooldown and counts by rule stay in private device preferences, independent of login and cloud sync. There is no event history. Matching uses the exposed address transiently and keeps an exact host only as needed for the panel or pass. No URLs, search terms or screen controls are logged or sent to JARVIS. The reader makes ordinary HTTPS requests to destinations and submits searches to DuckDuckGo. Websites may set first-party cookies. It is a limited script-free WebView with no Life OS bridge. It checks main navigations, not all network requests or embedded content.
+Settings, custom lists, cooldown and counts by rule stay in private device preferences, independent of login and cloud sync. Local diagnostics retain up to 12 service lifecycle labels and timestamps. There is no browsing history in the blocker. Matching uses the exposed address transiently and keeps an exact host only as needed for the panel or pass. No URLs, search terms or screen controls are logged or sent to JARVIS. The reader makes ordinary HTTPS requests to destinations and submits searches to DuckDuckGo. Websites may set first-party cookies. It is a limited script-free WebView with no Life OS bridge. It checks main navigations, not all network requests or embedded content.
 
 ### Website coverage and alternatives
 
-Chrome, Chrome Beta, Brave, Edge, Firefox and Samsung Internet are recognised by package and known toolbar IDs. Only a visible, unfocused address bar is checked. Pages can appear before Back and some cannot be dismissed. Hidden or trimmed URLs, in-app browsers, changed IDs and third-party clients can escape detection. Strict search rejects recognised Google and Bing search URLs without safe=active or adlt=strict respectively, and DuckDuckGo queries without kp=1. It cannot change provider settings, classify results, or inspect hidden query parameters. The reader submits searches through safe.duckduckgo.com.
+Chrome, Chrome Beta, Brave, Edge, Firefox, Samsung Internet and compatible Vivo or stock browser variants are recognised by package and known toolbar IDs. Only a visible, unfocused address bar is checked. Pages can appear before Back and some cannot be dismissed. Hidden or trimmed URLs, in-app browsers, changed IDs and third-party clients can escape detection. Strict search rejects recognised Google and Bing search URLs without safe=active or adlt=strict respectively, and DuckDuckGo queries without kp=1. It cannot change provider settings, classify results, or inspect hidden query parameters. The reader submits searches through safe.duckduckgo.com.
 
 The local snapshot comes from [oisd NSFW Small](https://nsfw-small.oisd.nl/domainswild) by Stephan van Ruth. See android/res/raw/oisd_nsfw_small.txt for source metadata and android/res/raw/oisd_license.txt for the [GPLv3 license](https://github.com/sjhgvr/oisd/blob/main/LICENSE). To refresh, replace the wildcard file with a reviewed snapshot and rerun DomainRulesTest before bundling. The list can miss new sites or overblock legitimate domains.
 

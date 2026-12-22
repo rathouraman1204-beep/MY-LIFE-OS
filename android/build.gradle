@@ -8,8 +8,8 @@ android {
         resValue 'string', 'life_app_name', applicationId.endsWith('.preview') ? 'Life OS V2' : 'LIFE OS'
         minSdk 26
         targetSdk 35
-        versionCode 16
-        versionName '2.3-preview.3'
+        versionCode 17
+        versionName '2.3-preview.4'
     }
     sourceSets {
         main {

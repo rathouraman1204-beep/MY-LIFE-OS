@@ -163,6 +163,8 @@ public class MainActivity extends Activity {
       case "feed_preview":
         ProtectionPanel.preview(this);
         return "ok";
+      case "browser_probe":
+        return FeedBlocker.browserProbe(this);
       case "snap_probe":
         return FeedBlocker.probe(this);
       case "feed_status":

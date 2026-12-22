@@ -11,11 +11,14 @@ import android.provider.Settings;
 /** Access is an Android setting. The current system binding is checked separately. */
 final class PermissionManager {
   static final int POST=74;
-  static boolean access(Context c) {
+  enum Access { GRANTED, OFF, UNKNOWN }
+  static boolean access(Context c) { return accessState(c)==Access.GRANTED; }
+  static Access accessState(Context c) {
     try {
       String list=Settings.Secure.getString(c.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-      return contains(list,new ComponentName(c,FeedBlocker.class));
-    } catch (RuntimeException unavailable) { return false; }
+      if(list==null) return Access.UNKNOWN;
+      return contains(list,new ComponentName(c,FeedBlocker.class))?Access.GRANTED:Access.OFF;
+    } catch (RuntimeException unavailable) { return Access.UNKNOWN; }
   }
   static boolean contains(String list,ComponentName service) {
     if (list!=null) for(String token:list.split(":"))
