@@ -125,7 +125,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Feed blocker',
         path: '/growth/feeds',
         icon: ShieldCheck,
-        keywords: ['instagram', 'reels', 'youtube', 'shorts', 'focus', 'accessibility'],
+        keywords: ['instagram', 'reels', 'youtube', 'shorts', 'snapchat', 'websites', 'protection', 'focus', 'accessibility'],
       }] : []),
       {
         label: 'Coding Tracker',

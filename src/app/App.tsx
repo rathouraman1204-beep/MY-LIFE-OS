@@ -1,4 +1,4 @@
-import { directAndroid } from '@/lib/androidTimers';
+import { androidCommand, directAndroid } from '@/lib/androidTimers';
 import { getSupabaseConfig } from '@/sync/supabaseClient';
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -145,6 +145,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (directAndroid) androidCommand('protection_appearance', JSON.stringify({
+      theme: prefs.theme, iron: prefs.visualStyle === 'iron', reduce: prefs.reducedMotion,
+    }));
     const root = document.documentElement;
     root.toggleAttribute('data-android', directAndroid);
     const systemTheme = window.matchMedia('(prefers-color-scheme: light)');

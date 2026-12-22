@@ -153,6 +153,18 @@ public class MainActivity extends Activity {
   private String command(String name, String value) throws JSONException {
     SharedPreferences p = Timers.prefs(this);
     switch (name) {
+      case "protection_appearance":
+        ProtectionPanel.appearance(this,new JSONObject(value));
+        return "ok";
+      case "protected_reader":
+        if (!Protection.enabled(this,"web")) return "";
+        startActivity(new Intent(this,ProtectedBrowser.class));
+        return "ok";
+      case "feed_preview":
+        ProtectionPanel.preview(this);
+        return "ok";
+      case "snap_probe":
+        return FeedBlocker.probe(this);
       case "feed_status":
         return FeedBlocker.status(this);
       case "feed_config":

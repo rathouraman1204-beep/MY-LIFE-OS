@@ -129,6 +129,7 @@ public final class Timers extends BroadcastReceiver {
     if (token(prev).equals(token(s))) return;
     c.getSystemService(AlarmManager.class).cancel(signal(c, "due", token(prev)));
     prefs(c).edit().putString("state", s.toString()).remove("delivered").apply();
+    FeedBlocker.recheck();
     render(c, s);
   }
 

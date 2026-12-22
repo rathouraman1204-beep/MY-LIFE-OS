@@ -122,4 +122,55 @@ public class FeedBlockerTest {
     FeedBlocker.count(service,"reels");
     assertEquals(0,new JSONObject(FeedBlocker.status(service)).getInt("shortsCount"));
   }
+
+  @Test public void snapchatIgnoresCameraChatsAndUnrecognisedLayouts() {
+    String pkg=Protection.SNAP;
+    assertEquals("spotlight",ScreenDetector.snap(viewer(pkg,"spotlight_viewer")));
+    assertEquals("stories",ScreenDetector.snap(viewer(pkg,"story_viewer_root")));
+    assertEquals("discover",ScreenDetector.snap(viewer(pkg,"discover_feed")));
+    assertEquals("essential",ScreenDetector.snap(viewer(pkg,"camera_root")));
+    assertEquals("essential",ScreenDetector.snap(viewer(pkg,"chat_container")));
+    assertEquals("unknown",ScreenDetector.snap(viewer(pkg,"changed_controls")));
+    AccessibilityNodeInfo root=viewer(pkg,"camera_root");
+    AccessibilityNodeInfo tab=node(pkg,"spotlight_tab",90);
+    tab.setSelected(true);
+    shadowOf(root).addChild(tab);
+    assertEquals("unknown",ScreenDetector.snap(root));
+    assertNull(ScreenDetector.snapSignal("stories_tab",false,true));
+    assertNull(ScreenDetector.snapSignal("story_viewer",false,false));
+  }
+
+  @Test public void readsOnlyCommittedVisibleToolbarForExpectedPackage() {
+    String pkg="com.android.chrome", id=pkg+":id/url_bar";
+    AccessibilityNodeInfo bar=node(pkg,"url_bar",120);
+    bar.setText("https://example.org/path?q=private");
+    assertEquals("example.org",ScreenDetector.toolbar(bar,pkg,id).host);
+    assertNull(ScreenDetector.toolbar(bar,"com.brave.browser",id));
+    assertNull(ScreenDetector.toolbar(bar,pkg,pkg+":id/web_content"));
+    bar.setFocused(true);
+    assertNull(ScreenDetector.toolbar(bar,pkg,id));
+    bar.setFocused(false);
+    bar.setPassword(true);
+    assertNull(ScreenDetector.toolbar(bar,pkg,id));
+    bar.setPassword(false);
+    bar.setVisibleToUser(false);
+    assertNull(ScreenDetector.toolbar(bar,pkg,id));
+  }
+
+  @Test public void probeRetainsLabelWithoutReplayingActions() throws Exception {
+    FeedBlocker.configure(service,new JSONObject().put("banner",false).put("spotlight",true));
+    FeedBlocker.probe(service);
+    String pkg=Protection.SNAP;
+    for(String section:new String[]{"spotlight_viewer","camera_root","unknown"}) {
+      Window.first=viewer(pkg,section);
+      Window.second=viewer(pkg,section);
+      AccessibilityEvent e=AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+      e.setPackageName(pkg);
+      ReflectionHelpers.setField(e,"mSourceWindowId",Window.first.getWindowId());
+      service.onAccessibilityEvent(e);
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+      assertEquals(1,Window.calls);
+      assertEquals("spotlight",new JSONObject(FeedBlocker.status(service)).getString("snapResult"));
+    }
+  }
 }

@@ -87,7 +87,7 @@ export default function SettingsPage() {
           <Card className="flex items-center gap-3">
             <ShieldCheck size={23} className="text-[var(--accent)]" />
             <span className="mr-auto font-semibold">Feed blocker
-              <span className="block text-xs font-normal text-[var(--text-secondary)]">Instagram Reels &amp; YouTube Shorts</span>
+              <span className="block text-xs font-normal text-[var(--text-secondary)]">Reels, Shorts, Snapchat &amp; websites</span>
             </span>
             <ChevronRight size={18} />
           </Card>

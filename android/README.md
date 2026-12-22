@@ -2,20 +2,36 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
-## Feed blocker · 2.3 Preview 1
+## Protection · 2.3 Preview 2
 
-The Android APK adds **Settings → Feed blocker** and **Focus → Feed blocker**. Both feeds are off by default. Choose Instagram Reels or YouTube Shorts, review the disclosure and, if you agree, enable **Life OS · Feed blocker** in Android Accessibility. The service can appear under Installed apps or Downloaded services. Return to Life OS to verify the connection. Enabling a second feed requires its own confirmation. If Android restricts a downloaded APK, verify its origin and signature before deciding whether to allow restricted settings in Android app info.
+Update the existing preview in place. **Settings → Feed blocker** and **Focus → Feed blocker** open Protection. Existing Reels, Shorts and panel preferences carry over. Snapchat, website protection, strict search and temporary access start off. Preview panel uses your current appearance without changing counters or granting passes.
 
-Android accessibility access is powerful. The service receives events scoped to the standard Instagram and YouTube packages and ignores disabled feeds. It checks the foreground window, visible control identifiers, selected state and dimensions. When a known viewer matches, it requests Android Back. The optional floating confirmation is a brief, non-interactive accessibility overlay. It needs no general display-over-apps permission. This feature does not collect message text, screenshots, videos or app usage time. Only switches and local daily counts of accepted Back requests are stored in private Android preferences, outside cloud sync and JARVIS.
+- **Apps** has independent Reels, Shorts, Spotlight, Stories and Discover rules. Full Snapchat also blocks camera and chat. Each new target has its own disclosure. For external apps, enable **Life OS · Feed blocker** in Android Accessibility. The connection indicator shows service availability only. Android can stop the service on force stop or with battery restrictions. Disable the relevant switches to pause, or revoke access in Android Settings.
+- **Websites** has a bundled adult-domain list, user blocklist and optional strict search guard. Enter domains only, up to 200 per list. All rules cover subdomains. Always allow wins even over a more specific block or strict search rule. Use narrow exceptions for educational and health resources. The reader remains usable with website protection enabled even if the Accessibility service is disconnected.
+- **Rules** controls all-day, running Focus (including stopwatch, excluding breaks) or daily local-time schedules. Start is inclusive, end exclusive, and overnight intervals work. The panel follows Classic or Iron Man and Light, Dark or System. Change its message or leave it blank. Return to Focus opens the timer. A temporary pass grants 1–30 minutes for one section, entire app if that was the selected rule, or exact hostname. Reopen the destination after granting. The device-wide cooldown runs for 1–1,440 minutes after the pass. Saving settings or ending the process cancels the pass. The cooldown survives restarts.
 
-The switches apply to the phone and remain in force when the app closes or the account signs out. Turn both off to pause, or turn off the service in Android Accessibility to revoke access. Android can stop services after a force stop or battery restrictions. The connection indicator cannot verify compatibility with your version of Instagram or YouTube.
+### How protection works
 
-### Test on your phone
+The Android service subscribes to the selected packages. ScreenDetector looks for visible resource identifiers, selected controls and viewer structure. It does not capture screenshots or read chat text. FeedRules supplies the Instagram and YouTube signatures. Snapchat section signatures are experimental. Missing or conflicting indicators let the screen stay open. **Check Snapchat layout** runs for 60 seconds. Open one section then return. Only a section label is kept in memory. Repeat for each section. App updates, localised labels, shared videos and inline previews can produce different results. Full-app blocking uses only the package.
 
-1. With Reels enabled, open an Instagram conversation and a profile, then open the Reels tab. Only the last action should trigger Back. Also test a shared Reel, which may use a different viewer.
-2. With Shorts off, check a regular YouTube video and a Short. Enable Shorts, then retest both. Check that the regular video continues to work.
-3. Try again after leaving Life OS and after a phone restart. Turn switches off and verify the feeds open normally.
-4. A brief flash of video is possible. Inline previews, browsers, alternate packages and interfaces that omit known control IDs may get through. If a normal screen closes, disable that feed. For a mismatch, report the app version, entry point and whether the daily counter changed. Do not send private screen content.
+Protection applies the schedule, current timer, domain policies, temporary access and daily statistics. The service rechecks the active window and requests Back for a recognised section or site, Home for full Snapchat. The optional ProtectionPanel uses an accessibility overlay. Android can reject the overlay, in which case a short text notice is attempted. The reader uses the same panel inline. Counters measure accepted navigation requests and reader blocks, so they cannot prove the destination closed. Check diagnostics on the Protection page. No general draw-over-apps privilege, microphone access, VPN or new network service is needed for these rules.
+
+Settings, custom lists, cooldown and counts by rule stay in private device preferences, independent of login and cloud sync. There is no event history. Matching uses the exposed address transiently and keeps an exact host only as needed for the panel or pass. No URLs, search terms or screen controls are logged or sent to JARVIS. The reader makes ordinary HTTPS requests to destinations and submits searches to DuckDuckGo. Websites may set first-party cookies. It is a limited script-free WebView with no Life OS bridge. It checks main navigations, not all network requests or embedded content.
+
+### Website coverage and alternatives
+
+Chrome, Chrome Beta, Brave, Edge, Firefox and Samsung Internet are recognised by package and known toolbar IDs. Only a visible, unfocused address bar is checked. Pages can appear before Back and some cannot be dismissed. Hidden or trimmed URLs, in-app browsers, changed IDs and third-party clients can escape detection. Strict search rejects recognised Google and Bing search URLs without safe=active or adlt=strict respectively, and DuckDuckGo queries without kp=1. It cannot change provider settings, classify results, or inspect hidden query parameters. The reader submits searches through safe.duckduckgo.com.
+
+The local snapshot comes from [oisd NSFW Small](https://nsfw-small.oisd.nl/domainswild) by Stephan van Ruth. See android/res/raw/oisd_nsfw_small.txt for source metadata and android/res/raw/oisd_license.txt for the [GPLv3 license](https://github.com/sjhgvr/oisd/blob/main/LICENSE). To refresh, replace the wildcard file with a reviewed snapshot and rerun DomainRulesTest before bundling. The list can miss new sites or overblock legitimate domains.
+
+An [Android VPN service](https://developer.android.com/develop/connectivity/vpn) could filter more apps before connection. It requires separate consent, foreground operation and reliable forwarding. It takes the single VPN slot per profile. DNS filtering sees hostnames only, can miss encrypted DNS, cached addresses and direct IPs, and cannot distinguish URL paths. Sending DNS to a third-party filter would also share destination metadata. This release leaves the existing VPN and DNS configuration untouched.
+
+### Phone checks
+
+1. Preview both styles with large fonts. Start a Focus session and check the remaining time. Check Return to Focus, then a short pass, expiration and cooldown.
+2. Open an Instagram conversation, profile and Reel. Compare a regular YouTube video with a Short. Test Snapchat camera and chat first with full blocking off. Check each section separately, then the whole-app switch. Disable any rule that closes the wrong screen.
+3. Use example.org as a temporary custom block. Check the reader and your browser, then add the same domain to Always allow and retest. Remove both test entries. Check the browser detection indicator.
+4. Retest after restart, outside a scheduled interval and with Accessibility off. Report only version, section, detection label and counter change for mismatches. No private screen content is needed.
 
 ## JARVIS on Android
 

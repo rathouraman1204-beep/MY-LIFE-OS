@@ -1,4 +1,4 @@
 <resources>
     <string name="feed_service_label">Life OS · Feed blocker</string>
-    <string name="feed_service_description">Detects selected Instagram Reels and YouTube Shorts viewers using visible interface controls and presses Back. Choose feeds in Life OS settings. Only daily counts and preferences are saved on this phone.</string>
+    <string name="feed_service_description">Checks selected app sections and, only when enabled, supported browser address bars. Uses Back or Home to leave blocked screens and shows an optional panel. Rules and daily counts stay on this device.</string>
 </resources>

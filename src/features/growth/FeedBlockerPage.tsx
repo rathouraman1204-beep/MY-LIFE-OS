@@ -1,40 +1,72 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   Check,
   Clapperboard,
-  EyeOff,
+  Globe,
+  Ghost,
   LockKeyhole,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   Youtube,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Modal } from '@/components/ui';
+import { Button, Card, Modal, Field, Input, Textarea, Select } from '@/components/ui';
 import { androidCommand } from '@/lib/androidTimers';
 
-type Feed = 'reels' | 'shorts';
-type Options = Record<Feed | 'banner', boolean>;
-type Status = Options & { connected: boolean; reelsCount: number; shortsCount: number };
-const feeds = [
-  { id: 'reels', name: 'Instagram Reels', icon: Clapperboard, color: '#cc346e' },
-  { id: 'shorts', name: 'YouTube Shorts', icon: Youtube, color: '#dc3838' },
-] as const;
-
-function read(config?: Options): Status | null {
+const targets = {
+  reels: 'Instagram Reels',
+  shorts: 'YouTube Shorts',
+  spotlight: 'Spotlight',
+  stories: 'Stories',
+  discover: 'Discover',
+  snap: 'All of Snapchat',
+  web: 'Website protection',
+};
+type Target = keyof typeof targets;
+type SwitchKey = Target | 'banner' | 'temporary' | 'adult' | 'safe';
+type Options = Record<SwitchKey, boolean> & {
+  message: string;
+  mode: string;
+  start: string;
+  end: string;
+  cooldown: number;
+  minutes: number;
+  allow: string;
+  deny: string;
+};
+type Status = Options &
+  Record<`${Target}Count`, number> & {
+    total: number;
+    connected: boolean;
+    active: boolean;
+    domains: number;
+    failed: boolean;
+    barSeen: boolean;
+    snapResult: string;
+    probe: boolean;
+    issue: string;
+    cooldownLeft: number;
+    accessLeft: number;
+  };
+const keys = Object.keys(targets) as Target[];
+const small = 'text-xs leading-relaxed text-[var(--text-secondary)]';
+const snapLabels: Record<string, string> = {
+  unchecked: 'No check yet',
+  waiting: 'Waiting for Snapchat',
+  essential: 'Camera or messaging',
+  unknown: 'Layout not recognised',
+  spotlight: 'Spotlight',
+  stories: 'Stories',
+  discover: 'Discover',
+};
+function read(action = 'feed_status', value = ''): Status | null {
   try {
-    const raw = config
-      ? androidCommand('feed_config', JSON.stringify(config))
-      : androidCommand('feed_status');
-    const data = JSON.parse(raw);
-    if (
-      typeof data.connected === 'boolean' &&
-      typeof data.banner === 'boolean' &&
-      feeds.every(({ id }) => typeof data[id] === 'boolean' && Number.isInteger(data[id + 'Count']))
-    )
-      return data;
+    const data = JSON.parse(androidCommand(action, value));
+    if (typeof data?.connected === 'boolean' && keys.every((k) => typeof data[k] === 'boolean')) return data;
   } catch {
-    /* Show a retry control if Android couldn't provide status. */
+    /* Retry in the UI. */
   }
   return null;
 }
@@ -56,13 +88,238 @@ function Toggle({ on }: { on: boolean }) {
   );
 }
 
+function Row({
+  label,
+  on,
+  change,
+  icon,
+  children,
+  disabled = false,
+}: {
+  label: string;
+  on: boolean;
+  change: () => void;
+  icon?: ReactNode;
+  children?: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={change}
+      type="button"
+      disabled={disabled}
+      className="flex min-h-[60px] w-full items-center gap-3 py-3 text-left disabled:opacity-55"
+    >
+      {icon}
+      <span className="mr-auto text-sm font-semibold">
+        {label}
+        {children && <span className={'mt-0.5 block font-normal ' + small}>{children}</span>}
+      </span>
+      <Toggle on={on} />
+    </button>
+  );
+}
+
+function Editor({ state, save }: { state: Status; save: (patch: Partial<Options>) => boolean }) {
+  const [settings, set] = useState({
+    mode: state.mode,
+    start: state.start,
+    end: state.end,
+    message: state.message,
+    minutes: String(state.minutes),
+    cooldown: String(state.cooldown),
+    temporary: state.temporary,
+    banner: state.banner,
+  });
+  const [notice, notify] = useState('');
+  const patch = (value: Partial<typeof settings>) => {
+    set({ ...settings, ...value });
+    notify('');
+  };
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (settings.mode === 'schedule' && settings.start === settings.end) {
+          notify('Choose different start and end times.');
+          return;
+        }
+        const valid = save({
+          ...settings,
+          minutes: Number(settings.minutes),
+          cooldown: Number(settings.cooldown),
+        });
+        notify(valid ? 'Rules saved on this phone.' : 'Check the times and durations, then try again.');
+      }}
+    >
+      <Card className="space-y-3">
+        <Field label="Protect selected apps and sites">
+          <Select value={settings.mode} onChange={(e) => patch({ mode: e.target.value })}>
+            <option value="always">All day</option>
+            <option value="focus">During Focus</option>
+            <option value="schedule">Daily schedule</option>
+          </Select>
+        </Field>
+        {settings.mode === 'focus' && (
+          <p className={small}>Active while your focus timer or stopwatch runs. Pauses during breaks.</p>
+        )}
+        {settings.mode === 'schedule' && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {(['start', 'end'] as const).map((k) => (
+                <Field key={k} label={k === 'start' ? 'From' : 'Until'}>
+                  <Input
+                    type="time"
+                    required
+                    value={settings[k]}
+                    onChange={(e) => patch({ [k]: e.target.value })}
+                  />
+                </Field>
+              ))}
+            </div>
+            <p className={small}>
+              Phone time · {settings.end < settings.start ? 'Ends the following day' : 'Repeats every day'}
+            </p>
+          </>
+        )}
+      </Card>
+      <Card>
+        <Row
+          label="Show protection panel"
+          on={settings.banner}
+          change={() => patch({ banner: !settings.banner })}
+        >
+          After leaving a blocked screen
+        </Row>
+        <Field label="Your message" hint="Leave blank to hide. Save before previewing.">
+          <Textarea
+            value={settings.message}
+            maxLength={140}
+            onChange={(e) => patch({ message: e.target.value })}
+          />
+        </Field>
+        <Row
+          label="Temporary access"
+          on={settings.temporary}
+          change={() => patch({ temporary: !settings.temporary, banner: true })}
+        >
+          Allow one section or exact site. Saving settings ends any active pass.
+        </Row>
+        {settings.temporary && (
+          <>
+            {!settings.banner && (
+              <p className={small}>Switch on the panel to use temporary access outside the reader.</p>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Access (min)">
+                <Input
+                  required
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={settings.minutes}
+                  onChange={(e) => patch({ minutes: e.target.value })}
+                />
+              </Field>
+              <Field label="Cooldown (min)">
+                <Input
+                  required
+                  type="number"
+                  min="1"
+                  max="1440"
+                  value={settings.cooldown}
+                  onChange={(e) => patch({ cooldown: e.target.value })}
+                />
+              </Field>
+            </div>
+            <p className={'mt-2 ' + small}>
+              The cooldown starts after access expires and applies to every rule.
+            </p>
+          </>
+        )}
+        <Button type="submit" className="mt-4 w-full">
+          Save rules
+        </Button>
+        {notice && (
+          <p className="mt-2 text-sm" role="status">
+            {notice}
+          </p>
+        )}
+      </Card>
+    </form>
+  );
+}
+
+function Lists({ state, save }: { state: Status; save: (patch: Partial<Options>) => boolean }) {
+  const [allow, setAllow] = useState(state.allow),
+    [deny, setDeny] = useState(state.deny);
+  const [notice, notify] = useState('');
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">Your domain lists</h2>
+      <p className={small}>
+        One domain per line, up to 200 per list. Subdomains follow the same rule. Exceptions always win,
+        including for health and education sites.
+      </p>
+      <Field label="Always allow">
+        <Textarea
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
+          value={allow}
+          placeholder="health.example.org"
+          onChange={(e) => {
+            setAllow(e.target.value);
+            notify('');
+          }}
+        />
+      </Field>
+      <Field label="Block">
+        <Textarea
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
+          value={deny}
+          placeholder="example.com"
+          onChange={(e) => {
+            setDeny(e.target.value);
+            notify('');
+          }}
+        />
+      </Field>
+      <Button
+        className="w-full"
+        onClick={() =>
+          notify(
+            save({ allow, deny })
+              ? 'Lists saved on this phone.'
+              : 'Check each domain. Leave out https://, paths and wildcards.',
+          )
+        }
+      >
+        Save lists
+      </Button>
+      {notice && (
+        <p className="text-sm" role="status">
+          {notice}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export default function FeedBlockerPage() {
   const [status, setStatus] = useState<Status | null>(() => read());
-  const [consent, setConsent] = useState<Feed | null>(null);
-  const [problem, setProblem] = useState('');
+  const [tab, setTab] = useState('Apps');
+  const [consent, confirm] = useState<Target | 'probe' | null>(null);
+  const [problem, report] = useState('');
   function refresh() {
     setStatus(read());
-    setProblem('');
+    report('');
   }
   useEffect(() => {
     let retry: number | undefined;
@@ -70,40 +327,82 @@ export default function FeedBlockerPage() {
       if (document.hidden) return;
       refresh();
       clearTimeout(retry);
-      retry = window.setTimeout(refresh, 900);
+      retry = window.setTimeout(refresh, 1200);
     };
     window.addEventListener('lifeos-android', resume);
     document.addEventListener('visibilitychange', resume);
-    const daily = window.setInterval(() => {
+    const check = window.setInterval(() => {
       if (!document.hidden) setStatus(read());
-    }, 60000);
+    }, 15000);
     return () => {
+      clearInterval(check);
       clearTimeout(retry);
-      clearInterval(daily);
       window.removeEventListener('lifeos-android', resume);
       document.removeEventListener('visibilitychange', resume);
     };
   }, []);
-  function access() {
-    if (androidCommand('feed_access') !== 'opened')
-      setProblem('Open Android Settings → Accessibility and select Life OS · Feed blocker.');
+  function launch(action: string) {
+    if (!androidCommand(action)) report('Android could not open this action. Refresh and try again.');
   }
-  function change(key: keyof Options) {
-    if (!status) return;
-    const { reels, shorts, banner } = status;
-    const response = read({ reels, shorts, banner, [key]: !status[key] });
-    setConsent(null);
-    if (!response) {
-      setProblem('Could not save this change. Refresh and try again.');
-      return;
+  function save(patch: Partial<Options>) {
+    if (!status) return false;
+    const { message, mode, start, end, allow, deny, adult, safe, minutes, cooldown, banner, temporary } =
+      status;
+    const flags = Object.fromEntries(keys.map((k) => [k, status[k]]));
+    const next = read(
+      'feed_config',
+      JSON.stringify({
+        ...flags,
+        message,
+        mode,
+        start,
+        end,
+        allow,
+        deny,
+        adult,
+        safe,
+        minutes,
+        cooldown,
+        banner,
+        temporary,
+        ...patch,
+      }),
+    );
+    if (!next) {
+      report('Could not save changes. Check your entries and try again.');
+      return false;
     }
-    setProblem('');
-    setStatus(response);
-    if (key !== 'banner' && !status[key] && !response.connected) access();
+    setStatus(next);
+    report('');
+    return true;
   }
-  const selected = status && (status.reels || status.shorts);
-  const active = status?.connected && selected;
-  const secondary = 'text-[var(--text-secondary)]';
+  function agree() {
+    if (!consent || !status) return;
+    if (consent === 'probe') {
+      const data = read('snap_probe');
+      if (data) setStatus(data);
+      else report('Check Accessibility access and try again.');
+    } else if (save({ [consent]: true }) && !status.connected) launch('feed_access');
+    confirm(null);
+  }
+  const selected = status && keys.some((k) => status[k]);
+  const active = status?.connected && status.active && selected;
+  const row = (key: Target, icon?: ReactNode, detail?: string) => {
+    if (!status) return null;
+    const paused = status.snap && ['spotlight', 'stories', 'discover'].includes(key);
+    return (
+      <Row
+        key={key}
+        label={targets[key]}
+        icon={icon}
+        on={status[key]}
+        change={() => (status[key] ? save({ [key]: false }) : confirm(key))}
+      >
+        {paused ? 'Covered by full app block' : detail || (status[key] ? 'On' : 'Off')} ·{' '}
+        {status[`${key}Count`]} today
+      </Row>
+    );
+  };
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div className="flex items-center gap-3">
@@ -114,159 +413,222 @@ export default function FeedBlockerPage() {
         >
           <ArrowLeft size={19} />
         </Link>
-        <h1 className="mr-auto text-2xl font-bold tracking-tight">Feed blocker</h1>
-        <Button variant="secondary" aria-label="Refresh blocker status" onClick={refresh}>
+        <h1 className="mr-auto text-2xl font-bold tracking-tight">Protection</h1>
+        <Button variant="secondary" aria-label="Refresh protection status" onClick={refresh}>
           <RefreshCw size={16} />
         </Button>
       </div>
       {!status ? (
-        <Card role="alert">Couldn’t read the blocker status. Tap refresh to retry.</Card>
+        <Card role="alert">Couldn’t read protection status. Tap refresh to retry.</Card>
       ) : (
         <>
           <Card className="relative isolate overflow-hidden">
             <div
-              className="pointer-events-none absolute -right-7 top-1/2 -z-10 grid size-48 -translate-y-1/2 place-items-center rounded-full text-[var(--accent)]"
               aria-hidden="true"
+              className="pointer-events-none absolute -right-7 top-1/2 -z-10 grid size-48 -translate-y-1/2 place-items-center rounded-full text-[var(--accent)]"
               style={{
                 background:
-                  'radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent), transparent 71%)',
+                  'radial-gradient(circle,color-mix(in srgb,var(--accent) 26%,transparent),transparent 71%)',
               }}
             >
-              {[90, 130, 174].map((d, i) => (
+              {[86, 124, 164].map((d, i) => (
                 <span
                   key={d}
                   className="absolute rounded-full border border-current"
-                  style={{ width: d, height: d, opacity: 0.38 - i * 0.12 }}
+                  style={{ width: d, height: d, opacity: 0.38 - i * 0.11 }}
                 />
               ))}
-              <ShieldCheck size={46} strokeWidth={1.5} />
+              <ShieldCheck size={42} strokeWidth={1.5} />
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold" role="status">
               <span
                 className="size-2 rounded-full"
                 style={{ background: active ? '#22bc8a' : selected ? '#eba138' : 'var(--text-muted)' }}
               />
-              {active ? 'Blocking active' : selected ? 'Access needed' : 'Blocking off'}
+              {!selected
+                ? 'Blocking off'
+                : !status.connected
+                  ? 'Access needed'
+                  : !status.active
+                    ? 'Waiting for ' + (status.mode === 'focus' ? 'Focus' : 'schedule')
+                    : 'Blocking active'}
             </div>
-            <div className="mt-4 text-5xl font-semibold tabular-nums tracking-tight">
-              {status.reelsCount + status.shortsCount}
-            </div>
-            <p className={'mt-1 text-sm ' + secondary}>Block attempts today</p>
+            <div className="mt-3 text-4xl font-semibold tabular-nums tracking-tight">{status.total}</div>
+            <p className={small}>Blocked today</p>
+            <Button className="mt-3" size="sm" variant="secondary" onClick={() => launch('feed_preview')}>
+              <Smartphone size={15} />
+              Preview panel
+            </Button>
+            {status.cooldownLeft > 0 && (
+              <p className={'mt-2 ' + small}>
+                {status.accessLeft ? 'Access ends in ' + status.accessLeft + ' min · ' : ''}Next pass in{' '}
+                {status.cooldownLeft} min
+              </p>
+            )}
           </Card>
-          <Card>
-            <h2 className="font-semibold">Short video feeds</h2>
-            <p className={'mt-1 text-sm leading-relaxed ' + secondary}>
-              Go back when a full-screen feed opens. Keep messages and regular videos available.
-            </p>
-            <div className="mt-2 divide-y divide-[var(--border-subtle)]">
-              {feeds.map(({ id, icon: Icon, name, color }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="switch"
-                  aria-checked={status[id]}
-                  aria-label={name}
-                  onClick={() => (status[id] ? change(id) : setConsent(id))}
-                  className="flex min-h-[76px] w-full items-center gap-3 py-3 text-left"
-                >
-                  <span
-                    className="grid size-10 shrink-0 place-items-center rounded-2xl text-white"
-                    style={{ backgroundColor: color }}
-                  >
-                    <Icon size={21} />
-                  </span>
-                  <span className="mr-auto text-sm font-semibold">
-                    {name}
-                    <span className={'mt-1 block text-xs font-normal ' + secondary}>
-                      {status[id] ? (status.connected ? 'Active' : 'Waiting for access') : 'Off'} ·{' '}
-                      {id === 'reels' ? status.reelsCount : status.shortsCount} today
-                    </span>
-                  </span>
-                  <Toggle on={status[id]} />
-                </button>
-              ))}
+          {selected && !status.connected && (
+            <Card>
+              <p className="mb-3 text-sm">
+                Enable Life OS · Feed blocker under Android Accessibility, then return here.
+              </p>
+              <Button onClick={() => launch('feed_access')}>Open Accessibility</Button>
+            </Card>
+          )}
+          {(problem || status.issue) && <Card role="alert">{problem || status.issue}</Card>}
+          <div className="segmented grid w-full grid-cols-3">
+            {['Apps', 'Websites', 'Rules'].map((name) => (
               <button
+                key={name}
                 type="button"
-                role="switch"
-                aria-checked={status.banner}
-                aria-label="Floating confirmation"
-                onClick={() => change('banner')}
-                className="flex w-full items-center gap-3 pt-4 text-left"
+                className="min-h-11 flex-1 rounded-full px-2 text-sm font-semibold aria-pressed:bg-[var(--bg-elevated)]"
+                aria-pressed={tab === name}
+                onClick={() => setTab(name)}
               >
-                <span className="mr-auto text-sm font-semibold">
-                  Floating confirmation
-                  <span className={'mt-1 block text-xs font-normal ' + secondary}>
-                    Show a brief message after Back.
-                  </span>
-                </span>
-                <Toggle on={status.banner} />
+                {name}
               </button>
-            </div>
-          </Card>
-          {problem && <Card role="alert">{problem}</Card>}
+            ))}
+          </div>
+          <div hidden={tab !== 'Apps'} className="space-y-4">
+            <Card className="divide-y divide-[var(--border-subtle)]">
+              {row(
+                'reels',
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#bf2e66] text-white">
+                  <Clapperboard size={20} />
+                </span>,
+              )}
+              {row(
+                'shorts',
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#ce3535] text-white">
+                  <Youtube size={20} />
+                </span>,
+              )}
+            </Card>
+            <Card>
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Ghost size={19} />
+                Snapchat
+              </h2>
+              <p className={'mt-2 ' + small}>
+                Section detection is experimental. Unrecognised screens stay open to protect chat and camera
+                access.
+              </p>
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {row('spotlight', undefined, 'Short videos')}
+                {row('stories')}
+                {row('discover')}
+                {row('snap', undefined, 'Includes chats and camera')}
+              </div>
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => (status.connected ? confirm('probe') : launch('feed_access'))}
+              >
+                Check Snapchat layout
+              </Button>
+              <p className={'mt-2 ' + small} role="status">
+                {status.probe ? 'Check running · Open Snapchat, visit a section, then return. ' : ''}Last
+                result · {snapLabels[status.snapResult] || 'Unknown'}
+              </p>
+            </Card>
+          </div>
+          <div hidden={tab !== 'Websites'} className="space-y-4">
+            <Card>
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Globe size={18} />
+                Local website filter
+              </h2>
+              {row('web', undefined, 'Supported address bars')}
+              <p className={small}>
+                Chrome, Brave, Edge, Firefox and Samsung Internet are supported when they expose a visible
+                address. Pages can load briefly. Hidden bars and in-app browsers can get through.
+              </p>
+              <Row label="Adult websites" on={status.adult} change={() => save({ adult: !status.adult })}>
+                {!status.web
+                  ? 'Starts with website protection'
+                  : status.failed
+                    ? 'List unavailable · switch off and on to retry'
+                    : status.domains
+                      ? status.domains.toLocaleString() + ' bundled domains'
+                      : 'Loading local list…'}
+              </Row>
+              <Row label="Strict SafeSearch" on={status.safe} change={() => save({ safe: !status.safe })}>
+                Block recognised Google, Bing and DuckDuckGo search URLs without a strict flag. Requires a
+                visible search URL.
+              </Row>
+              {status.web && (
+                <>
+                  <Button className="w-full" onClick={() => launch('protected_reader')}>
+                    Open protected reader
+                  </Button>
+                  <p className={'mt-2 ' + small}>
+                    Checks HTTPS destinations before opening links. Scripts are off. Searches you submit go to
+                    DuckDuckGo. Your schedule applies here too.
+                  </p>
+                  <p className={'mt-2 ' + small}>
+                    {status.barSeen ? 'External address bar recognised' : 'No external address detected yet'}
+                  </p>
+                </>
+              )}
+            </Card>
+            <Lists state={status} save={save} />
+            <p className={small}>
+              Bundled oisd NSFW Small list · Stephan van Ruth · GPLv3. This offline snapshot updates with the
+              app.
+            </p>
+          </div>
+          <div hidden={tab !== 'Rules'}>
+            <Editor state={status} save={save} />
+          </div>
           <Card>
             <h2 className="flex items-center gap-2 font-semibold">
               <LockKeyhole size={16} />
-              Android accessibility
+              On this phone
             </h2>
-            <p className={'mb-3 mt-2 text-sm leading-relaxed ' + secondary}>
-              {status.connected
-                ? active
-                  ? 'Connected. Try opening a selected feed. If it stays open, this app version may use different controls.'
-                  : 'Connected but idle. Turn the service off in Android to revoke access.'
-                : selected
-                  ? 'In Accessibility, find Life OS · Feed blocker under installed services and turn it on. Return here to check the status.'
-                  : 'Choose a feed above to start setup. Preferences and daily counts stay on this phone.'}
+            <p className={'my-3 ' + small}>
+              Protection works even after you leave Life OS. Settings and daily counts stay here. No
+              screenshots, page contents or browsing history go to JARVIS or cloud sync. Android can stop the
+              service if battery restrictions apply.
             </p>
-            {(selected || status.connected) && (
-              <Button
-                variant={status.connected ? 'secondary' : 'primary'}
-                className="w-full"
-                onClick={access}
-              >
-                {status.connected ? 'Manage access' : 'Open Accessibility'}
-              </Button>
-            )}
-            <details className="mt-2 text-sm">
-              <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
-                <EyeOff size={16} />
-                Privacy &amp; troubleshooting
-              </summary>
-              <p className={'leading-relaxed ' + secondary}>
-                Life OS checks visible control IDs, selection and layout only in the chosen apps. It does not
-                read message text or send screens to JARVIS. Blocking stays on when Life OS closes. Turn off
-                both switches to pause it.
-              </p>
-              <p className={'mt-3 leading-relaxed ' + secondary}>
-                Counts reset at local midnight and track Back requests. A clip may flash briefly. Previews,
-                browser videos and other app versions can get through. If a regular screen closes, switch off
-                that feed.
-              </p>
-            </details>
+            <Button className="w-full" variant="secondary" onClick={() => launch('feed_access')}>
+              {status.connected ? 'Manage access' : 'Accessibility settings'}
+            </Button>
           </Card>
         </>
       )}
       <Modal
         open={!!consent}
-        title={'Block ' + feeds.find((f) => f.id === consent)?.name + '?'}
-        onClose={() => setConsent(null)}
+        title={
+          consent === 'probe'
+            ? 'Check Snapchat for 60 seconds?'
+            : consent === 'web'
+              ? 'Enable website protection?'
+              : 'Block ' + (consent ? targets[consent] : '') + '?'
+        }
+        onClose={() => confirm(null)}
         placement="sheet"
       >
         <div className="space-y-4 text-sm leading-relaxed">
           <p>
-            Android Accessibility lets Life OS inspect screen controls and act on your behalf, even while Life
-            OS is closed.
+            Android Accessibility allows Life OS to inspect screen controls and act while other apps are open.
           </p>
           <p>
-            For the feeds you choose, it checks visible control IDs and layout, then presses Back when it
-            recognises a viewer. It saves only preferences and daily counts on this phone. No screenshots or
-            message text are collected.
+            {consent === 'web'
+              ? 'Life OS checks supported browser address bars when you finish editing. It compares the host and SafeSearch flags locally and requests Back on a match. Addresses and search terms are never logged.'
+              : consent === 'probe'
+                ? 'Open Snapchat after starting this check. Life OS inspects visible navigation controls for one minute and keeps only a section label in memory. Existing blocks remain on.'
+                : consent === 'snap'
+                  ? 'Opening Snapchat will send you Home. This also blocks messaging and camera access.'
+                  : 'Life OS checks visible control IDs, layout and selected navigation labels for the chosen app and presses Back when a blocked section is recognised.'}
           </p>
-          <p>You can stop blocking here or revoke access in Android Settings at any time.</p>
-          <Button className="w-full" onClick={() => consent && change(consent)}>
-            {status?.connected ? 'Agree and enable' : 'Agree and open Accessibility'}
+          <p>No screenshots or chat text are collected. Revoke access in Android Settings at any time.</p>
+          <Button className="w-full" onClick={agree}>
+            {consent === 'probe'
+              ? 'Start check'
+              : status?.connected
+                ? 'Agree and enable'
+                : 'Agree and open Accessibility'}
           </Button>
-          <Button variant="secondary" className="w-full" onClick={() => setConsent(null)}>
+          <Button variant="secondary" className="w-full" onClick={() => confirm(null)}>
             Cancel
           </Button>
         </div>
