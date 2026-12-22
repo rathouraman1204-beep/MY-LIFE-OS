@@ -2,6 +2,21 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
+## Feed blocker · 2.3 Preview 1
+
+The Android APK adds **Settings → Feed blocker** and **Focus → Feed blocker**. Both feeds are off by default. Choose Instagram Reels or YouTube Shorts, review the disclosure and, if you agree, enable **Life OS · Feed blocker** in Android Accessibility. The service can appear under Installed apps or Downloaded services. Return to Life OS to verify the connection. Enabling a second feed requires its own confirmation. If Android restricts a downloaded APK, verify its origin and signature before deciding whether to allow restricted settings in Android app info.
+
+Android accessibility access is powerful. The service receives events scoped to the standard Instagram and YouTube packages and ignores disabled feeds. It checks the foreground window, visible control identifiers, selected state and dimensions. When a known viewer matches, it requests Android Back. The optional floating confirmation is a brief, non-interactive accessibility overlay. It needs no general display-over-apps permission. This feature does not collect message text, screenshots, videos or app usage time. Only switches and local daily counts of accepted Back requests are stored in private Android preferences, outside cloud sync and JARVIS.
+
+The switches apply to the phone and remain in force when the app closes or the account signs out. Turn both off to pause, or turn off the service in Android Accessibility to revoke access. Android can stop services after a force stop or battery restrictions. The connection indicator cannot verify compatibility with your version of Instagram or YouTube.
+
+### Test on your phone
+
+1. With Reels enabled, open an Instagram conversation and a profile, then open the Reels tab. Only the last action should trigger Back. Also test a shared Reel, which may use a different viewer.
+2. With Shorts off, check a regular YouTube video and a Short. Enable Shorts, then retest both. Check that the regular video continues to work.
+3. Try again after leaving Life OS and after a phone restart. Turn switches off and verify the feeds open normally.
+4. A brief flash of video is possible. Inline previews, browsers, alternate packages and interfaces that omit known control IDs may get through. If a normal screen closes, disable that feed. For a mismatch, report the app version, entry point and whether the daily counter changed. Do not send private screen content.
+
 ## JARVIS on Android
 
 For V2.1 or earlier V2.2 previews, install 2.2 Preview 5 as an update and open Life OS once. Keep the existing installation and its local data. If Android reports a signature mismatch, check the installed build before doing anything else.

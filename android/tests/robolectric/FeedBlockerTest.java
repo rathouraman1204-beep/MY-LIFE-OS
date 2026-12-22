@@ -1,0 +1,125 @@
+package life.os.mobile;
+
+import android.accessibilityservice.AccessibilityService;
+import android.graphics.Rect;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.time.Duration;
+import org.json.JSONObject;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import org.robolectric.util.ReflectionHelpers;
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+import static life.os.mobile.FeedRules.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=35, manifest=Config.NONE, shadows=FeedBlockerTest.Window.class)
+public class FeedBlockerTest {
+  @Implements(AccessibilityService.class)
+  public static class Window extends org.robolectric.shadows.ShadowService {
+    static AccessibilityNodeInfo first, second;
+    static int calls;
+    @Implementation protected AccessibilityNodeInfo getRootInActiveWindow() {
+      AccessibilityNodeInfo result = first;
+      first = second;
+      return result;
+    }
+    @Implementation protected boolean performGlobalAction(int action) {
+      assertEquals(AccessibilityService.GLOBAL_ACTION_BACK, action);
+      calls++;
+      return true;
+    }
+  }
+
+  FeedBlocker service;
+  @Before public void start() {
+    Window.calls = 0;
+    service = Robolectric.buildService(FeedBlocker.class).create().get();
+    FeedBlocker.prefs(service).edit().clear().apply();
+    service.onServiceConnected();
+  }
+  @After public void end() { service.onDestroy(); }
+
+  AccessibilityNodeInfo node(String pkg, String id, int height) {
+    AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+    node.setPackageName(pkg);
+    node.setViewIdResourceName(pkg + ":id/" + id);
+    node.setVisibleToUser(true);
+    node.setBoundsInScreen(new Rect(0, 0, 1000, height));
+    return node;
+  }
+
+  AccessibilityNodeInfo viewer(String pkg, String id) {
+    AccessibilityNodeInfo root = node(pkg, "root", 1800);
+    shadowOf(root).addChild(node(pkg, id, 1700));
+    return root;
+  }
+
+  @Test public void distinguishesViewerFromPreviewsAndMessages() {
+    assertTrue(FeedBlocker.isViewer(viewer(INSTAGRAM,"clips_viewer_view_pager"), INSTAGRAM));
+    assertTrue(FeedBlocker.isViewer(viewer(YOUTUBE,"reel_watch_fragment_root"), YOUTUBE));
+    assertFalse(FeedBlocker.isViewer(viewer(YOUTUBE,"watch_player"), YOUTUBE));
+    AccessibilityNodeInfo inbox = node(INSTAGRAM, "direct_thread", 1800);
+    shadowOf(inbox).addChild(node(INSTAGRAM, "clips_viewer_container", 380));
+    shadowOf(inbox).addChild(node(INSTAGRAM, "clips_tab", 75));
+    assertFalse(FeedBlocker.isViewer(inbox, INSTAGRAM));
+    assertFalse(FeedBlocker.isViewer(viewer(INSTAGRAM,"clips_video_container"), INSTAGRAM));
+    assertFalse(FeedBlocker.isViewer(viewer(YOUTUBE,"clips_viewer_container"), YOUTUBE));
+    assertFalse(FeedBlocker.isViewer(viewer("unrelated","clips_viewer_container"), INSTAGRAM));
+  }
+
+  @Test public void requiresVisibleControlsAndSelection() {
+    AccessibilityNodeInfo tab = node(INSTAGRAM,"clips_tab",100);
+    assertFalse(FeedBlocker.isViewer(tab, INSTAGRAM));
+    tab.setSelected(true);
+    assertTrue(FeedBlocker.isViewer(tab, INSTAGRAM));
+    tab.setVisibleToUser(false);
+    assertFalse(FeedBlocker.isViewer(tab, INSTAGRAM));
+  }
+
+  private void configure(boolean reels, boolean shorts) throws Exception {
+    FeedBlocker.configure(service, new JSONObject().put("reels", reels)
+        .put("shorts", shorts).put("banner", false));
+  }
+
+  private void show(String pkg, String after) {
+    String id = pkg.equals(INSTAGRAM) ? "clips_viewer_view_pager" : "reel_watch_fragment_root";
+    Window.first = viewer(pkg,id);
+    Window.second = viewer(after,id);
+    AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+    event.setPackageName(pkg);
+    ReflectionHelpers.setField(event, "mSourceWindowId", Window.first.getWindowId());
+    service.onAccessibilityEvent(event);
+    service.onAccessibilityEvent(event);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
+  }
+
+  @Test public void offByDefaultAndNoBackAfterAppSwitch() throws Exception {
+    show(INSTAGRAM,INSTAGRAM);
+    configure(true,false);
+    show(YOUTUBE,YOUTUBE);
+    show(INSTAGRAM,"other.app");
+    assertEquals(0,Window.calls);
+    show(INSTAGRAM,INSTAGRAM);
+    assertEquals(1,Window.calls);
+    show(INSTAGRAM,INSTAGRAM);
+    assertEquals(1,Window.calls);
+    assertEquals(1,new JSONObject(FeedBlocker.status(service)).getInt("reelsCount"));
+  }
+
+  @Test public void shortsIndependentAndCountsResetAtMidnight() throws Exception {
+    configure(false,true);
+    show(INSTAGRAM,INSTAGRAM);
+    show(YOUTUBE,YOUTUBE);
+    assertEquals(1,Window.calls);
+    assertEquals(1,new JSONObject(FeedBlocker.status(service)).getInt("shortsCount"));
+    FeedBlocker.prefs(service).edit().putString("day","2000-01-01").apply();
+    assertEquals(0,new JSONObject(FeedBlocker.status(service)).getInt("shortsCount"));
+    FeedBlocker.count(service,"reels");
+    assertEquals(0,new JSONObject(FeedBlocker.status(service)).getInt("shortsCount"));
+  }
+}

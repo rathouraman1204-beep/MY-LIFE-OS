@@ -1,6 +1,8 @@
 import CloudSyncPage from './CloudSyncPage';
 import React, { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
+import { directAndroid } from '@/lib/androidTimers';
+import { Link } from 'react-router-dom';
+import { Save, ShieldCheck, ChevronRight } from 'lucide-react';
 import {
   Button,
   Card,
@@ -80,6 +82,17 @@ export default function SettingsPage() {
         title="Settings"
       />
 
+      {directAndroid && (
+        <Link to="/growth/feeds" className="mb-4 block">
+          <Card className="flex items-center gap-3">
+            <ShieldCheck size={23} className="text-[var(--accent)]" />
+            <span className="mr-auto font-semibold">Feed blocker
+              <span className="block text-xs font-normal text-[var(--text-secondary)]">Instagram Reels &amp; YouTube Shorts</span>
+            </span>
+            <ChevronRight size={18} />
+          </Card>
+        </Link>
+      )}
       <CloudSyncPage/>
       <form onSubmit={handleSave} className="space-y-5 max-w-4xl">
         <Card>

@@ -1,3 +1,4 @@
+import { directAndroid } from '@/lib/androidTimers';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
@@ -21,6 +22,7 @@ import {
   NotebookPen,
   PiggyBank,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   Target,
   Timer,
@@ -119,6 +121,12 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Timer,
         keywords: ['pomodoro', 'stopwatch', 'focus'],
       },
+      ...(directAndroid ? [{
+        label: 'Feed blocker',
+        path: '/growth/feeds',
+        icon: ShieldCheck,
+        keywords: ['instagram', 'reels', 'youtube', 'shorts', 'focus', 'accessibility'],
+      }] : []),
       {
         label: 'Coding Tracker',
         path: '/growth/coding',

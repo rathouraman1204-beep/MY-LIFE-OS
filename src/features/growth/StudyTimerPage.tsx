@@ -1,8 +1,8 @@
 import { directAndroid } from '@/lib/androidTimers';
 import { PhoneTimerAlerts } from './PhoneTimerAlerts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Maximize2, Minimize2, CheckCircle2, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ShieldCheck, ChevronRight, Maximize2, Minimize2, CheckCircle2, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -294,6 +294,9 @@ export default function StudyTimerPage() {
 
           {directAndroid && (
             <div className="mb-4 border-y border-[var(--border-subtle)]">
+              <Link to="/growth/feeds" className="flex min-h-12 items-center gap-2 text-sm font-semibold">
+                <ShieldCheck size={17} /> Feed blocker <ChevronRight className="ml-auto" size={16} />
+              </Link>
               <PhoneTimerAlerts />
             </div>
           )}

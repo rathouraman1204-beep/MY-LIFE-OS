@@ -153,6 +153,13 @@ public class MainActivity extends Activity {
   private String command(String name, String value) throws JSONException {
     SharedPreferences p = Timers.prefs(this);
     switch (name) {
+      case "feed_status":
+        return FeedBlocker.status(this);
+      case "feed_config":
+        return FeedBlocker.configure(this, new JSONObject(value));
+      case "feed_access":
+        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        return "opened";
       case "voice_panel":
         if (getSystemService(KeyguardManager.class).isDeviceLocked()) return "";
         startActivity(new Intent(this,AssistActivity.class).setAction(Intent.ACTION_ASSIST)

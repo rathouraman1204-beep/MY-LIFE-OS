@@ -27,6 +27,7 @@ const SimulatorPage = React.lazy(() => import('@/features/finance/SimulatorPage'
 
 // Growth
 const LearningCentrePage = React.lazy(() => import('@/features/growth/LearningCentrePage'));
+const FeedBlockerPage = React.lazy(() => import('@/features/growth/FeedBlockerPage'));
 const StudyTimerPage = React.lazy(() => import('@/features/growth/StudyTimerPage'));
 const CodingTrackerPage = React.lazy(() => import('@/features/growth/CodingTrackerPage'));
 const ProjectsPage = React.lazy(() => import('@/features/growth/ProjectsPage'));
@@ -90,6 +91,7 @@ function AnimatedRoutes() {
             <Route path="/finance/simulator" element={<SimulatorPage />} />
 
             <Route path="/growth/learning" element={<LearningCentrePage />} />
+            {directAndroid && <Route path="/growth/feeds" element={<FeedBlockerPage />} />}
             <Route path="/growth/timer" element={<StudyTimerPage />} />
             <Route path="/growth/coding" element={<CodingTrackerPage />} />
             <Route path="/growth/projects" element={<ProjectsPage />} />
