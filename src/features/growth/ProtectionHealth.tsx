@@ -34,6 +34,7 @@ export type Health = {
   android: string;
   connectedAt: number;
   lostAt: number;
+  accessOffAt?: number;
   unexpected: number;
   unexpectedReason: string;
   exitAt: number;
@@ -124,6 +125,7 @@ export default function ProtectionHealth({
     ['Foreground permissions', h.foreground ? 'Granted' : 'Unavailable'],
     ['Last connection', when(h.connectedAt)],
     ['Last disconnect', when(h.lostAt)],
+    ['Last observed switch off', when(h.accessOffAt || 0)],
     ['Last app exit', exit(h.exitAt, h.exitReason)],
     ['Unexpected exit', exit(h.unexpected, h.unexpectedReason)],
     ['Recovery attempts', String(h.attempts)],

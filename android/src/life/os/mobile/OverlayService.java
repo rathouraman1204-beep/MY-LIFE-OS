@@ -13,12 +13,14 @@ public final class OverlayService extends Service {
   private static OverlayService instance;
   private final Handler main=new Handler(Looper.getMainLooper());
   private final Runnable verify=()->ServiceHealthManager.check(this,false);
+  // A later disconnect must not cancel the faster settings observer.
+  private final Runnable verifyPermission=()->ServiceHealthManager.check(this,false);
 
   private boolean observing;
   private final android.database.ContentObserver permissionChange=new android.database.ContentObserver(main) {
     @Override public void onChange(boolean selfChange) {
-      main.removeCallbacks(verify);
-      main.postDelayed(verify,2000);
+      main.removeCallbacks(verifyPermission);
+      main.postDelayed(verifyPermission,2000);
     }
   };
   static boolean running() { return instance!=null; }

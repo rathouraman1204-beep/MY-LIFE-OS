@@ -50,6 +50,8 @@ type Status = Options &
     browserCheck?: string;
     browserProbe?: boolean;
     snapDetail?: string;
+    snapPhase?: 'running' | 'complete' | 'interrupted';
+    snapAt?: number;
     snapResult: string;
     probe: boolean;
     issue: string;
@@ -397,7 +399,7 @@ export default function FeedBlockerPage() {
     if (!consent || !status) return;
     if (consent === 'probe') {
       const data = read('snap_probe');
-      if (data) setStatus(data);
+      if (data?.probe) setStatus(data);
       else report('Check Accessibility access and try again.');
     } else if (save({ [consent]: true }) && !status.connected) launch('feed_access');
     confirm(null);
@@ -525,6 +527,21 @@ export default function FeedBlockerPage() {
                 </button>
               </Card>
             )}
+            {selected && status.health?.accessState === 'Revoked' && (
+              <Card role="alert">
+                <h2 className="font-semibold">Android Accessibility is off</h2>
+                <p className={'my-3 ' + small}>
+                  {status.health.accessOffAt
+                    ? 'Last seen off ' + new Date(status.health.accessOffAt).toLocaleString() + '. '
+                    : ''}
+                  Your rules are saved. To resume, turn on Life OS · Feed blocker in Android Accessibility.
+                  Then check the background monitor in Protection health.
+                </p>
+                <Button className="w-full" onClick={() => launch('feed_access')}>
+                  Open Accessibility
+                </Button>
+              </Card>
+            )}
             {selected && !connected && !status.health && (
               <Card>
                 <p className="mb-3 text-sm">
@@ -584,11 +601,23 @@ export default function FeedBlockerPage() {
                 >
                   Check Snapchat layout
                 </Button>
-                <p className={'mt-2 ' + small} role="status">
-                  {status.probe ? 'Check running · Open Snapchat, visit a section, then return. ' : ''}Last
-                  result · {snapLabels[status.snapResult] || 'Unknown'}
-                  {status.snapDetail && <span className="mt-1 block">{status.snapDetail}</span>}
-                </p>
+                <div className={'mt-3 space-y-1 ' + small} role="status">
+                  {status.probe && <p>Check running · Visit one Snapchat section, then return here.</p>}
+                  {status.snapPhase === 'interrupted' && (
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      Check interrupted. Review Protection health and start a new check.
+                    </p>
+                  )}
+                  {status.snapPhase === 'complete' && <p>60-second check finished.</p>}
+                  <p>
+                    Last result ·{' '}
+                    {status.snapResult === 'waiting' && !status.probe
+                      ? 'No section detected'
+                      : snapLabels[status.snapResult] || 'Unknown'}
+                  </p>
+                  {status.snapDetail && <p>{status.snapDetail}</p>}
+                  {!!status.snapAt && <p>Started {new Date(status.snapAt).toLocaleString()}</p>}
+                </div>
               </Card>
             </div>
             <div hidden={tab !== 'Websites'} className="space-y-4">
@@ -701,7 +730,7 @@ export default function FeedBlockerPage() {
             {consent === 'web'
               ? 'Life OS checks supported browser address bars when you finish editing. It compares the host and SafeSearch flags locally and requests Back on a match. Addresses and search terms are never logged.'
               : consent === 'probe'
-                ? 'Open Snapchat after starting this check. Life OS inspects visible navigation controls for one minute and keeps only a section label and control counts in memory. Existing blocks remain on.'
+                ? 'Open one Snapchat section, then return here. Life OS checks visible controls for one minute. Only the latest check’s time, status, section and control statistics are saved on this phone. Starting a new check replaces it. Your existing rules still apply.'
                 : consent === 'snap'
                   ? 'Opening Snapchat will send you Home. This also blocks messaging and camera access.'
                   : 'Life OS checks visible control IDs, layout and selected navigation labels for the chosen app and presses Back when a blocked section is recognised.'}

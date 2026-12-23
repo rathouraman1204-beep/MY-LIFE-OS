@@ -2,6 +2,33 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
+## Accessibility switch and Snapchat checks · 2.3 Preview 5
+
+This build is for the existing personal preview installation. Android owns the Accessibility switch. LIFE OS cannot grant itself access. When the switch is off all external blocking stops, including YouTube Shorts and Snapchat sections. A normal YouTube video remains available when only Shorts is selected. The 60-second timer applies only to the Snapchat diagnostic.
+
+1. Save the APK in Downloads and update in place from PowerShell in your Android platform-tools folder. If Android reports a signature mismatch, stop and check the package. Uninstalling can erase local data.
+
+   ```powershell
+   .\adb.exe install -r "$env:USERPROFILE\Downloads\LifeOS-V2.3-Preview-5.apk"
+   ```
+
+2. In **Settings → Feed blocker**, select YouTube Shorts and Spotlight. Select Stories separately if you want Stories blocked. Keep **All of Snapchat** off to use messaging and camera. For testing, choose **Rules → All day** and save. Turn on **Life OS · Feed blocker** in Android Accessibility. Use the main service switch, separate from the optional shortcut.
+3. Open **Protection health**. Check for **Granted** and **Connected**. For background alerts, enable notifications and tap **Start monitor**. After a confirmed revocation the monitor stops, even if the switch is turned back on later. You can restart it here. The optional monitor cannot operate the blocker without access. Alerts can be delayed or suppressed when Android stops the app or restricts notifications.
+4. Test a YouTube Short first. If it closes, start **Check Snapchat layout**, open Spotlight directly, then switch back to LIFE OS. Check Stories in a separate run. The last result shows a section or an unknown layout, the start time, and whether the check finished or was interrupted. A detected section does not prove that Back closed the feed. If the section is detected but stays open, check the rule, schedule, active pass, counter and action error.
+5. If it stops working again, open **Protection health → Diagnostics**. Note **Last observed switch off**, **Last disconnect**, **Last app exit** and the check result. A disconnection while access is granted differs from access being removed. The timestamp records the first time LIFE OS saw the switch off. If the process was stopped, this may be much later than the change. A process exit reason describes the entire app. It cannot prove what changed the permission.
+
+Preview 5 keeps one opted-in diagnostic in private app preferences. It contains the last check's start time, phase, section label, counts and matching method. A new check replaces it. In a sudden shutdown the newest update may be missing. No message content, screenshots, raw controls, browsing history or URLs are saved by these diagnostics. A previous check never authorises a navigation action. Existing rules continue independently of the test. The additional selected-tab rule requires explicit tab semantics when Snapchat supplies a single generic clickable control. Layouts with no reliable signals still stay open.
+
+### Optional read-only USB timing check
+
+This is useful if the switch goes off while LIFE OS itself is stopped. Save `check-feed-access.sh` in Downloads. Keep the phone connected to a trusted computer and run this from PowerShell in platform-tools. Inspect the short text script first if desired. It runs through Android's shell over USB without installing anything or changing settings.
+
+```powershell
+Get-Content -Raw "$env:USERPROFILE\Downloads\check-feed-access.sh" | .\adb.exe shell -T "tr -d '\r' | sh"
+```
+
+Use the phone normally. The check samples about every five seconds for roughly 15 minutes. Ctrl+C ends it early. It prints only changes, plus the latest reported exit category when available. A missing or empty list and an unreadable setting are separate results. Confirm either in Android Settings. A process disappearing alone does not mean access was revoked. The latest exit may predate the test. ADB polling and USB charging can affect idle behaviour. Repeat unplugged using the app diagnostics if needed. No raw system logs, other service names or app activity need to be shared.
+
 ## Protection debugging · 2.3 Preview 4
 
 ### Install and reproduce safely
@@ -94,7 +121,7 @@ Update the existing preview in place. **Settings → Feed blocker** and **Focus 
 
 ### How protection works
 
-The Android service subscribes to the selected packages. ScreenDetector looks for visible resource identifiers, selected controls and viewer structure. It does not capture screenshots or read chat text. FeedRules supplies the Instagram and YouTube signatures. Snapchat section signatures are experimental. Missing or conflicting indicators let the screen stay open. **Check Snapchat layout** runs for 60 seconds. Open one section then return. Only the section result, signal type and aggregate control counts are kept in memory. Repeat for each section. App updates, localised labels, shared videos and inline previews can produce different results. Full-app blocking uses only the package.
+The Android service subscribes to the selected packages. ScreenDetector looks for visible resource identifiers, selected controls and viewer structure. It does not capture screenshots or read chat text. FeedRules supplies the Instagram and YouTube signatures. Snapchat section signatures are experimental. Missing or conflicting indicators let the screen stay open. **Check Snapchat layout** runs for 60 seconds. Open one section then return. Preview 5 saves the latest check locally as described above. Repeat for each section. App updates, localised labels, shared videos and inline previews can produce different results. Full-app blocking uses only the package.
 
 Protection applies the schedule, current timer, domain policies, temporary access and daily statistics. The service rechecks the active window and requests Back for a recognised section or site, Home for full Snapchat. The optional ProtectionPanel uses an accessibility overlay. Android can reject the overlay, in which case a short text notice is attempted. The reader uses the same panel inline. Counters measure accepted navigation requests and reader blocks, so they cannot prove the destination closed. Check diagnostics on the Protection page. No general draw-over-apps privilege, microphone access, VPN or new network service is needed for these rules.
 

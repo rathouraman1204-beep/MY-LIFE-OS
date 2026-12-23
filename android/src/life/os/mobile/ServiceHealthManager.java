@@ -23,7 +23,7 @@ final class ServiceHealthManager {
   }
   static boolean wanted(Context c) { return state(c).getBoolean("monitor",false); }
   static boolean eligible(Context c) {
-    return wanted(c) && selected(c) && PermissionManager.access(c)
+    return wanted(c) && selected(c) && observe(c)==PermissionManager.Access.GRANTED
         && PermissionManager.foreground(c) && PermissionManager.notifications(c);
   }
   static void broadcast(Context c) {
@@ -78,10 +78,28 @@ final class ServiceHealthManager {
     if (unexpected) e.putLong("unexpected",at).putString("unexpectedReason",why);
     e.apply();
   }
+  // Remember the first observation per outage even without the optional
+  // monitor. Android gives us a setting, not the time or cause of a change.
+  private static PermissionManager.Access observe(Context c) {
+    PermissionManager.Access access=PermissionManager.accessState(c);
+    SharedPreferences p=state(c);
+    boolean previouslyGranted=p.getBoolean("wasGranted",false) || p.getLong("connectedAt",0)>0;
+    boolean off=p.getBoolean("observedOff",false);
+    if(access==PermissionManager.Access.GRANTED && (!previouslyGranted || off)) {
+      p.edit().putBoolean("wasGranted",true).putBoolean("observedOff",false).apply();
+      if(off) event(c,"Access observed on again");
+    } else if(access==PermissionManager.Access.OFF && previouslyGranted && !off) {
+      p.edit().putBoolean("observedOff",true).putLong("accessOffAt",System.currentTimeMillis()).apply();
+      event(c,"Accessibility observed off");
+    }
+    return access;
+  }
+
   static void connected(Context c) {
     readExit(c);
     cancelPending();
     state(c).edit().putLong("connectedAt",System.currentTimeMillis()).apply();
+    observe(c);
     event(c,"Accessibility connected");
     OverlayService.changed();
     if (OverlayService.running() || !wanted(c)) OverlayService.clearAlert(c);
@@ -94,6 +112,7 @@ final class ServiceHealthManager {
   }
   static void disconnected(Context c,String reason) {
     event(c,reason);
+    observe(c);
     state(c).edit().putLong("lostAt",System.currentTimeMillis()).apply();
     OverlayService.changed();
     broadcast(c);
@@ -191,7 +210,7 @@ final class ServiceHealthManager {
     readExit(c);
     if(!wanted(c)) return;
     if(!selected(c)) { disable(c); return; }
-    PermissionManager.Access permission=PermissionManager.accessState(c);
+    PermissionManager.Access permission=observe(c);
     if(permission==PermissionManager.Access.UNKNOWN) {
       // Missing settings during startup or a provider failure do not prove revocation.
       if(!visible) warn(c,"Android could not verify Accessibility. Open Life OS to check.");
@@ -199,7 +218,6 @@ final class ServiceHealthManager {
     }
     if(permission==PermissionManager.Access.OFF) {
       disable(c);
-      event(c,"Accessibility access off");
       if(!visible) warn(c,"Accessibility is off. Review settings if you still want protection.");
       return;
     }
@@ -229,9 +247,9 @@ final class ServiceHealthManager {
   }
   static JSONObject status(Context c) throws JSONException {
     SharedPreferences p=state(c);
-    PermissionManager.Access permission=PermissionManager.accessState(c);
+    PermissionManager.Access permission=observe(c);
     boolean access=permission==PermissionManager.Access.GRANTED;
-    if(access && !p.getBoolean("wasGranted",false)) p.edit().putBoolean("wasGranted",true).apply();
+
     boolean revoked=permission==PermissionManager.Access.OFF &&
         (p.getBoolean("wasGranted",false)||p.getLong("connectedAt",0)>0);
     String label=access?"Granted":permission==PermissionManager.Access.UNKNOWN?"Unverified":revoked?"Revoked":"Off";
@@ -252,6 +270,7 @@ final class ServiceHealthManager {
         !OverlayService.running()?"Awaiting start":FeedBlocker.ready()?"Connected":"Check required";
     return new JSONObject().put("access",access).put("accessState",label).put("diagnosis",diagnosis)
         .put("unavailable",unavailable).put("overlay",FeedBlocker.overlayStatus())
+        .put("accessOffAt",p.getLong("accessOffAt",0))
         .put("lastStop",p.getLong("lastStop",0)).put("recovery",recovery)
         .put("notifications",PermissionManager.notifications(c)).put("exempt",PermissionManager.exempt(c))
         .put("saver",c.getSystemService(PowerManager.class).isPowerSaveMode())

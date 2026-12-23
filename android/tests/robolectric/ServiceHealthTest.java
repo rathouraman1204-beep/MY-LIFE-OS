@@ -79,6 +79,23 @@ public class ServiceHealthTest {
     assertNull(shadowOf(app).getNextStartedService());
     assertFalse(ServiceHealthManager.wanted(app));
   }
+  @Test public void disconnectDoesNotPostponePermissionCheck() throws Exception {
+    OverlayService service=Robolectric.buildService(OverlayService.class).create().get();
+    try {
+      state.edit().putBoolean("monitor",true).apply();
+      assertEquals(Service.START_STICKY,service.onStartCommand(null,0,1));
+      // No UI status read. A sticky monitor start must record the initial grant.
+      String key=Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
+      Settings.Secure.putString(app.getContentResolver(),key,"");
+      app.getContentResolver().notifyChange(Settings.Secure.getUriFor(key),null);
+      shadowOf(android.os.Looper.getMainLooper()).idle();
+      OverlayService.changed();
+      shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+      assertFalse(ServiceHealthManager.wanted(app));
+      assertTrue(state.getLong("accessOffAt",0)>0);
+      assertEquals("",Settings.Secure.getString(app.getContentResolver(),key));
+    } finally {service.onDestroy();}
+  }
   @Test public void stickyRecreationAndTaskRemovalRespectAccess() {
     OverlayService service=Robolectric.buildService(OverlayService.class).create().get();
     try {

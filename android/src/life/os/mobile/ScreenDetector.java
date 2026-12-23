@@ -161,10 +161,14 @@ final class ScreenDetector {
     found=key;
     info.signal=method;
   }
-  private static String tabLabel(AccessibilityNodeInfo n) {
+  private static String tabLabel(AccessibilityNodeInfo n,boolean requireTab) {
     CharSequence text=n.getContentDescription();
     if(text==null || text.length()>56) return null;
-    java.util.regex.Matcher match=TAB_LABEL.matcher(text.toString().trim().toLowerCase(Locale.ROOT));
+    String label=text.toString().trim().toLowerCase(Locale.ROOT);
+    // Some navigation bars expose a single selected, clickable View with no
+    // button class, children or ID. Require explicit tab semantics for these.
+    if(requireTab && !label.contains("tab")) return null;
+    java.util.regex.Matcher match=TAB_LABEL.matcher(label);
     return match.matches()?section(match.group(1)):null;
   }
 
@@ -198,8 +202,9 @@ final class ScreenDetector {
           }
           // Do not inspect captions, content text, search fields or messages.
           String cls=String.valueOf(n.getClassName());
-          if(nav || inherited>0 || item!=null || cls.endsWith("Button") || n.isCheckable()
-             || (n.isClickable() && n.getChildCount()>0)) accept(tabLabel(n),"selected label");
+          boolean structural=nav || inherited>0 || item!=null || cls.endsWith("Button") || n.isCheckable()
+              || (n.isClickable() && n.getChildCount()>0);
+          if(structural || n.isClickable()) accept(tabLabel(n,!structural),"selected label");
           pass=control?2:inherited-1;
         }
       }

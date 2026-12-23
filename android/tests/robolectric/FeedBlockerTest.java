@@ -50,6 +50,8 @@ public class FeedBlockerTest {
     Window.info=new AccessibilityServiceInfo();
     service = Robolectric.buildService(FeedBlocker.class).create().get();
     FeedBlocker.prefs(service).edit().clear().apply();
+    Settings.Secure.putString(service.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        new ComponentName(service,FeedBlocker.class).flattenToString());
     service.onServiceConnected();
   }
   @After public void end() { service.onDestroy(); }
@@ -182,6 +184,58 @@ public class FeedBlockerTest {
       assertEquals(1,Window.calls);
       assertEquals("spotlight",new JSONObject(FeedBlocker.status(service)).getString("snapResult"));
     }
+  }
+
+  @Test public void selectedLeafRequiresExplicitTabSemantics() {
+    AccessibilityNodeInfo root=node(Protection.SNAP,"root",1800);
+    AccessibilityNodeInfo leaf=node(Protection.SNAP,"a",80);
+    leaf.setBoundsInScreen(new Rect(20,1630,165,1730));
+    leaf.setViewIdResourceName(null);
+    leaf.setClassName("android.view.View");
+    leaf.setClickable(true);
+    leaf.setSelected(true);
+    leaf.setContentDescription("Spotlight");
+    shadowOf(root).addChild(leaf);
+    assertEquals("unknown",ScreenDetector.snap(root));
+    leaf.setContentDescription("Spotlight, Tab 5 of 5");
+    assertEquals("spotlight",ScreenDetector.snap(root));
+    leaf.setSelected(false);
+    assertEquals("unknown",ScreenDetector.snap(root));
+  }
+
+  @Test public void probeSurvivesLostPermissionAndRebindWithoutReplaying() throws Exception {
+    configure(true,true);
+    FeedBlocker.probe(service);
+    send(tab("spotlight"),tab("spotlight"),Protection.SNAP,1000);
+    Settings.Secure.putString(service.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,"");
+    service.onUnbind(new Intent());
+    JSONObject report=new JSONObject(FeedBlocker.status(service));
+    assertEquals("interrupted",report.getString("snapPhase"));
+    assertEquals("spotlight",report.getString("snapResult"));
+    long off=report.getJSONObject("health").getLong("accessOffAt");
+    assertTrue(off>0);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(65));
+    assertEquals(off,ServiceHealthManager.status(service).getLong("accessOffAt"));
+    assertFalse(new JSONObject(FeedBlocker.probe(service)).getBoolean("probe"));
+    Settings.Secure.putString(service.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        new ComponentName(service,FeedBlocker.class).flattenToString());
+    service.onServiceConnected();
+    assertEquals("spotlight",new JSONObject(FeedBlocker.status(service)).getString("snapResult"));
+    assertEquals(0,Window.calls);
+    assertEquals("waiting",new JSONObject(FeedBlocker.probe(service)).getString("snapResult"));
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61));
+    JSONObject finished=new JSONObject(FeedBlocker.status(service));
+    assertEquals("complete",finished.getString("snapPhase"));
+    assertFalse(finished.getBoolean("probe"));
+    assertFalse(java.util.Arrays.asList(Window.info.packageNames).contains(Protection.SNAP));
+  }
+
+  @Test public void abandonedProbeIsInterruptedAfterProcessDeath() throws Exception {
+    service.getSharedPreferences("snap_check",0).edit().putString("phase","running")
+        .putString("result","unknown").apply();
+    JSONObject report=new JSONObject(FeedBlocker.status(service));
+    assertEquals("interrupted",report.getString("snapPhase"));
+    assertFalse(report.getBoolean("probe"));
   }
 
   @Test public void separatesPermissionBindingAndReconnection() throws Exception {

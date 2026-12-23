@@ -37,19 +37,61 @@ public final class FeedBlocker extends AccessibilityService {
   private final Runnable clearPanel = this::hidePanel;
   private final Runnable timeout = ()->{ if(panel!=null) panel.dismiss(); };
   private final Runnable boundary = ()->{ schedule(); recheck(); };
-  private final Runnable endProbe = FeedBlocker::restore;
+  private final Runnable endProbe = () -> {
+    finishProbe("complete");
+    restore();
+    ServiceHealthManager.broadcast(this);
+  };
+
+  // A single opt-in snapshot survives a lost binding. Never use this for
+  // enforcement. Persist only fixed labels, counts and the check start time.
+  private static SharedPreferences snapshot(Context c) {
+    return c.getSharedPreferences("snap_check",Context.MODE_PRIVATE);
+  }
+  private void finishProbe(String phase) {
+    if(probeUntil==0) return;
+    probeUntil=0;
+    main.removeCallbacks(endProbe);
+    snapshot(this).edit().putString("phase",phase)
+        .putString("result",snapResult).putString("detail",snapDetail).apply();
+  }
+  private void recordProbe(String result,String detail) {
+    if(!probing()) return;
+    boolean changed=!result.equals(snapResult) || snapDetail.startsWith("No Snapchat");
+    snapResult=result;
+    snapDetail=detail;
+    // Do not write preferences for every scroll or layout change.
+    if(changed) snapshot(this).edit().putString("result",result).putString("detail",detail).apply();
+  }
 
   static SharedPreferences prefs(Context c) { return Protection.prefs(c); }
   static void count(Context c,String key) { Protection.count(c,key); }
 
   static String status(Context c) throws JSONException {
     FeedBlocker service=live;
-    return Protection.status(c).put("connected",connected() && PermissionManager.access(c))
-        .put("health",ServiceHealthManager.status(c))
-        .put("probe",service!=null && service.probing())
-        .put("snapResult",service!=null?service.snapResult:"unchecked")
+    JSONObject health=ServiceHealthManager.status(c);
+    SharedPreferences last=snapshot(c);
+    if(service!=null && service.probing() && "Revoked".equals(health.optString("accessState"))) {
+      service.finishProbe("interrupted");
+    }
+    if(service!=null && service.probeUntil>0 && !service.probing()) {
+      // Handler time excludes deep sleep. Expire by elapsed time on resume.
+      service.finishProbe("complete");
+      restore();
+    }
+    boolean running=service!=null && service.probing();
+    String phase=last.getString("phase","");
+    if(!running && "running".equals(phase)) {
+      // A new process has no active check, even if Android skipped onDestroy.
+      phase="interrupted";
+      last.edit().putString("phase",phase).apply();
+    }
+    return Protection.status(c).put("connected",connected() && health.getBoolean("access"))
+        .put("health",health)
+        .put("probe",running).put("snapPhase",phase).put("snapAt",last.getLong("at",0))
+        .put("snapResult",running?service.snapResult:last.getString("result","unchecked"))
         .put("barSeen",service!=null && service.barSeen)
-        .put("snapDetail",service==null?"":service.snapDetail)
+        .put("snapDetail",running?service.snapDetail:last.getString("detail",""))
         .put("browserProbe",service!=null && service.testingBrowser())
         .put("browserCheck",service==null?"":service.browserCheck)
         .put("issue",service!=null?service.issue:"").toString();
@@ -74,9 +116,11 @@ public final class FeedBlocker extends AccessibilityService {
     return status(c);
   }
   static String probe(Context c) throws JSONException {
-    if (live!=null) {
+    if (connected() && PermissionManager.access(c)) {
       live.snapResult="waiting";
       live.snapDetail="No Snapchat event yet.";
+      snapshot(c).edit().clear().putString("phase","running").putLong("at",System.currentTimeMillis())
+          .putString("result",live.snapResult).putString("detail",live.snapDetail).apply();
       live.probeUntil=SystemClock.elapsedRealtime()+60000;
       live.main.removeCallbacks(live.endProbe);
       live.main.postDelayed(live.endProbe,60000);
@@ -168,7 +212,7 @@ public final class FeedBlocker extends AccessibilityService {
     if (live!=this) return;
     if (!ScreenDetector.watches(this,pkg) && !(Protection.SNAP.equals(pkg)&&probing())) return;
     if(probing() && Protection.SNAP.equals(pkg) && snapDetail.startsWith("No Snapchat"))
-      snapDetail="Event received. Waiting for an accessible window.";
+      recordProbe("waiting","Event received. Waiting for an accessible window.");
     if(testingBrowser() && ScreenDetector.BROWSERS.containsKey(pkg) && browserCheck.startsWith("No supported"))
       browserCheck="Browser event received. No readable window yet.";
     retried=false;
@@ -191,9 +235,8 @@ public final class FeedBlocker extends AccessibilityService {
         // Returning via the camera should not erase the last positive check.
         // Always apply policy to the live result, never to this diagnostic.
         if (probing() && (Protection.app(found)!=null || Protection.app(snapResult)==null)) {
-          snapResult=found;
-          snapDetail=scan.nodes+" nodes · "+scan.ids+" with IDs · "+scan.selected+" selected"
-              +(scan.conflict?" · conflicting signals":scan.signal.isEmpty()?"":" · "+scan.signal);
+          recordProbe(found,scan.nodes+" nodes · "+scan.ids+" with IDs · "+scan.selected+" selected"
+              +(scan.conflict?" · conflicting signals":scan.signal.isEmpty()?"":" · "+scan.signal));
         }
         if (!Protection.enabled(this,"snap")) {
           Protection.Hit hit=Protection.app(found);
@@ -309,7 +352,8 @@ public final class FeedBlocker extends AccessibilityService {
     onInterrupt();
     pendingPackage="";
     subscribed=false;
-    probeUntil=browserUntil=0;
+    finishProbe(probing()?"interrupted":"complete");
+    browserUntil=0;
     if(receiverRegistered) {
       try {unregisterReceiver(screen);} catch(IllegalArgumentException ignored) {}
       receiverRegistered=false;
