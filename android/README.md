@@ -2,6 +2,21 @@
 
 This personal-install build bundles the web app for offline use. It needs Android 8 or newer and a current Android System WebView. It uses a separate app data directory. To bring cloud records across, sync the web app first, then connect the same Supabase project and account in the Android app. For local-only data, use Settings → Data Backups to export and restore a backup on a fresh install.
 
+## Website and search keywords · 2.3 Preview 6
+
+Save the APK to Downloads and update your existing personal preview from PowerShell in the platform-tools folder.
+
+```powershell
+.\adb.exe install -r "$env:USERPROFILE\Downloads\LifeOS-V2.3-Preview-6.apk"
+```
+
+1. Open **Settings → Feed blocker → Websites**. Enable **Website protection**. If you use Chrome or another supported external browser, check that **Protection health** reports granted and connected. The protected reader works even when Android Accessibility is off.
+2. Scroll to **Blocked keywords**. Enter one word or phrase, such as `free games`, then select **Add** or press Enter. Up to 100 entries of 64 characters each are saved on this phone. No keywords are supplied by default. Use the × on an entry to remove it. Switch off **Keyword blocking** to pause the list while keeping domain rules in effect.
+3. By default, `game` matches a word in a search or web address and leaves `games` alone. Turn on **Match inside words** to include longer words. Case, common separators and encoded spaces are handled locally. This is literal word matching. Wildcards and regular expressions are unsupported. Rules share the existing schedule, website counter, temporary site access and Always allow exceptions.
+4. To test, choose an active schedule with no temporary pass. In **Open protected reader**, try the search `free games today` and the address `https://example.org/free-games`. With the sample rule enabled, both should be blocked before the reader navigates. A different search such as `study tips` should be permitted. Allowed searches in the reader go to DuckDuckGo. Remove the sample rule after testing.
+
+The reader checks main navigations and search submissions. In external browsers the blocker checks only an exposed, unfocused address bar after navigation and requests Back on a match. A page may appear first, or the browser may ignore Back. Matching covers domains, paths and recognised search parameters such as q, query and search_query. Hidden or shortened URLs, private tabs, unsupported providers, text-only search bars and embedded browsers can escape detection. The blocker ignores unrelated query parameters, fragments, typed drafts, page contents, chats and passwords. It stores the configured list and aggregate counters. It does not log searches or send them to the LIFE OS backend. No additional Android permissions are needed.
+
 ## Accessibility switch and Snapchat checks · 2.3 Preview 5
 
 This build is for the existing personal preview installation. Android owns the Accessibility switch. LIFE OS cannot grant itself access. When the switch is off all external blocking stops, including YouTube Shorts and Snapchat sections. A normal YouTube video remains available when only Shorts is selected. The 60-second timer applies only to the Snapchat diagnostic.

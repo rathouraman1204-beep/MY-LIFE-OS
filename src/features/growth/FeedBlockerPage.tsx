@@ -6,6 +6,8 @@ import {
   Globe,
   Ghost,
   LockKeyhole,
+  TextSearch,
+  X,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -37,6 +39,9 @@ type Options = Record<SwitchKey, boolean> & {
   minutes: number;
   allow: string;
   deny: string;
+  keywords: string;
+  keywordEnabled: boolean;
+  partialKeywords: boolean;
 };
 type Status = Options &
   Record<`${Target}Count`, number> & {
@@ -262,6 +267,106 @@ function Editor({ state, save }: { state: Status; save: (patch: Partial<Options>
   );
 }
 
+// Native matching repeats this validation so older clients cannot save an invalid rule.
+const keywordKey = (value: string) =>
+  value.normalize('NFKC').toLowerCase().replace(/\p{Cf}/gu, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+
+function Keywords({ state, save }: { state: Status; save: (patch: Partial<Options>) => boolean }) {
+  const [draft, setDraft] = useState('');
+  const [notice, notify] = useState('');
+  const terms = state.keywords.split('\n').filter(Boolean);
+  function update(patch: Partial<Options>, message: string) {
+    const saved = save(patch);
+    notify(saved ? message : 'Could not save keywords. Try again.');
+    return saved;
+  }
+  function add() {
+    const text = draft.trim();
+    const key = keywordKey(text);
+    if (!/[\p{L}\p{N}]/u.test(key)) return notify('Use at least one letter or number.');
+    if (text.length > 64) return notify('Use 64 characters or fewer.');
+    if (terms.some((term) => keywordKey(term) === key)) return notify('This keyword is already on your list.');
+    if (terms.length >= 100) return notify('Remove a keyword before adding another.');
+    const patch = { keywords: [...terms, text].join('\n'), keywordEnabled: !terms.length || state.keywordEnabled };
+    if (update(patch, 'Keyword saved on this phone.')) setDraft('');
+  }
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center gap-2">
+        <TextSearch size={18} className="shrink-0 text-[var(--accent)]" />
+        <h2 className="mr-auto font-semibold">Blocked keywords</h2>
+        <span className={'tabular-nums ' + small}>{terms.length} / 100</span>
+      </div>
+      <p className={small}>
+        Add a word or phrase to block matching web addresses and submitted searches. The reader checks
+        before opening. Other browsers need a visible URL. Always allow exceptions win.
+      </p>
+      {!state.web && <p className="text-sm">Turn on Website protection above to apply these rules.</p>}
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <input
+          aria-label="Word or phrase"
+          className="h-11 min-w-0 flex-1 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-base focus-visible:outline-[var(--accent)]"
+          placeholder="Word or phrase"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            notify('');
+          }}
+        />
+        <Button type="submit" disabled={!draft.trim()}>Add</Button>
+      </form>
+      {notice && <p className={small} role="status">{notice}</p>}
+      {terms.length > 0 && (
+        <>
+          <ul className="flex max-h-52 flex-wrap gap-2 overflow-y-auto" aria-label="Saved keywords">
+            {terms.map((term, i) => (
+              <li key={term} className="max-w-full">
+                <button
+                  type="button"
+                  aria-label={'Remove ' + term}
+                  className="flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-sm"
+                  onClick={() => update({ keywords: terms.filter((_, n) => n !== i).join('\n') }, 'Keyword removed.')}
+                >
+                  <span className="break-all">{term}</span>
+                  <X size={15} className="shrink-0" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            <Row
+              label="Keyword blocking"
+              on={state.keywordEnabled}
+              change={() => update({ keywordEnabled: !state.keywordEnabled }, state.keywordEnabled ? 'Keywords paused.' : 'Keywords enabled.')}
+            >
+              {state.keywordEnabled ? 'Follows your protection schedule.' : 'Paused. Your list stays saved.'}
+            </Row>
+            <Row
+              label="Match inside words"
+              on={state.partialKeywords}
+              change={() => update({ partialKeywords: !state.partialKeywords }, 'Matching preference saved.')}
+            >
+              {state.partialKeywords ? '“game” also matches “games”.' : 'Only whole words and phrases match.'}
+            </Row>
+          </div>
+        </>
+      )}
+      <p className={small}>One entry at a time. Capitalisation is ignored. Your list stays on this phone.</p>
+    </Card>
+  );
+}
+
 function Lists({ state, save }: { state: Status; save: (patch: Partial<Options>) => boolean }) {
   const [allow, setAllow] = useState(state.allow),
     [deny, setDeny] = useState(state.deny);
@@ -372,6 +477,9 @@ export default function FeedBlockerPage() {
       'feed_config',
       JSON.stringify({
         ...flags,
+        keywords: status.keywords,
+        keywordEnabled: status.keywordEnabled,
+        partialKeywords: status.partialKeywords,
         message,
         mode,
         start,
@@ -684,6 +792,7 @@ export default function FeedBlockerPage() {
                   </>
                 )}
               </Card>
+              {typeof status.keywords === 'string' && <Keywords state={status} save={save} />}
               <Lists state={status} save={save} />
               <p className={small}>
                 Bundled oisd NSFW Small list · Stephan van Ruth · GPLv3. This offline snapshot updates with
@@ -728,7 +837,7 @@ export default function FeedBlockerPage() {
           </p>
           <p>
             {consent === 'web'
-              ? 'Life OS checks supported browser address bars when you finish editing. It compares the host and SafeSearch flags locally and requests Back on a match. Addresses and search terms are never logged.'
+              ? 'Life OS checks visible browser addresses after navigation. It checks domains, enabled keyword rules and SafeSearch flags locally. It requests Back on a match. Addresses and searches are never logged by the blocker.'
               : consent === 'probe'
                 ? 'Open one Snapchat section, then return here. Life OS checks visible controls for one minute. Only the latest check’s time, status, section and control statistics are saved on this phone. Starting a new check replaces it. Your existing rules still apply.'
                 : consent === 'snap'

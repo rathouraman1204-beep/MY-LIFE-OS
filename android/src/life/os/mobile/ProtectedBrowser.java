@@ -97,7 +97,7 @@ public final class ProtectedBrowser extends Activity {
 
   private boolean permitted(String url) {
     if (block!=null || isFinishing()) return false;
-    DomainRules.Address address=DomainRules.address(url);
+    DomainRules.Address address=DomainRules.address(url,Protection.settings(this).keywords);
     if (address==null || !url.startsWith("https://") || url.contains("\\") ||
         !address.host.equals(DomainRules.normalize(Uri.parse(url).getHost())) ||
         Uri.parse(url).getUserInfo()!=null || address.host.equals("appassets.androidplatform.net")) {
@@ -112,12 +112,12 @@ public final class ProtectedBrowser extends Activity {
 
   private boolean checkPolicy(DomainRules.Address address) {
     boolean active=Protection.active(this);
-    if (active && Protection.settings(this).adult && !Protection.listReady()) {
+    Protection.Hit hit=Protection.site(this,address);
+    if (hit==null && active && Protection.settings(this).adult && !Protection.listReady()) {
       Protection.load(this);
       status.setText("Website list unavailable or still loading. Try again shortly.");
       return false;
     }
-    Protection.Hit hit=Protection.site(this,address);
     if (active && hit!=null && !Protection.allowed(hit)) {
       Protection.count(this,"web");
       input.setText("");
@@ -137,7 +137,7 @@ public final class ProtectedBrowser extends Activity {
   }
   private void recheckPage() {
     if (page==null || page.getVisibility()!=View.VISIBLE || isFinishing()) return;
-    DomainRules.Address address=DomainRules.address(page.getUrl());
+    DomainRules.Address address=DomainRules.address(page.getUrl(),Protection.settings(this).keywords);
     if (address==null) return;
     if (block!=null || !checkPolicy(address)) {
       page.stopLoading();

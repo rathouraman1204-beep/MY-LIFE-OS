@@ -363,6 +363,32 @@ public class FeedBlockerTest {
     assertEquals(before+1,Window.calls);
     assertFalse(ScreenDetector.watches(service,"other.application"));
   }
+  @Test public void keywordBackRequiresSameBlockedScreenAndCommittedToolbar() throws Exception {
+    JSONObject rules=new JSONObject().put("web",true).put("adult",false).put("banner",false)
+        .put("keywords","free games\nshorts").put("allow","health.example.org");
+    FeedBlocker.configure(service,rules);
+    String pkg="com.android.chrome",id=pkg+":id/url_bar";
+    String search="https://www.google.com/search?q=Free+GAMES+today&token=private";
+    String clear="https://www.google.com/search?q=education";
+    FeedBlocker.browserProbe(service);
+    send(browser(pkg,id,search,false),browser(pkg,id,clear,false),pkg,1800);
+    send(browser(pkg,id,"health.example.org/shorts",false),browser(pkg,id,"health.example.org/shorts",false),pkg,1800);
+    send(browser(pkg,id,search,true),browser(pkg,id,search,true),pkg,1800);
+    assertEquals(0,Window.calls);
+    send(browser(pkg,id,search,false),browser(pkg,id,search,false),pkg,1800);
+    assertEquals(1,Window.calls);
+    assertFalse(FeedBlocker.status(service).contains("token=private"));
+    String path="example.org/shorts/video";
+    send(browser(pkg,id,path,false),browser(pkg,id,path,false),pkg,1800);
+    assertEquals(2,Window.calls);
+    assertEquals(2,Protection.today(service,"web"));
+    FeedBlocker.configure(service,rules.put("keywordEnabled",false));
+    send(browser(pkg,id,path,false),browser(pkg,id,path,false),pkg,1800);
+    FeedBlocker.configure(service,rules.put("keywordEnabled",true).put("mode","focus"));
+    send(browser(pkg,id,search,false),browser(pkg,id,search,false),pkg,1800);
+    assertEquals(2,Window.calls);
+  }
+
   @Test public void simulatedHourWithBackgroundAndSwitches() throws Exception {
     configure(true,true);
     for(int minute=0;minute<61;minute++) {

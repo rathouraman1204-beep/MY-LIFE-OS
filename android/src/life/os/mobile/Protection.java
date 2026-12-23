@@ -37,6 +37,7 @@ final class Protection {
     final String mode, start, end, message;
     final int cooldown, minutes;
     final DomainRules domains;
+    final KeywordRules keywords;
     Settings(SharedPreferences p) {
       temporary=p.getBoolean("temporary",false);
       adult=p.getBoolean("adult",true);
@@ -48,6 +49,9 @@ final class Protection {
       message=p.getString("message",MOTTO);
       cooldown=p.getInt("cooldown",30);
       minutes=p.getInt("minutes",5);
+      keywords=p.getBoolean("keywordEnabled",true)
+          ?new KeywordRules(p.getString("keywords",""),p.getBoolean("partialKeywords",false))
+          :KeywordRules.NONE;
       domains=new DomainRules(p.getString("allow",""),p.getString("deny",""));
     }
   }
@@ -159,6 +163,8 @@ final class Protection {
     return json.put("banner",s.banner).put("temporary",s.temporary).put("minutes",s.minutes)
         .put("cooldown",s.cooldown).put("message",s.message).put("mode",s.mode)
         .put("start",s.start).put("end",s.end).put("adult",s.adult).put("safe",s.safe)
+        .put("keywords",p.getString("keywords","")).put("keywordEnabled",p.getBoolean("keywordEnabled",true))
+        .put("partialKeywords",p.getBoolean("partialKeywords",false))
         .put("allow",p.getString("allow","")).put("deny",p.getString("deny",""))
         .put("active",active(c)).put("total",total(c)).put("domains",list.size())
         .put("failed",failed).put("cooldownLeft",(cooldown(c)+59999)/60000)
@@ -174,6 +180,13 @@ final class Protection {
         (mode.equals("schedule")&&start.equals(end))) throw new IllegalArgumentException("schedule");
     String allow=json.optString("allow",""),deny=json.optString("deny","");
     new DomainRules(allow,deny);
+    // Partial or older clients must not clear the list when updating other controls.
+    SharedPreferences current=prefs(c);
+    String keywords=json.optString("keywords",current.getString("keywords",""));
+    boolean partial=json.optBoolean("partialKeywords",current.getBoolean("partialKeywords",false));
+    new KeywordRules(keywords,partial);
+    edit.putString("keywords",keywords).putBoolean("partialKeywords",partial)
+        .putBoolean("keywordEnabled",json.optBoolean("keywordEnabled",current.getBoolean("keywordEnabled",true)));
     int mins=json.optInt("minutes",5),cooldown=json.optInt("cooldown",30);
     String message=json.optString("message",MOTTO).trim();
     if (mins<1 || mins>30 || cooldown<1 || cooldown>1440 || message.length()>140)

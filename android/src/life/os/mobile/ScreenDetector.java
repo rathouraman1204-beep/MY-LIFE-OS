@@ -40,6 +40,9 @@ final class ScreenDetector {
   }
 
   static DomainRules.Address address(AccessibilityNodeInfo root,String pkg,Observation info,boolean strict) {
+    return address(root,pkg,info,strict,KeywordRules.NONE);
+  }
+  static DomainRules.Address address(AccessibilityNodeInfo root,String pkg,Observation info,boolean strict,KeywordRules keywords) {
     String[] names=BROWSERS.get(pkg);
     if (names==null || !pkg.equals(String.valueOf(root.getPackageName()))) return null;
     for (String name:names) {
@@ -54,28 +57,28 @@ final class ScreenDetector {
       if (nodes==null) continue;
       try {
         for (AccessibilityNodeInfo n:nodes) {
-          DomainRules.Address value=toolbar(n,pkg,id,info,strict);
+          DomainRules.Address value=toolbar(n,pkg,id,info,strict,keywords);
           if (value!=null || info.editing) return value;
         }
       } finally { for (AccessibilityNodeInfo n:nodes) n.recycle(); }
     }
     // Some WebViews/browser variants omit indexed ID lookups or use a library resource
     // namespace. Inspect only native chrome and exact toolbar IDs, never page descendants.
-    return chrome(root,pkg,names,info,strict,0);
+    return chrome(root,pkg,names,info,strict,keywords,0);
   }
 
   private static boolean page(AccessibilityNodeInfo node) {
     String cls=String.valueOf(node.getClassName());
     return cls.endsWith("WebView") || cls.endsWith("ContentView") || cls.endsWith("GeckoView");
   }
-  private static DomainRules.Address chrome(AccessibilityNodeInfo n,String pkg,String[] names,Observation info,boolean strict,int depth) {
+  private static DomainRules.Address chrome(AccessibilityNodeInfo n,String pkg,String[] names,Observation info,boolean strict,KeywordRules keywords,int depth) {
     if (++info.nodes>72 || depth>14 || page(n) || n.isPassword() || !pkg.equals(String.valueOf(n.getPackageName()))) return null;
     String id=n.getViewIdResourceName();
     if(id!=null) {
       int sep=id.indexOf(":id/");
       if(sep>0) {
         String suffix=id.substring(sep+4);
-        for(String name:names) if(name.equals(suffix)) return toolbar(n,pkg,id,info,strict);
+        for(String name:names) if(name.equals(suffix)) return toolbar(n,pkg,id,info,strict,keywords);
       }
     }
     if(n.isEditable()) return null;
@@ -84,21 +87,21 @@ final class ScreenDetector {
       AccessibilityNodeInfo child=n.getChild(i);
       if(child==null){info.nodes++;continue;}
       try {
-        DomainRules.Address result=chrome(child,pkg,names,info,strict,depth+1);
+        DomainRules.Address result=chrome(child,pkg,names,info,strict,keywords,depth+1);
         if(result!=null || info.editing) return result;
       } finally {child.recycle();}
     }
     return null;
   }
   static DomainRules.Address toolbar(AccessibilityNodeInfo n,String pkg,String id) {
-    return toolbar(n,pkg,id,new Observation(),false);
+    return toolbar(n,pkg,id,new Observation(),false,KeywordRules.NONE);
   }
-  private static DomainRules.Address toolbar(AccessibilityNodeInfo n,String pkg,String id,Observation info,boolean strict) {
+  private static DomainRules.Address toolbar(AccessibilityNodeInfo n,String pkg,String id,Observation info,boolean strict,KeywordRules keywords) {
     if (!pkg.equals(String.valueOf(n.getPackageName())) || !id.equals(n.getViewIdResourceName())
         || n.isPassword() || !n.isVisibleToUser() || page(n) || inPage(n)) return null;
     info.bar=true;
     if(n.isFocused() || n.isShowingHintText()) {info.editing=true;return null;}
-    return DomainRules.display(n.getText(),strict);
+    return DomainRules.display(n.getText(),strict,keywords);
   }
   private static boolean inPage(AccessibilityNodeInfo bar) {
     AccessibilityNodeInfo parent=bar.getParent();

@@ -58,8 +58,9 @@ final class DomainRules {
 
   static final class Address {
     final String host;
-    final boolean unsafeSearch;
-    Address(String host, boolean unsafeSearch) {
+    final boolean unsafeSearch, keyword;
+    Address(String host, boolean unsafeSearch, boolean keyword) {
+      this.keyword=keyword;
       this.host = host;
       this.unsafeSearch = unsafeSearch;
     }
@@ -68,6 +69,9 @@ final class DomainRules {
   // Formatted omnibox text can contain directional markers or a non-URI display
   // path. Validate the authority independently. Never guess a domain from a title.
   static Address display(CharSequence text,boolean strictSearch) {
+    return display(text,strictSearch,KeywordRules.NONE);
+  }
+  static Address display(CharSequence text,boolean strictSearch,KeywordRules keywords) {
     if(text==null || text.length()==0) return null;
     int n=Math.min(text.length(),8192);
     String raw=text.subSequence(0,n).toString().trim()
@@ -80,13 +84,15 @@ final class DomainRules {
     String authority=raw.substring(start,end);
     if(authority.indexOf('@')>=0 || authority.indexOf(' ')>=0) return null;
     Address host=address(authority);
-    if(host==null || !strictSearch) return host;
-    Address search=address(raw);
-    return search!=null && search.host.equals(host.host)?search:host;
+    if(host==null) return null;
+    Address search=strictSearch?address(raw):null;
+    boolean unsafe=search!=null && search.host.equals(host.host) && search.unsafeSearch;
+    return new Address(host.host,unsafe,keywords.matches(host.host,raw));
   }
 
   // Inspect only the committed address bar. Drop the path, port, fragment and search terms.
-  static Address address(String raw) {
+  static Address address(String raw) { return address(raw,KeywordRules.NONE); }
+  static Address address(String raw,KeywordRules keywords) {
     if (raw==null || raw.length()>8192) return null;
     String url = raw.trim();
     if (!url.regionMatches(true,0,"https://",0,8) && !url.regionMatches(true,0,"http://",0,7)) url="https://"+url;
@@ -108,7 +114,7 @@ final class DomainRules {
         if ((host.equals("duckduckgo.com") || host.equals("www.duckduckgo.com"))
             && query.matches("(?i)(.*&)?q=.*")) unsafe=!strict(query,"kp","1");
       }
-      return new Address(host,unsafe);
+      return new Address(host,unsafe,keywords.matches(host,url));
     } catch (Exception invalid) { return null; }
   }
 
@@ -127,6 +133,7 @@ final class DomainRules {
     if (address==null || matches(address.host,allow)) return null;
     if (matches(address.host,deny)) return "On your blocklist";
     if (matches(address.host,adult)) return "Adult website filter";
+    if (address.keyword) return "Blocked keyword";
     return safe && address.unsafeSearch ? "Strict SafeSearch required" : null;
   }
 }

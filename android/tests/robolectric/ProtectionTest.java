@@ -89,6 +89,43 @@ public class ProtectionTest {
     reader.finish();
   }
 
+  @Test public void blockedSearchNeverReachesReaderWebView() throws Exception {
+    Protection.save(app,new JSONObject().put("web",true).put("adult",false).put("banner",true)
+        .put("keywords","free games\nreels"));
+    ProtectedBrowser reader=Robolectric.buildActivity(ProtectedBrowser.class).setup().get();
+    EditText input=org.robolectric.util.ReflectionHelpers.getField(reader,"input");
+    android.webkit.WebView page=org.robolectric.util.ReflectionHelpers.getField(reader,"page");
+    for(String blocked:new String[]{"FREE games today","https://example.org/reels","https://duckduckgo.com/?q=free%20Games"}) {
+      input.setText(blocked);
+      input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+      assertNull(page.getUrl());
+      assertEquals("",input.getText().toString());
+      assertNotNull(org.robolectric.util.ReflectionHelpers.getField(reader,"block"));
+      reader.onBackPressed();
+    }
+    assertEquals(3,Protection.today(reader,"web"));
+    assertFalse(Protection.status(reader).toString().contains("today"));
+    input.setText("online study");
+    input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+    assertTrue(page.getUrl().contains("online%20study"));
+    reader.finish();
+  }
+
+  @Test public void keywordEditsAreAtomicAndOlderConfigPreservesThem() throws Exception {
+    JSONObject next=new JSONObject().put("web",true).put("banner",false).put("adult",false);
+    Protection.save(app,next.put("keywords","reel").put("partialKeywords",true));
+    next.remove("keywords");
+    next.remove("partialKeywords");
+    Protection.save(app,next.put("safe",true));
+    assertTrue(Protection.status(app).getBoolean("partialKeywords"));
+    assertEquals("reel",Protection.status(app).getString("keywords"));
+    assertThrows(IllegalArgumentException.class,()->Protection.save(app,next.put("keywords","free games\nFree-Games").put("web",false)));
+    assertTrue(Protection.enabled(app,"web"));
+    assertEquals("reel",Protection.status(app).getString("keywords"));
+    Protection.save(app,next.put("keywords",""));
+    assertEquals("",Protection.status(app).getString("keywords"));
+  }
+
   @Test public void previewAndRender() throws Exception {
     Activity a=Robolectric.buildActivity(Activity.class).setup().get();
     ProtectionPanel.preview(a);

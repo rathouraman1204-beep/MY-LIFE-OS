@@ -247,7 +247,8 @@ public final class FeedBlocker extends AccessibilityService {
     }
     if ("web".equals(key)) {
       ScreenDetector.Observation scan=new ScreenDetector.Observation();
-      DomainRules.Address address=ScreenDetector.address(root,pkg,scan,Protection.settings(this).safe);
+      Protection.Settings settings=Protection.settings(this);
+      DomainRules.Address address=ScreenDetector.address(root,pkg,scan,settings.safe,settings.keywords);
       if (address==null) {
         if(testingBrowser() && !browserCheck.startsWith("Domain received"))
           browserCheck=scan.editing?"Address still focused. Finish navigation and close the keyboard.":
