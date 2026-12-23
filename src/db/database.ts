@@ -1,3 +1,4 @@
+import { workspace } from '@/db/workspace';
 import Dexie, { type Table } from 'dexie';
 import type { WorkDay, WorkSettings } from '@/types/schemas';
 import type {
@@ -136,7 +137,7 @@ export class LifeOSDatabase extends Dexie {
   syncOutbox!: Table<SyncOutboxItem, string>;
 
   constructor() {
-    super('life_os_db');
+    super(workspace.database);
     this.version(1).stores({
       preferences: 'id',
       accounts: 'id, type, isArchived, isDemo',

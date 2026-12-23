@@ -182,13 +182,16 @@ export function App() {
     );
   }
 
-  if (status === 'local_only' && !getSupabaseConfig() && localStorage.getItem('life_verified_owner'))
+  const cloud = getSupabaseConfig();
+  const needsCloud = localStorage.getItem('life_verified_owner') ||
+    import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (status === 'local_only' && !cloud && needsCloud)
     return (
       <main className="owner-entry">
         Cloud configuration is missing. Restore the connection to access your private workspace.
       </main>
     );
-  if ((getSupabaseConfig() || status !== 'local_only') && !userId)
+  if ((cloud || status !== 'local_only') && !userId)
     return (
       <Suspense fallback={<RouteSkeleton />}>
         <OwnerLogin />

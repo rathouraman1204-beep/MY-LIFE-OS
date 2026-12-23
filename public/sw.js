@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-os-shell-v1';
+const CACHE_NAME = 'life-os-shell-v2';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -11,7 +11,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+      Promise.all(keys.filter((k) => k.startsWith('life-os-shell-') && k !== CACHE_NAME).map((k) => caches.delete(k))),
     ),
   );
   self.clients.claim();
@@ -37,14 +37,14 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(async () => (await caches.match(cacheKey)) ?? Response.error()),
+        .catch(async () => (await caches.match(cacheKey, { cacheName: CACHE_NAME })) ?? Response.error()),
     );
     return;
   }
 
   // Static assets: stale-while-revalidate
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { cacheName: CACHE_NAME }).then((cached) => {
       const fetchPromise = fetch(req)
         .then((res) => {
           if (res.ok) {

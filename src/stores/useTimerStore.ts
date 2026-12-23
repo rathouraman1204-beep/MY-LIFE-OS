@@ -1,3 +1,4 @@
+import { workspace } from '@/db/workspace';
 import { androidCommand, directAndroid, readPhoneTimer, writePhoneTimer } from '@/lib/androidTimers';
 import { create } from 'zustand';
 import { createDefaultActiveTimer, db } from '@/db/database';
@@ -17,7 +18,7 @@ interface TimerStoreState {
   completeAndLogSession: () => Promise<StudySession | null>;
 }
 
-const LOCAL_STORAGE_KEY = 'life_os_active_timer_v1';
+const LOCAL_STORAGE_KEY = workspace.timer;
 
 async function persistTimer(timer: ActiveTimerState, mirrorToPhone = true): Promise<void> {
   if (mirrorToPhone) writePhoneTimer(timer);

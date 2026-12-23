@@ -1,3 +1,4 @@
+import { workspace } from '@/db/workspace';
 import { db } from '@/db/database';
 import { todayIso } from '@/lib/dates';
 import { parseToMinor } from '@/lib/money';
@@ -5,7 +6,7 @@ import { generateId } from '@/lib/utils';
 import { transactionSchema } from '@/types/schemas';
 import { quickCategory, type ExpenseDraft } from './expenseText';
 
-export const LAST_ACCOUNT_KEY = 'life_os_quick_expense_account';
+export const LAST_ACCOUNT_KEY = workspace.account;
 export const categories = [
   { label: 'Food', category: 'Dining & Coffee', essentiality: 'discretionary' },
   { label: 'Petrol', category: 'Transport', essentiality: 'essential' },

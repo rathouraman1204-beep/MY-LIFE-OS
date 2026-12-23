@@ -10,10 +10,12 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 const hasLiveSupabase = Boolean(process.env.LIFE_OS_RUN_LOCAL_TESTS === '1' && SUPABASE_URL && ['localhost', '127.0.0.1'].includes(new URL(SUPABASE_URL).hostname) && SUPABASE_SERVICE_KEY && SUPABASE_ANON_KEY);
 
 describe('Supabase SQL Migration Inventory', () => {
-  it('ships valid sequential SQL migration files 0001..0010', () => {
+  it('ships sequential SQL migration files 0001..0014', () => {
     const dir = path.resolve(__dirname, '../migrations');
     const files = fs.readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
-    expect(files.length).toBe(10);
+    expect(files.map((file) => file.slice(0, 4))).toEqual(
+      Array.from({ length: 14 }, (_, index) => String(index + 1).padStart(4, '0')),
+    );
   });
 });
 

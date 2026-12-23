@@ -5,45 +5,18 @@ export interface SupabaseConfig {
   anonKey: string;
 }
 
-const STORAGE_KEY = 'life_os_supabase_config_v1';
+const V2_ORIGIN = 'https://iojbotrxgvonymwefhtq.supabase.co';
 
 let cachedClient: SupabaseClient | null = null;
 let cachedKey = '';
 
 export function getSupabaseConfig(): SupabaseConfig | null {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-  if (envUrl && envKey) {
-    return { url: envUrl.trim(), anonKey: envKey.trim() };
-  }
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SupabaseConfig>;
-    if (parsed.url && parsed.anonKey) {
-      return { url: parsed.url.trim(), anonKey: parsed.anonKey.trim() };
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-export function saveSupabaseConfig(config: SupabaseConfig): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ url: config.url.trim(), anonKey: config.anonKey.trim() }),
-  );
-  cachedClient = null;
-  cachedKey = '';
-}
-
-export function clearSupabaseConfig(): void {
-  localStorage.removeItem(STORAGE_KEY);
-  cachedClient = null;
-  cachedKey = '';
+  // A stale connection saved by V1 must never select the sync destination.
+  const url = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/$/, '');
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+  if (!url || !anonKey) return null;
+  const local = import.meta.env.DEV && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url);
+  return url === V2_ORIGIN || local ? { url, anonKey } : null;
 }
 
 export function getSupabaseClient(): SupabaseClient | null {
