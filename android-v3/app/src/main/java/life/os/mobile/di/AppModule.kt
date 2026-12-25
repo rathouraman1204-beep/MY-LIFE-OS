@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import life.os.mobile.core.database.LifeOsDatabase
+import life.os.mobile.core.database.LifeOsMigrations
 import javax.inject.Singleton
 
 @Module
@@ -17,5 +18,6 @@ object AppModule {
     @Singleton
     fun database(@ApplicationContext context: Context): LifeOsDatabase =
         Room.databaseBuilder(context, LifeOsDatabase::class.java, "life_os_v3.db")
+            .addMigrations(*LifeOsMigrations.ALL)
             .build()
 }

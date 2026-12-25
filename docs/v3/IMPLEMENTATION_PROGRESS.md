@@ -1,6 +1,6 @@
 # LIFE OS V3.0 — Implementation Progress
 
-**Updated:** 2026-12-24  
+**Updated:** 2026-12-25  
 **Branch:** `development/lifeos-v3-native`  
 **Production branches:** untouched (`v3` and `origin/main` remain at `397dc5e`)
 
@@ -10,9 +10,11 @@
 
 **Phase 0 — Audit:** complete.
 
-**Phase 1 — Native foundation:** compiling.
+**Phase 1 — Native foundation:** compiling. Device preferences now use DataStore. Secrets use Android Keystore. WorkManager checks the local outbox only. Room schema version 1 is exported and destructive fallback is not enabled.
 
-**Phase 2 — Primary UI redesign:** first full visual pass is in the native app. Plus now animates and opens a right-side panel. Cards, buttons, task rows, dock, and themes were restyled.
+**Phase 2 — Primary UI redesign:** Chromium glass components and a floating pill tab bar are in the native shell. Plus still opens a right-side panel.
+
+**Phase 3 — Native feature ports:** first working ports of finance, planner/calendar, reviews, habits, journal, learning edit, and settings. These are local Room screens, not full V2 parity.
 
 The current hybrid app in `android/` and `src/` is unchanged.
 
@@ -20,23 +22,52 @@ The current hybrid app in `android/` and `src/` is unchanged.
 
 ## What was built in this batch
 
-Native project: `android-v3/`
+Native project: `android-v3/` · `3.0.0-dev.3` · versionCode `3` · `life.os.mobile.v3`
 
-- Animated circular plus button that rotates into a close icon
-- Right-side quick-add panel instead of a full-width bottom sheet
-- Larger corners, pill buttons, custom task rows, smoother navigation motion
-- Themes: Dusk, Orbit, Iron Man, Daylight, Graphite, Sage, Classic, Aurora, Ember, Ocean, Midnight, Chromium
-- Gradient canvases on the new gradient themes and Iron Man
-- Native screens for Work, Focus, Learning, Goals, Projects, Coding, and Cloud sync status
-- JSON backup file import and V3 backup export
-- Local JARVIS answers plus a local daily briefing and new conversation
-- Today home-screen widget fed from Room snapshots
-- Local sync outbox that queues writes. Cloud upload is not connected
+Foundation:
 
-Development applicationId: `life.os.mobile.v3` so this APK can sit beside the current LifeOS install.
+- `LifeOsRoot.kt` split into shell and feature screens
+- DataStore for glass level, reduced motion, text scale, drawer pins, recent routes, and hidden Today cards
+- Android Keystore helper for future tokens. No cloud session is stored yet
+- WorkManager periodic outbox check. It does not upload
+- Room `exportSchema = true` with schema `1.json`. Migration list is empty because the schema is still version 1
 
-Debug APK: `android-v3/out/LIFE-OS-V3-debug.apk`  
-versionName `3.0.0-dev.2` · versionCode `2`
+UI:
+
+- ChromiumNavigationBar, ChromiumFloatingActionButton, ChromiumDrawer, ChromiumDialog, ChromiumBottomSheet, ChromiumTopAppBar, ChromiumProgressIndicator, ChromiumStatusIndicator, ChromiumErrorState
+- Frosted surfaces with Haze when available, plus reduced-motion / glass-level / text-scale settings
+- Drawer search, pinned items, recent destinations, and collapsible groups
+- Drawer destinations added: Calendar, Weekly Review, Monthly Review, Digital Protection, Phone services, Backups, Notifications, Insights, and finance subpages
+- Plus actions added: reminder, savings contribution, free-text expense capture, assistant action. Attach document is still missing and is labeled as such
+- Search now debounces, shows recent searches, categories, empty states, and tap-to-open routes. It is still in-memory matching, not Room FTS
+- Today can hide/show cards and now shows study progress, focus status, upcoming blocks, goals, and an honest protection status
+
+Native ports with local persistence:
+
+- Transactions: add, edit, delete, type filters, transfers
+- Accounts with live balances; transfers excluded from income and expense
+- Budgets with daily safe allowance
+- EMI create, edit, record installment, delete; outstanding principal omitted when data is incomplete
+- Savings goals plus contributions
+- Category analytics and what-if extra repayment when principal, rate, and tenure exist
+- Planner blocks with overnight `22:30 → 06:00` handling and overlap warnings
+- Month calendar
+- Weekly and monthly reviews computed from local records
+- Rule-based insights with a stated data basis
+- Habits: skip/rest, streak, 14-day marks, edit, archive, restore
+- Journal mood, tags, search, edit, delete
+- Learning subject edit and topic create
+- Goals, projects, and coding edit
+- Settings profile, currency, timezone, backup counts, confirmed V3 wipe
+
+Honest unfinished service screens:
+
+- Digital Protection and Phone services say the V2 Java services are not reconnected
+- Notifications stores a preference only and does not schedule Android reminders
+- Cloud sync still reports not connected
+
+Debug APK after this build: `android-v3/out/LIFE-OS-V3-debug.apk`  
+Package `life.os.mobile.v3` · `3.0.0-dev.3` · 18,647,693 bytes
 
 ---
 
@@ -47,22 +78,34 @@ versionName `3.0.0-dev.2` · versionCode `2`
 | Branch | `development/lifeos-v3-native` |
 | Production SHA | `v3` and `origin/main` = `397dc5e` |
 | Hybrid `android/` and `src/` | unchanged |
-| `gradle assembleDebug testDebugUnitTest` | exit code 0 |
-| Unit tests | `MoneyTest` passed |
-| Debug APK | `android-v3/out/LIFE-OS-V3-debug.apk` (18,097,790 bytes) |
-| Package | `life.os.mobile.v3` · `3.0.0-dev.2` |
-| Device install / UI tap-through | **Not run.** `adb devices` showed no attached phone |
+| `./gradlew assembleDebug testDebugUnitTest` | BUILD SUCCESSFUL |
+| Unit tests | 5 tests, 0 failures: `MoneyTest`, `FinanceMathTest`, `HabitMathTest`, `PlannerMathTest` (2) |
+| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.3` |
+| `adb devices` | daemon started; no attached phone |
+| Device install / UI tap-through | **Not run** |
+| Real V2 JSON backup import on device | **Not run** |
+| Emulator | **Not run.** `/dev/kvm` is not available on this machine |
 
 ---
 
 ## Not started or incomplete
 
-- Full native ports of finance subpages, calendar, weekly/monthly review, protection
-- In-place Dexie/IndexedDB extraction from the old WebView origin
+- Phone install and tap-through of every screen
+- Import of a real V2 JSON backup, then count checks
+- Full V2 parity for finance CSV import/export, duplicate `importHash`, voice expense, and every V2 field
+- Recurrence expansion beyond storing the rule
+- In-place Dexie/IndexedDB extraction from `life_os_db` and `life_os_db_v2`
+- Import of localStorage, timer state, outbox, and Android SharedPreferences
 - Supabase auth and live cloud sync
-- Reconnection of existing Java widgets, lock-screen timers, reminders, places, and feed blocking
-- Cloud JARVIS, assistants, memory, voice, and connectivity centre
-- Glance widgets and todo-toggle widget actions from the current app
+- Finance conflict policy
+- Reconnection of Java protection, lock-screen timer, reminders, places, widgets, and JARVIS assist
+- Glance widgets
+- Cloud JARVIS, assistants, memory, voice
+- Owner login gate
+- Room FTS search
+- Attach-document plus action
+- Instrumentation, migration, backup-fixture, and Compose UI tests
+- Final handover docs listed in the V3 handoff
 
 ---
 
@@ -76,11 +119,15 @@ versionName `3.0.0-dev.2` · versionCode `2`
 | 2026-12-24 | Room is the V3 local source of truth |
 | 2026-12-24 | JSON backup import is the first data-preservation path |
 | 2026-12-24 | Plus opens a right-side panel, not a bottom sheet |
+| 2026-12-25 | Keep Room schema version 1 until a real column change needs a migration |
+| 2026-12-25 | Store device-only appearance and drawer state in DataStore; keep profile/currency in Room so backup import still works |
+| 2026-12-25 | WorkManager may inspect the local outbox and must not upload until sync exists |
+| 2026-12-25 | Protection and phone-service screens stay honest: no permission prompts and no fake connected state |
 
 ---
 
 ## Next work
 
-1. Install `android-v3/out/LIFE-OS-V3-debug.apk` on the phone and verify plus panel, themes, Today, Money, Work, Focus, and Settings import.
-2. Import a JSON backup exported from the current app.
-3. Continue native feature ports, then cloud sync and JARVIS, without removing V2.
+1. Install `android-v3/out/LIFE-OS-V3-debug.apk` on the phone and tap through the current screens.
+2. Import a JSON backup exported from the current app and compare counts.
+3. Continue remaining V2 ports, then Dexie migration, without removing V2 or reconnecting protection until those services are ported deliberately.

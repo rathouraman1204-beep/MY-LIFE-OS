@@ -26,6 +26,9 @@ interface AccountDao {
     @Query("SELECT * FROM accounts")
     suspend fun all(): List<AccountEntity>
 
+    @Query("SELECT * FROM accounts")
+    fun observeAll(): Flow<List<AccountEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: AccountEntity)
 
@@ -52,6 +55,9 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun get(id: String): TransactionEntity?
 }
 
 @Dao
@@ -73,6 +79,9 @@ interface TaskDao {
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun get(id: String): TaskEntity?
 }
 
 @Dao
@@ -106,6 +115,9 @@ interface HabitDao {
 
     @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND date = :date")
     suspend fun deleteLog(habitId: String, date: String)
+
+    @Query("SELECT * FROM habits")
+    fun observeAllHabits(): Flow<List<HabitEntity>>
 }
 
 @Dao
@@ -121,6 +133,9 @@ interface StudyDao {
 
     @Query("SELECT * FROM study_sessions")
     suspend fun allSessions(): List<StudySessionEntity>
+
+    @Query("SELECT * FROM study_sessions ORDER BY startedAt DESC")
+    fun observeSessions(): Flow<List<StudySessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(entity: StudySessionEntity)
@@ -145,6 +160,9 @@ interface JournalDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<JournalEntryEntity>)
+
+    @Query("DELETE FROM journal_entries WHERE id = :id")
+    suspend fun delete(id: String)
 }
 
 @Dao
@@ -160,6 +178,9 @@ interface GoalDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entities: List<GoalEntity>)
+
+    @Query("DELETE FROM goals WHERE id = :id")
+    suspend fun delete(id: String)
 }
 
 @Dao
@@ -184,6 +205,9 @@ interface WorkDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSettings(entity: WorkSettingsEntity)
+
+    @Query("SELECT * FROM work_settings WHERE id = 'default'")
+    fun observeSettings(): Flow<WorkSettingsEntity?>
 }
 
 @Dao
@@ -223,6 +247,45 @@ interface FinanceExtraDao {
 
     @Query("SELECT * FROM savings_contributions")
     suspend fun allContributions(): List<SavingsContributionEntity>
+
+    @Query("SELECT * FROM budgets")
+    fun observeBudgets(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM loans")
+    fun observeLoans(): Flow<List<LoanEntity>>
+
+    @Query("SELECT * FROM loan_payments")
+    fun observePayments(): Flow<List<LoanPaymentEntity>>
+
+    @Query("SELECT * FROM savings_contributions")
+    fun observeContributions(): Flow<List<SavingsContributionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBudget(entity: BudgetEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLoan(entity: LoanEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPayment(entity: LoanPaymentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContribution(entity: SavingsContributionEntity)
+
+    @Query("DELETE FROM budgets WHERE id = :id")
+    suspend fun deleteBudget(id: String)
+
+    @Query("DELETE FROM loans WHERE id = :id")
+    suspend fun deleteLoan(id: String)
+
+    @Query("DELETE FROM savings_goals WHERE id = :id")
+    suspend fun deleteSaving(id: String)
+
+    @Query("SELECT * FROM savings_goals WHERE id = :id")
+    suspend fun getSaving(id: String): SavingsGoalEntity?
+
+    @Query("SELECT * FROM loans WHERE id = :id")
+    suspend fun getLoan(id: String): LoanEntity?
 }
 
 @Dao
@@ -271,6 +334,21 @@ interface GrowthExtraDao {
 
     @Query("SELECT * FROM coding_items")
     suspend fun allCoding(): List<CodingItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNode(entity: LearningNodeEntity)
+
+    @Query("DELETE FROM subjects WHERE id = :id")
+    suspend fun deleteSubject(id: String)
+
+    @Query("DELETE FROM learning_nodes WHERE id = :id")
+    suspend fun deleteNode(id: String)
+
+    @Query("DELETE FROM projects WHERE id = :id")
+    suspend fun deleteProject(id: String)
+
+    @Query("DELETE FROM coding_items WHERE id = :id")
+    suspend fun deleteCoding(id: String)
 }
 
 @Dao

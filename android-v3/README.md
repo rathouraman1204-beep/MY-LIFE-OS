@@ -10,19 +10,20 @@ This is the native Kotlin / Jetpack Compose rebuild. It sits beside the current 
 
 ## What this build includes
 
-- Native shell with Today, Money, JARVIS, left drawer, and an animated plus that opens a right-side panel
-- Chromium-style surfaces, larger corners, and themes including Iron Man and gradient looks
+- Native shell with Today, Money, JARVIS, a glass drawer, a floating pill tab bar, and an animated plus that opens a right-side panel
+- Chromium glass surfaces, themes including Iron Man, and settings for glass level, reduced motion, and text scale
 - Room database covering the existing Dexie tables
-- Local flows for tasks, habits, journal, money, work days, focus timer, learning, goals, projects, and coding
+- Local screens for planner blocks, calendar, finance subpages, habits, journal, reviews, insights, learning, goals, projects, coding, work, and focus
 - JSON backup import and export
 - Local JARVIS answers from on-device data
 - A Today home-screen widget
 
 ## Not finished yet
 
+- Phone QA of this build
 - In-place Dexie/IndexedDB migration from the WebView origin
 - Supabase auth and cloud sync
-- Full native ports of every V2 screen
+- Full V2 parity, including CSV import and voice expense
 - Existing Java protection, lock-screen timers, and place services
 - Cloud JARVIS
 

@@ -31,7 +31,7 @@ import androidx.room.RoomDatabase
         SearchHistoryEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class LifeOsDatabase : RoomDatabase() {
     abstract fun preferences(): PreferencesDao

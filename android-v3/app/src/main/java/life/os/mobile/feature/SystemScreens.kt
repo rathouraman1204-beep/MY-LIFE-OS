@@ -1,0 +1,163 @@
+package life.os.mobile.feature
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import life.os.mobile.app.LifeOsUiState
+import life.os.mobile.app.LifeOsViewModel
+import life.os.mobile.core.designsystem.ChromiumButton
+import life.os.mobile.core.designsystem.ChromiumCard
+import life.os.mobile.core.designsystem.ChromiumDialog
+import life.os.mobile.core.designsystem.ChromiumStatusIndicator
+import life.os.mobile.core.designsystem.ChromiumTextField
+import life.os.mobile.core.designsystem.LifeOsThemes
+import life.os.mobile.core.designsystem.LocalChromium
+
+@Composable
+fun SyncScreen(state: LifeOsUiState) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChromiumCard {
+            Text("Cloud sync", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            ChromiumStatusIndicator("Not connected", "warn")
+            Text("Supabase owner login and cloud sync are not connected in this V3 build.", color = LocalChromium.current.textSecondary)
+            Text("${state.outboxCount} local changes are queued for a later sync.", color = LocalChromium.current.accent)
+        }
+        ChromiumCard {
+            Text("What is ready", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            Text("Local writes are saved in Room and recorded in a sync outbox. WorkManager only checks that local queue. Nothing is uploaded.", color = LocalChromium.current.textSecondary)
+        }
+    }
+}
+
+@Composable
+fun HonestServiceScreen(title: String, detail: String) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChromiumCard {
+            Text(title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            ChromiumStatusIndicator("Not reconnected", "warn")
+            Text(detail, color = LocalChromium.current.textSecondary)
+        }
+    }
+}
+
+@Composable
+fun NotificationsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChromiumCard {
+            Text("Notifications", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            Text("This only stores the preference. V3 does not schedule Android reminders yet.", color = LocalChromium.current.textSecondary)
+            ChromiumButton(
+                if (state.prefs?.notificationsEnabled == true) "Notifications on" else "Notifications off",
+                { viewModel.setNotifications(state.prefs?.notificationsEnabled != true) },
+                Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+fun BackupsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    SettingsBackupBlock(state, viewModel)
+}
+
+@Composable
+fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(state.prefs?.profileName.orEmpty()) }
+    var currency by remember { mutableStateOf(state.prefs?.currency ?: "INR") }
+    var timezone by remember { mutableStateOf(state.prefs?.timezone ?: "Asia/Kolkata") }
+    var confirmWipe by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Profile", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        ChromiumTextField(name, { name = it }, "Name")
+        ChromiumTextField(currency, { currency = it }, "Currency")
+        ChromiumTextField(timezone, { timezone = it }, "Timezone")
+        ChromiumButton("Save profile", { viewModel.updateProfile(name, currency, timezone) }, Modifier.fillMaxWidth())
+        Text("Appearance", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("dark" to "Dark", "light" to "Light", "system" to "System").forEach { (id, label) ->
+                ChromiumButton(label, { viewModel.setAppearance(theme = id) }, Modifier.weight(1f), filled = state.prefs?.theme == id)
+            }
+        }
+        LifeOsThemes.all.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { theme ->
+                    ChromiumButton(theme.label, { viewModel.setAppearance(style = theme.id) }, Modifier.weight(1f), filled = state.prefs?.visualStyle == theme.id)
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        Text("Glass and motion", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "Solid", 1 to "Soft", 2 to "Glass").forEach { (level, label) ->
+                ChromiumButton(label, { viewModel.setGlassLevel(level) }, Modifier.weight(1f), filled = state.device.glassLevel == level)
+            }
+        }
+        ChromiumButton(if (state.device.reducedMotion) "Reduced motion on" else "Reduced motion off", { viewModel.setReducedMotion(!state.device.reducedMotion) }, Modifier.fillMaxWidth(), filled = false)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChromiumButton("Smaller text", { viewModel.setTextScale(state.device.textScale - 0.1f) }, Modifier.weight(1f), filled = false)
+            ChromiumButton("Larger text", { viewModel.setTextScale(state.device.textScale + 0.1f) }, Modifier.weight(1f), filled = false)
+        }
+        SettingsBackupBlock(state, viewModel)
+        ChromiumButton("Wipe local V3 data", { confirmWipe = true }, Modifier.fillMaxWidth(), filled = false)
+        Text("Package ${context.packageName} is a side-by-side V3 development build. The current LIFE OS app is unchanged.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
+    }
+    if (confirmWipe) {
+        ChromiumDialog("Wipe local V3 data?", onDismiss = { confirmWipe = false }) {
+            Text("This clears the V3 Room database on this phone. It does not touch the current LIFE OS app.", color = LocalChromium.current.textSecondary)
+            ChromiumButton("Wipe V3 data", { viewModel.wipeData(); confirmWipe = false }, Modifier.fillMaxWidth())
+            ChromiumButton("Cancel", { confirmWipe = false }, Modifier.fillMaxWidth(), filled = false)
+        }
+    }
+}
+
+@Composable
+private fun SettingsBackupBlock(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var backup by remember { mutableStateOf("") }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (raw.isNotBlank()) viewModel.importBackup(raw)
+    }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val json = viewModel.exportBackup()
+            context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+        }
+    }
+    ChromiumCard {
+        Text("Bring data from the current LIFE OS app", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        Text("Export a JSON backup from the current app, then import that file here. JSON import does not include the active timer or unsynced outbox. In-place Dexie migration is not built yet.", color = LocalChromium.current.textSecondary)
+        Text("Accounts ${state.accounts.size} · Transactions ${state.transactions.size} · Tasks ${state.tasks.size} · Habits ${state.allHabits.size} · Journal ${state.journal.size}", color = LocalChromium.current.accent, fontSize = 12.sp)
+    }
+    ChromiumButton("Import backup file", { importPicker.launch("application/json") }, Modifier.fillMaxWidth())
+    ChromiumTextField(backup, { backup = it }, "Or paste backup JSON", singleLine = false)
+    ChromiumButton("Import pasted backup", { viewModel.importBackup(backup) }, Modifier.fillMaxWidth(), filled = false)
+    ChromiumButton("Export V3 backup", { exportPicker.launch("life-os-v3-backup.json") }, Modifier.fillMaxWidth(), filled = false)
+    state.importMessage?.let { Text(it, color = LocalChromium.current.accent) }
+}
