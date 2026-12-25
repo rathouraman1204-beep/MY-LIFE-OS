@@ -22,3 +22,9 @@ android/out/
 android/.gradle/
 android/build/
 android/local.properties
+
+android-v3/.gradle/
+android-v3/build/
+android-v3/app/build/
+android-v3/local.properties
+android-v3/.idea/
