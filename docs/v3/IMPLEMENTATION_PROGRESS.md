@@ -81,17 +81,18 @@ Package `life.os.mobile.v3` · `3.0.0-dev.3` · 18,647,693 bytes
 | `./gradlew assembleDebug testDebugUnitTest` | BUILD SUCCESSFUL |
 | Unit tests | 5 tests, 0 failures: `MoneyTest`, `FinanceMathTest`, `HabitMathTest`, `PlannerMathTest` (2) |
 | Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.3` |
-| `adb devices` | daemon started; no attached phone |
-| Device install / UI tap-through | **Not run** |
-| Real V2 JSON backup import on device | **Not run** |
+| `adb devices` on the build machine | daemon started; no attached phone |
+| Device install | **Reported by phone QA on 2026-12-25:** `LIFE-OS-V3-debug.apk` installed on device |
+| Real V2 JSON backup import on device | **Reported by phone QA on 2026-12-25:** a real V2 JSON backup imported. Transactions, EMI records, and amounts imported and rendered properly |
+| Full UI tap-through of every screen | **Not reported** |
 | Emulator | **Not run.** `/dev/kvm` is not available on this machine |
 
 ---
 
 ## Not started or incomplete
 
-- Phone install and tap-through of every screen
-- Import of a real V2 JSON backup, then count checks
+- Full phone tap-through of every current screen
+- Count checks after the real V2 JSON backup import, beyond the reported transactions, EMI records, and amounts
 - Full V2 parity for finance CSV import/export, duplicate `importHash`, voice expense, and every V2 field
 - Recurrence expansion beyond storing the rule
 - In-place Dexie/IndexedDB extraction from `life_os_db` and `life_os_db_v2`
@@ -123,11 +124,12 @@ Package `life.os.mobile.v3` · `3.0.0-dev.3` · 18,647,693 bytes
 | 2026-12-25 | Store device-only appearance and drawer state in DataStore; keep profile/currency in Room so backup import still works |
 | 2026-12-25 | WorkManager may inspect the local outbox and must not upload until sync exists |
 | 2026-12-25 | Protection and phone-service screens stay honest: no permission prompts and no fake connected state |
+| 2026-12-25 | After successful phone import of a real V2 backup, keep Room entities, DAOs, repositories, and JSON import logic intact |
 
 ---
 
 ## Next work
 
-1. Install `android-v3/out/LIFE-OS-V3-debug.apk` on the phone and tap through the current screens.
-2. Import a JSON backup exported from the current app and compare counts.
+1. Finish phone tap-through of the remaining current screens.
+2. Compare imported record counts against the V2 backup, without changing Room entities, DAOs, repositories, or JSON import logic.
 3. Continue remaining V2 ports, then Dexie migration, without removing V2 or reconnecting protection until those services are ported deliberately.
