@@ -2,8 +2,11 @@ package life.os.mobile
 
 import life.os.mobile.core.common.FinanceMath
 import life.os.mobile.core.database.AccountEntity
+import life.os.mobile.core.database.LoanEntity
 import life.os.mobile.core.database.TransactionEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FinanceMathTest {
@@ -23,6 +26,65 @@ class FinanceMathTest {
         assertEquals(5000L, flow.incomeMinor)
         assertEquals(2000L, flow.expenseMinor)
         assertEquals(3000L, flow.surplusMinor)
+    }
+
+    @Test
+    fun loanAnalysisUsesAmortizationWhenPrincipalRateAndTenureExist() {
+        val loan = LoanEntity(
+            id = "loan",
+            name = "Bike",
+            lender = "Bank",
+            principalMinor = 100_000_00,
+            annualInterestRate = 12.0,
+            emiMinor = 8_884_88,
+            totalInstallments = 12,
+            paidInstallments = 2,
+            startDate = "2026-01-10",
+            paymentDay = 10,
+            linkedAccountId = null,
+            notes = null,
+            isDemo = false,
+            createdAt = "t",
+            updatedAt = "t",
+        )
+        val analysis = FinanceMath.analyzeLoan(loan)
+        assertTrue(analysis.complete)
+        assertEquals(10, analysis.remainingInstallments)
+        assertEquals("2026-12", analysis.estimatedCompletionMonth)
+        assertNotNull(analysis.outstandingPrincipalMinor)
+        assertTrue((analysis.outstandingPrincipalMinor ?: 0) < 100_000_00)
+        assertNotNull(analysis.nextInterestMinor)
+        val estimated = FinanceMath.estimateEmi(100_000_00, 12.0, 12)
+        assertNotNull(estimated)
+        val extra = FinanceMath.simulateExtraRepayment(loan, 2_000_00)
+        assertTrue(extra.canSimulate)
+        assertTrue(extra.monthsSaved >= 0)
+    }
+
+    @Test
+    fun incompleteLoanDoesNotInventOutstandingPrincipal() {
+        val loan = LoanEntity(
+            id = "loan",
+            name = "Phone",
+            lender = null,
+            principalMinor = null,
+            annualInterestRate = null,
+            emiMinor = 250000,
+            totalInstallments = 10,
+            paidInstallments = 3,
+            startDate = "2026-03-01",
+            paymentDay = 1,
+            linkedAccountId = null,
+            notes = null,
+            isDemo = false,
+            createdAt = "t",
+            updatedAt = "t",
+        )
+        val analysis = FinanceMath.analyzeLoan(loan)
+        assertEquals(false, analysis.complete)
+        assertEquals(null, analysis.outstandingPrincipalMinor)
+        assertEquals(7, analysis.remainingInstallments)
+        assertEquals(1_750_000L, analysis.totalRemainingPayableMinor)
     }
 
     private fun tx(id: String, type: String, amount: Long, account: String, to: String? = null) = TransactionEntity(

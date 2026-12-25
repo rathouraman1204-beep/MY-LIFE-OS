@@ -29,6 +29,7 @@ import life.os.mobile.core.database.JarvisMessageEntity
 import life.os.mobile.core.database.JournalEntryEntity
 import life.os.mobile.core.database.LearningNodeEntity
 import life.os.mobile.core.database.LoanEntity
+import life.os.mobile.core.database.LoanPaymentEntity
 import life.os.mobile.core.database.PreferencesEntity
 import life.os.mobile.core.database.ProjectEntity
 import life.os.mobile.core.database.SavingsContributionEntity
@@ -71,6 +72,7 @@ data class LifeOsUiState(
     val workSettings: WorkSettingsEntity? = null,
     val budgets: List<BudgetEntity> = emptyList(),
     val loans: List<LoanEntity> = emptyList(),
+    val loanPayments: List<LoanPaymentEntity> = emptyList(),
     val recentSearches: List<SearchHistoryEntity> = emptyList(),
     val outboxCount: Int = 0,
     val today: String = "",
@@ -193,15 +195,16 @@ class LifeOsViewModel @Inject constructor(
         combine(repository.outboxCount, repository.allHabits, repository.workSettings, devicePreferences.flow, importMessage) { outbox, allHabits, workSettings, device, imported ->
             Triple(outbox, allHabits, Triple(workSettings, device, imported))
         },
-        bootError,
-    ) { snapshot, extras, error ->
+        combine(bootError, repository.loanPayments) { error, payments -> error to payments },
+    ) { snapshot, extras, boot ->
         snapshot.copy(
             outboxCount = extras.first,
             allHabits = extras.second,
             workSettings = extras.third.first,
             device = extras.third.second,
             importMessage = extras.third.third,
-            error = error,
+            loanPayments = boot.second,
+            error = boot.first,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LifeOsUiState())
 
@@ -336,15 +339,68 @@ class LifeOsViewModel @Inject constructor(
     fun deleteBudget(id: String) = viewModelScope.launch { repository.deleteBudget(id) }
 
     fun addLoan(name: String, emi: String, principal: String, rate: String, tenure: String) = viewModelScope.launch {
+        saveLoanDetails(
+            existingId = null,
+            name = name,
+            lender = "",
+            emi = emi,
+            principal = principal,
+            rate = rate,
+            tenure = tenure,
+            paid = "0",
+            startDate = state.value.today,
+            paymentDay = "1",
+            notes = "",
+        )
+    }
+
+    fun saveLoanDetails(
+        existingId: String?,
+        name: String,
+        lender: String,
+        emi: String,
+        principal: String,
+        rate: String,
+        tenure: String,
+        paid: String,
+        startDate: String,
+        paymentDay: String,
+        notes: String,
+    ) = viewModelScope.launch {
         val emiMinor = Money.parseToMinor(emi)
         if (name.isBlank() || emiMinor <= 0) return@launch
-        repository.addLoan(
-            name,
-            emiMinor,
-            principal.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) },
-            rate.toDoubleOrNull(),
-            tenure.toIntOrNull(),
+        val now = LifeOsTime.nowIso()
+        val existing = existingId?.let { id -> state.value.loans.find { it.id == id } }
+        val entity = (existing ?: LoanEntity(
+            id = life.os.mobile.core.common.newId(),
+            name = name.trim(),
+            lender = null,
+            principalMinor = null,
+            annualInterestRate = null,
+            emiMinor = emiMinor,
+            totalInstallments = null,
+            paidInstallments = 0,
+            startDate = startDate.ifBlank { state.value.today },
+            paymentDay = 1,
+            linkedAccountId = null,
+            notes = null,
+            isDemo = false,
+            createdAt = now,
+            updatedAt = now,
+        )).copy(
+            name = name.trim(),
+            lender = lender.trim().ifBlank { null },
+            principalMinor = principal.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) },
+            annualInterestRate = rate.toDoubleOrNull(),
+            emiMinor = emiMinor,
+            totalInstallments = tenure.toIntOrNull(),
+            paidInstallments = paid.toIntOrNull()?.coerceAtLeast(0) ?: existing?.paidInstallments ?: 0,
+            startDate = startDate.ifBlank { existing?.startDate ?: state.value.today },
+            paymentDay = paymentDay.toIntOrNull()?.coerceIn(1, 31) ?: existing?.paymentDay ?: 1,
+            notes = notes.trim().ifBlank { null },
+            updatedAt = now,
         )
+        repository.saveLoan(entity)
     }
 
     fun saveLoan(loan: LoanEntity) = viewModelScope.launch { repository.saveLoan(loan) }

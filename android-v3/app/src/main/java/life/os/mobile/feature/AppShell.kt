@@ -330,6 +330,7 @@ private fun QuickSidePanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Quick add", color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text("Choose what to add. This stays on this phone.", color = colors.textMuted, fontSize = 12.sp)
         if (action == null) {
             val actions = when (route) {
                 RootTab.Money.route, Routes.Transactions, Routes.Savings -> listOf(

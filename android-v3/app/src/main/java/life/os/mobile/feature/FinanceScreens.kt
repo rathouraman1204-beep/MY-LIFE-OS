@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,8 +31,11 @@ import life.os.mobile.core.common.Money
 import life.os.mobile.core.database.TransactionEntity
 import life.os.mobile.core.designsystem.ChromiumButton
 import life.os.mobile.core.designsystem.ChromiumCard
+import life.os.mobile.core.designsystem.ChromiumChip
 import life.os.mobile.core.designsystem.ChromiumDialog
 import life.os.mobile.core.designsystem.ChromiumEmptyState
+import life.os.mobile.core.designsystem.ChromiumKpi
+import life.os.mobile.core.designsystem.ChromiumPageHeader
 import life.os.mobile.core.designsystem.ChromiumProgressIndicator
 import life.os.mobile.core.designsystem.ChromiumTextField
 import life.os.mobile.core.designsystem.LocalChromium
@@ -161,49 +165,198 @@ fun BudgetsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 fun EmiScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val colors = LocalChromium.current
     val currency = state.prefs?.currency ?: "INR"
-    var name by remember { mutableStateOf("") }
-    var emi by remember { mutableStateOf("") }
-    var principal by remember { mutableStateOf("") }
-    var rate by remember { mutableStateOf("") }
-    var tenure by remember { mutableStateOf("") }
+    var editorOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var calcLoanId by remember { mutableStateOf(state.loans.firstOrNull()?.id.orEmpty()) }
+    var extra by remember { mutableStateOf("2000") }
+    val analyses = state.loans.map { it to FinanceMath.analyzeLoan(it) }
+    val monthlyEmi = analyses.filter { it.second.remainingInstallments == null || it.second.remainingInstallments!! > 0 }.sumOf { it.first.emiMinor }
+    val knownOutstanding = analyses.mapNotNull { it.second.outstandingPrincipalMinor }.takeIf { values -> values.isNotEmpty() }?.sum()
+    val selected = state.loans.find { it.id == calcLoanId } ?: state.loans.firstOrNull()
+    val extraSim = selected?.let { FinanceMath.simulateExtraRepayment(it, Money.parseToMinor(extra)) }
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
-            ChromiumTextField(name, { name = it }, "Loan name")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(emi, { emi = it }, "EMI", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(principal, { principal = it }, "Principal (optional)")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(rate, { rate = it }, "Annual interest % (optional)")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(tenure, { tenure = it }, "Total installments (optional)")
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add loan", { viewModel.addLoan(name, emi, principal, rate, tenure); name = ""; emi = "" }, Modifier.fillMaxWidth())
+            ChromiumPageHeader(
+                title = "EMI & debt",
+                subtitle = "Track installments, outstanding principal, and faster payoff.",
+                action = "Add loan",
+                onAction = { editingId = null; editorOpen = true },
+            )
         }
-        items(state.loans, key = { it.id }) { loan ->
-            val analysis = FinanceMath.analyzeLoan(loan)
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChromiumKpi("Monthly EMI", Money.format(monthlyEmi, currency), "${state.loans.size} loan(s)", Modifier.weight(1f))
+                ChromiumKpi(
+                    "Outstanding",
+                    knownOutstanding?.let { Money.format(it, currency) } ?: "Incomplete",
+                    if (analyses.any { !it.second.complete }) "Needs principal, rate, tenure" else "Known principal",
+                    Modifier.weight(1f),
+                )
+            }
+        }
+        item { ChromiumKpi("Recorded payments", state.loanPayments.size.toString(), "Installment history on this phone") }
+        if (state.loans.isEmpty()) {
+            item { ChromiumEmptyState("No EMI or loan records", "Add a loan to see due day, remaining EMIs, and payoff math.", "Add loan") { editorOpen = true } }
+        }
+        items(analyses, key = { it.first.id }) { (loan, analysis) ->
+            val payments = state.loanPayments.filter { it.loanId == loan.id }.sortedByDescending { it.paymentDate }
             ChromiumCard {
-                Text(loan.name, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("EMI ${Money.format(loan.emiMinor, currency)} · paid ${loan.paidInstallments}", color = colors.textSecondary)
-                Text(analysis.note, color = colors.textMuted, fontSize = 12.sp)
-                analysis.outstandingPrincipalMinor?.let { Text("Outstanding ${Money.format(it, currency)}", color = colors.accent) }
-                ChromiumButton("Record installment", { viewModel.recordLoanPayment(loan) }, Modifier.fillMaxWidth())
-                ChromiumButton("Edit", { editingId = loan.id; name = loan.name; emi = (loan.emiMinor / 100.0).toString() }, Modifier.fillMaxWidth(), filled = false)
-                ChromiumButton("Delete", { viewModel.deleteLoan(loan.id) }, Modifier.fillMaxWidth(), filled = false)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(loan.name, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                        Text(
+                            listOfNotNull(loan.lender, "Due day ${loan.paymentDay}", if (analysis.paidOff) "Paid off" else null).joinToString(" · "),
+                            color = colors.textMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Text(Money.format(loan.emiMinor, currency), color = colors.accent, fontWeight = FontWeight.Bold)
+                }
+                if (loan.totalInstallments != null) {
+                    Text("${loan.paidInstallments} / ${loan.totalInstallments} installments paid · ${analysis.progressPercent}%", color = colors.textSecondary, fontSize = 12.sp)
+                    ChromiumProgressIndicator(analysis.progressPercent / 100f)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric("Remaining", analysis.remainingInstallments?.toString() ?: "Unknown", Modifier.weight(1f))
+                    Metric("Ends", analysis.estimatedCompletionMonth ?: "Unknown", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric("Rate", loan.annualInterestRate?.let { "$it% p.a." } ?: "Not set", Modifier.weight(1f))
+                    Metric("Outstanding", analysis.outstandingPrincipalMinor?.let { Money.format(it, currency) } ?: "Unavailable", Modifier.weight(1f))
+                }
+                analysis.totalRemainingPayableMinor?.let {
+                    Text("Remaining payable ${Money.format(it, currency)}", color = colors.textSecondary)
+                }
+                if (analysis.complete) {
+                    Text(
+                        "Next EMI split: interest ${Money.format(analysis.nextInterestMinor ?: 0, currency)} · principal ${Money.format(analysis.nextPrincipalMinor ?: 0, currency)}",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                    )
+                } else {
+                    Text(analysis.note, color = colors.warning, fontSize = 12.sp)
+                }
+                if (!analysis.paidOff) {
+                    ChromiumButton("Log payment", { viewModel.recordLoanPayment(loan) }, Modifier.fillMaxWidth())
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChromiumButton("Edit", { editingId = loan.id; editorOpen = true }, Modifier.weight(1f), filled = false)
+                    ChromiumButton("Delete", { viewModel.deleteLoan(loan.id) }, Modifier.weight(1f), filled = false)
+                }
+                if (payments.isNotEmpty()) {
+                    Text("Payment history", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    payments.take(6).forEach { payment ->
+                        Text("${payment.paymentDate} · ${Money.format(payment.amountMinor, currency)}${payment.notes?.let { " · $it" } ?: ""}", color = colors.textMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (selected != null) {
+            item {
+                ChromiumCard {
+                    Text("Extra repayment calculator", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Live math only. Loan records stay unchanged.", color = colors.textMuted, fontSize = 12.sp)
+                    state.loans.forEach { loan ->
+                        ChromiumChip(loan.name, selected.id == loan.id, { calcLoanId = loan.id }, Modifier.fillMaxWidth())
+                    }
+                    ChromiumTextField(extra, { extra = it }, "Extra monthly payment", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    if (extraSim?.canSimulate == true) {
+                        Metric("Baseline", "${extraSim.baselineMonths} months")
+                        Metric("With extra", "${extraSim.newMonths} months")
+                        Metric("Time saved", "${extraSim.monthsSaved} months")
+                        Metric("Interest saved", Money.format(extraSim.interestSavedMinor, currency))
+                    } else {
+                        Text(extraSim?.reasonIfUnavailable ?: "Add principal, rate, and tenure to calculate payoff.", color = colors.warning, fontSize = 12.sp)
+                    }
+                }
             }
         }
     }
-    val editing = state.loans.find { it.id == editingId }
-    if (editing != null) {
-        ChromiumDialog("Edit loan", onDismiss = { editingId = null }) {
-            ChromiumTextField(name, { name = it }, "Loan name")
-            ChromiumTextField(emi, { emi = it }, "EMI")
-            ChromiumButton("Save", {
-                viewModel.saveLoan(editing.copy(name = name, emiMinor = Money.parseToMinor(emi)))
+
+    if (editorOpen) {
+        LoanEditorDialog(
+            loan = state.loans.find { it.id == editingId },
+            today = state.today,
+            onDismiss = { editorOpen = false; editingId = null },
+            onSave = { draft ->
+                viewModel.saveLoanDetails(
+                    existingId = editingId,
+                    name = draft.name,
+                    lender = draft.lender,
+                    emi = draft.emi,
+                    principal = draft.principal,
+                    rate = draft.rate,
+                    tenure = draft.tenure,
+                    paid = draft.paid,
+                    startDate = draft.startDate,
+                    paymentDay = draft.paymentDay,
+                    notes = draft.notes,
+                )
+                editorOpen = false
                 editingId = null
-            }, Modifier.fillMaxWidth())
+            },
+        )
+    }
+}
+
+private data class LoanDraft(
+    val name: String,
+    val lender: String,
+    val emi: String,
+    val principal: String,
+    val rate: String,
+    val tenure: String,
+    val paid: String,
+    val startDate: String,
+    val paymentDay: String,
+    val notes: String,
+)
+
+@Composable
+private fun LoanEditorDialog(
+    loan: life.os.mobile.core.database.LoanEntity?,
+    today: String,
+    onDismiss: () -> Unit,
+    onSave: (LoanDraft) -> Unit,
+) {
+    var name by remember(loan?.id) { mutableStateOf(loan?.name.orEmpty()) }
+    var lender by remember(loan?.id) { mutableStateOf(loan?.lender.orEmpty()) }
+    var emi by remember(loan?.id) { mutableStateOf(loan?.emiMinor?.let { (it / 100.0).toString() }.orEmpty()) }
+    var principal by remember(loan?.id) { mutableStateOf(loan?.principalMinor?.let { (it / 100.0).toString() }.orEmpty()) }
+    var rate by remember(loan?.id) { mutableStateOf(loan?.annualInterestRate?.toString().orEmpty()) }
+    var tenure by remember(loan?.id) { mutableStateOf(loan?.totalInstallments?.toString().orEmpty()) }
+    var paid by remember(loan?.id) { mutableStateOf((loan?.paidInstallments ?: 0).toString()) }
+    var startDate by remember(loan?.id) { mutableStateOf(loan?.startDate ?: today) }
+    var paymentDay by remember(loan?.id) { mutableStateOf((loan?.paymentDay ?: 1).toString()) }
+    var notes by remember(loan?.id) { mutableStateOf(loan?.notes.orEmpty()) }
+    val estimated = FinanceMath.estimateEmi(Money.parseToMinor(principal), rate.toDoubleOrNull() ?: -1.0, tenure.toIntOrNull() ?: 0)
+    ChromiumDialog(if (loan == null) "Add loan" else "Edit loan", onDismiss) {
+        ChromiumTextField(name, { name = it }, "Loan name")
+        ChromiumTextField(lender, { lender = it }, "Lender")
+        ChromiumTextField(principal, { principal = it }, "Principal", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        ChromiumTextField(rate, { rate = it }, "Annual interest %", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        ChromiumTextField(tenure, { tenure = it }, "Total installments", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
+        if (estimated != null) {
+            Text("Estimated EMI ${Money.format(estimated)}", color = LocalChromium.current.accent, fontSize = 12.sp)
+            ChromiumButton("Use estimated EMI", { emi = (estimated / 100.0).toString() }, Modifier.fillMaxWidth(), filled = false)
         }
+        ChromiumTextField(emi, { emi = it }, "EMI amount", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        ChromiumTextField(paid, { paid = it }, "Installments already paid", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
+        ChromiumTextField(startDate, { startDate = it }, "Start date YYYY-MM-DD")
+        ChromiumTextField(paymentDay, { paymentDay = it }, "Payment day", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
+        ChromiumTextField(notes, { notes = it }, "Notes", singleLine = false)
+        ChromiumButton("Save loan", {
+            onSave(LoanDraft(name, lender, emi, principal, rate, tenure, paid, startDate, paymentDay, notes))
+        }, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Metric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, color = LocalChromium.current.textMuted, fontSize = 11.sp)
+        Text(value, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.Medium)
     }
 }
 

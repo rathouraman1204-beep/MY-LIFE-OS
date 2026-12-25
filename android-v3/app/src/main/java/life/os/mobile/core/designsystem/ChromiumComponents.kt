@@ -48,18 +48,52 @@ fun ChromiumCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LocalChromium.current
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ChromiumRadius.md))
-            .background(colors.surface)
-            .border(1.dp, colors.border.copy(alpha = 0.85f), RoundedCornerShape(ChromiumRadius.md))
+            .chromiumGlass(RoundedCornerShape(24.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
+}
+
+@Composable
+fun ChromiumPageHeader(title: String, subtitle: String? = null, action: String? = null, onAction: (() -> Unit)? = null) {
+    val colors = LocalChromium.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = colors.textPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, color = colors.textSecondary, fontSize = 13.sp)
+        }
+        if (action != null && onAction != null) ChromiumButton(action, onAction, filled = true)
+    }
+}
+
+@Composable
+fun ChromiumKpi(label: String, value: String, detail: String? = null, modifier: Modifier = Modifier) {
+    val colors = LocalChromium.current
+    ChromiumCard(modifier) {
+        Text(label, color = colors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (!detail.isNullOrBlank()) Text(detail, color = colors.textSecondary, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun ChromiumChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalChromium.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) colors.accent else colors.elevated.copy(alpha = 0.7f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) colors.accentForeground else colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    }
 }
 
 @Composable

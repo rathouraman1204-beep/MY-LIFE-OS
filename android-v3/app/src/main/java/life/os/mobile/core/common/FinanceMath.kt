@@ -38,6 +38,11 @@ data class LoanAnalysis(
     val remainingInstallments: Int?,
     val outstandingPrincipalMinor: Long?,
     val totalRemainingPayableMinor: Long?,
+    val estimatedCompletionMonth: String?,
+    val progressPercent: Int,
+    val nextInterestMinor: Long?,
+    val nextPrincipalMinor: Long?,
+    val paidOff: Boolean,
     val complete: Boolean,
     val note: String,
 )
@@ -47,6 +52,8 @@ data class ExtraRepayment(
     val baselineMonths: Int,
     val newMonths: Int,
     val monthsSaved: Int,
+    val baselineInterestMinor: Long = 0,
+    val newInterestMinor: Long = 0,
     val interestSavedMinor: Long,
     val reasonIfUnavailable: String? = null,
 )
@@ -125,9 +132,16 @@ object FinanceMath {
     fun analyzeLoan(loan: LoanEntity): LoanAnalysis {
         val remaining = loan.totalInstallments?.let { max(0, it - loan.paidInstallments) }
         val remainingPayable = remaining?.let { it.toLong() * loan.emiMinor }
+        val tenure = loan.totalInstallments
+        val progress = if (tenure != null && tenure > 0) {
+            min(100, ((loan.paidInstallments * 100.0) / tenure).roundToInt())
+        } else {
+            0
+        }
+        val completion = tenure?.let { addMonths(loan.startDate.take(7), max(0, it - 1)) }
+        val paidOff = remaining != null && remaining == 0
         val principal = loan.principalMinor
         val rate = loan.annualInterestRate
-        val tenure = loan.totalInstallments
         if (principal != null && rate != null && tenure != null) {
             val monthlyRate = rate / 12.0 / 100.0
             var balance: Long = principal
@@ -137,15 +151,52 @@ object FinanceMath {
                 val principalPaid = max(0L, loan.emiMinor - interest)
                 balance = max(0L, balance - principalPaid)
             }
-            return LoanAnalysis(remaining, balance, remainingPayable, true, "Calculated from principal, interest rate, and tenure.")
+            val nextInterest = if (balance > 0L) (balance.toDouble() * monthlyRate).roundToLong() else 0L
+            val nextPrincipal = if (balance > 0L) min(balance, max(0L, loan.emiMinor - nextInterest)) else 0L
+            return LoanAnalysis(
+                remainingInstallments = remaining,
+                outstandingPrincipalMinor = balance,
+                totalRemainingPayableMinor = remainingPayable,
+                estimatedCompletionMonth = completion,
+                progressPercent = progress,
+                nextInterestMinor = nextInterest,
+                nextPrincipalMinor = nextPrincipal,
+                paidOff = paidOff || balance == 0L,
+                complete = true,
+                note = "Calculated from principal, interest rate, and tenure.",
+            )
         }
         return LoanAnalysis(
-            remaining,
-            null,
-            remainingPayable,
-            false,
-            "Outstanding principal omitted because principal, interest rate, or total tenure is not specified.",
+            remainingInstallments = remaining,
+            outstandingPrincipalMinor = null,
+            totalRemainingPayableMinor = remainingPayable,
+            estimatedCompletionMonth = completion,
+            progressPercent = progress,
+            nextInterestMinor = null,
+            nextPrincipalMinor = null,
+            paidOff = paidOff,
+            complete = false,
+            note = "Outstanding principal omitted because principal, interest rate, or total tenure is not specified.",
         )
+    }
+
+    fun estimateEmi(principalMinor: Long, annualRate: Double, tenureMonths: Int): Long? {
+        if (principalMinor <= 0L || tenureMonths <= 0) return null
+        if (annualRate <= 0.0) return principalMinor / tenureMonths
+        val monthlyRate = annualRate / 12.0 / 100.0
+        val factor = Math.pow(1.0 + monthlyRate, tenureMonths.toDouble())
+        val emi = principalMinor * monthlyRate * factor / (factor - 1.0)
+        return emi.roundToLong()
+    }
+
+    private fun addMonths(month: String, months: Int): String? {
+        val parts = month.split("-")
+        val year = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val monthNumber = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        val total = year * 12 + (monthNumber - 1) + months
+        val nextYear = total / 12
+        val nextMonth = (total % 12) + 1
+        return "%04d-%02d".format(nextYear, nextMonth)
     }
 
     fun simulateExtraRepayment(loan: LoanEntity, extraMonthlyMinor: Long): ExtraRepayment {
@@ -153,7 +204,14 @@ object FinanceMath {
         val outstanding = analysis.outstandingPrincipalMinor
         val rate = loan.annualInterestRate
         if (!analysis.complete || outstanding == null || rate == null) {
-            return ExtraRepayment(false, 0, 0, 0, 0, "Add principal, annual interest rate, and total tenure to simulate extra payments.")
+            return ExtraRepayment(
+                canSimulate = false,
+                baselineMonths = 0,
+                newMonths = 0,
+                monthsSaved = 0,
+                interestSavedMinor = 0,
+                reasonIfUnavailable = "Add principal, annual interest rate, and total tenure to simulate extra payments.",
+            )
         }
         val monthlyRate = rate / 12.0 / 100.0
         fun run(extra: Long): Pair<Int, Long> {
@@ -177,6 +235,8 @@ object FinanceMath {
             baselineMonths = base.first,
             newMonths = accel.first,
             monthsSaved = max(0, base.first - accel.first),
+            baselineInterestMinor = base.second,
+            newInterestMinor = accel.second,
             interestSavedMinor = max(0, base.second - accel.second),
         )
     }

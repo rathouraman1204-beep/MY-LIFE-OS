@@ -32,6 +32,8 @@ import life.os.mobile.core.common.LifeOsTime
 import life.os.mobile.core.common.Money
 import life.os.mobile.core.designsystem.ChromiumButton
 import life.os.mobile.core.designsystem.ChromiumCard
+import life.os.mobile.core.designsystem.ChromiumChip
+import life.os.mobile.core.designsystem.ChromiumPageHeader
 import life.os.mobile.core.designsystem.ChromiumChatBubble
 import life.os.mobile.core.designsystem.ChromiumEmptyState
 import life.os.mobile.core.designsystem.ChromiumProgressIndicator
@@ -55,17 +57,20 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
     val doneHabits = state.habitLogs.count { it.date == state.today && it.status == "completed" }
     val studyMinutes = state.studySessions.filter { it.startedAt.startsWith(state.today) }.sumOf { it.durationMinutes }
     val upcoming = state.tasks.filter { it.date == state.today && !it.startTime.isNullOrBlank() }.sortedBy { it.startTime }
+    var editingDashboard by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
             Text("${LifeOsTime.greeting(prefs.timezone)}, ${prefs.profileName}.", color = colors.textPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
             Text(LifeOsTime.clock(prefs.timezone), color = colors.textSecondary)
         }
         item {
-            Text("Dashboard cards", color = colors.textMuted, fontSize = 12.sp)
+            ChromiumButton(if (editingDashboard) "Done arranging" else "Arrange dashboard", { editingDashboard = !editingDashboard }, Modifier.fillMaxWidth(), filled = false)
+        }
+        if (editingDashboard) item {
             TodayCards.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     row.forEach { card ->
-                        ChromiumButton(card, { viewModel.toggleTodayCard(card) }, Modifier.weight(1f), filled = card !in hidden)
+                        ChromiumChip(card.replaceFirstChar { it.uppercase() }, card !in hidden, { viewModel.toggleTodayCard(card) }, Modifier.weight(1f))
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -209,9 +214,10 @@ fun MoneyHubScreen(state: LifeOsUiState, go: (String) -> Unit) {
     val month = state.today.take(7)
     val flow = FinanceMath.monthlyCashFlow(state.transactions, month)
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("Money", "This month’s cash flow from the local ledger.") }
         item {
             ChromiumCard {
-                Text("This month", color = colors.textMuted)
+                Text("Spent this month", color = colors.textMuted)
                 Text(Money.format(flow.expenseMinor, currency), color = colors.textPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text("Income ${Money.format(flow.incomeMinor, currency)} · Surplus ${Money.format(flow.surplusMinor, currency)}", color = colors.success)
             }
