@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import life.os.mobile.core.common.CsvLedger
 import life.os.mobile.core.common.ExpenseText
 import life.os.mobile.core.common.LifeOsTime
 import life.os.mobile.core.common.Money
@@ -444,6 +445,68 @@ class LifeOsViewModel @Inject constructor(
     fun toggleTodayCard(card: String) = viewModelScope.launch { devicePreferences.toggleTodayCard(card) }
 
     fun wipeData() = viewModelScope.launch { repository.wipeLocalData() }
+
+    fun exportTransactionsCsv(): String {
+        val names = state.value.accounts.associate { it.id to it.name }
+        return CsvLedger.export(state.value.transactions, names)
+    }
+
+    fun importTransactionsCsv(raw: String) = viewModelScope.launch {
+        val parsed = CsvLedger.parse(raw)
+        val accountId = state.value.accounts.firstOrNull()?.id
+        if (accountId == null) {
+            importMessage.value = "Add an account before importing CSV."
+            return@launch
+        }
+        val existing = state.value.transactions.mapNotNull { it.importHash }.toMutableSet()
+        var imported = 0
+        var skipped = 0
+        for (row in parsed.validRows) {
+            val hash = CsvLedger.importHash(row.date, row.amountMinor, accountId, row.description)
+            if (!existing.add(hash)) {
+                skipped++
+                continue
+            }
+            repository.addTransaction(row.type, row.amountMinor, accountId, row.category, row.description, row.date, notes = row.notes, importHash = hash)
+            imported++
+        }
+        importMessage.value = "CSV imported $imported rows. Skipped $skipped duplicates. ${parsed.errors.size} row errors."
+    }
+
+    fun updateCategories(expense: String, task: String) = viewModelScope.launch {
+        fun json(raw: String) = raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            .joinToString(prefix = "[", postfix = "]") { "\"$it\"" }
+        repository.updatePreferences {
+            it.copy(
+                customExpenseCategoriesJson = if (expense.isBlank()) it.customExpenseCategoriesJson else json(expense),
+                customTaskCategoriesJson = if (task.isBlank()) it.customTaskCategoriesJson else json(task),
+            )
+        }
+    }
+
+    fun seedSampleRecords() = viewModelScope.launch {
+        if (state.value.tasks.isNotEmpty() || state.value.transactions.size > 1) {
+            importMessage.value = "Sample records were not added because this workspace already has data."
+            return@launch
+        }
+        repository.addTask("Review today", state.value.today)
+        repository.addHabit("Walk")
+        repository.addJournal("Sample journal note", state.value.today)
+        val accountId = state.value.accounts.firstOrNull()?.id ?: return@launch
+        repository.addTransaction("expense", 12000, accountId, "Dining & Coffee", "Sample lunch", state.value.today)
+        repository.updatePreferences { it.copy(demoModeActive = true) }
+        importMessage.value = "Sample local records added. This is not the V2 demo database."
+    }
+
+    fun journalMarkdown(): String = buildString {
+        appendLine("# LIFE OS journal")
+        state.value.journal.forEach { entry ->
+            appendLine()
+            appendLine("## ${entry.date}${entry.title?.let { " · $it" } ?: ""}")
+            entry.mood?.let { appendLine("Mood: $it") }
+            appendLine(entry.content)
+        }
+    }
 
     fun sendJarvis(text: String) = viewModelScope.launch {
         val question = text.trim()

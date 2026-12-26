@@ -148,7 +148,7 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
 fun JarvisScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Local answers only until cloud JARVIS is connected.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
+        ChromiumPageHeader("JARVIS", "Local answers from this phone. Cloud chat is not connected.")
         ChromiumButton("New conversation", { viewModel.newJarvisConversation() }, Modifier.fillMaxWidth(), filled = false)
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

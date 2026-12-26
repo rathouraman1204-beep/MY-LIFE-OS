@@ -38,6 +38,7 @@ import life.os.mobile.core.designsystem.LocalChromium
 @Composable
 fun SyncScreen(state: LifeOsUiState) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Local queue only until owner login exists.")
         ChromiumCard {
             Text("Cloud sync", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
             ChromiumStatusIndicator("Not connected", "warn")
@@ -89,7 +90,10 @@ fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var currency by remember { mutableStateOf(state.prefs?.currency ?: "INR") }
     var timezone by remember { mutableStateOf(state.prefs?.timezone ?: "Asia/Kolkata") }
     var confirmWipe by remember { mutableStateOf(false) }
+    var expenseCats by remember { mutableStateOf(state.prefs?.customExpenseCategoriesJson?.removePrefix("[")?.removeSuffix("]")?.replace("\"", "").orEmpty()) }
+    var taskCats by remember { mutableStateOf(state.prefs?.customTaskCategoriesJson?.removePrefix("[")?.removeSuffix("]")?.replace("\"", "").orEmpty()) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Settings", "Profile, appearance, categories, and backups.")
         Text("Profile", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
         ChromiumTextField(name, { name = it }, "Name")
         ChromiumTextField(currency, { currency = it }, "Currency")
@@ -120,6 +124,11 @@ fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             ChromiumButton("Smaller text", { viewModel.setTextScale(state.device.textScale - 0.1f) }, Modifier.weight(1f), filled = false)
             ChromiumButton("Larger text", { viewModel.setTextScale(state.device.textScale + 0.1f) }, Modifier.weight(1f), filled = false)
         }
+        Text("Categories", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        ChromiumTextField(expenseCats, { expenseCats = it }, "Expense categories, comma separated")
+        ChromiumTextField(taskCats, { taskCats = it }, "Task categories, comma separated")
+        ChromiumButton("Save categories", { viewModel.updateCategories(expenseCats, taskCats) }, Modifier.fillMaxWidth(), filled = false)
+        ChromiumButton("Add sample local records", { viewModel.seedSampleRecords() }, Modifier.fillMaxWidth(), filled = false)
         SettingsBackupBlock(state, viewModel)
         ChromiumButton("Wipe local V3 data", { confirmWipe = true }, Modifier.fillMaxWidth(), filled = false)
         Text("Package ${context.packageName} is a side-by-side V3 development build. The current LIFE OS app is unchanged.", color = LocalChromium.current.textMuted, fontSize = 12.sp)

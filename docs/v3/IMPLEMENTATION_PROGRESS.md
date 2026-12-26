@@ -1,6 +1,6 @@
 # LIFE OS V3.0 — Implementation Progress
 
-**Updated:** 2026-12-25  
+**Updated:** 2026-12-26  
 **Branch:** `development/lifeos-v3-native`  
 **Production branches:** untouched (`v3` and `origin/main` remain at `397dc5e`)
 
@@ -14,7 +14,7 @@
 
 **Phase 2 — Primary UI redesign:** Chromium glass components and a floating pill tab bar are in the native shell. Plus still opens a right-side panel.
 
-**Phase 3 — Native feature ports:** first working ports of finance, planner/calendar, reviews, habits, journal, learning edit, and settings. These are local Room screens, not full V2 parity. EMI now shows payoff math, payment history, and an extra-repayment calculator. The shell is still unfinished, but Today and Money no longer open as raw form dumps.
+**Phase 3 — Native feature ports:** local Room screens now cover the main V2 destinations with product headers and add/edit dialogs. CSV import/export, savings edit, calendar day detail, journal markdown export, and category settings are in. This is still not full V2 parity, and Android system services are not reconnected.
 
 The current hybrid app in `android/` and `src/` is unchanged.
 
@@ -22,7 +22,7 @@ The current hybrid app in `android/` and `src/` is unchanged.
 
 ## What was built in this batch
 
-Native project: `android-v3/` · `3.0.0-dev.4` · versionCode `4` · `life.os.mobile.v3`
+Native project: `android-v3/` · `3.0.0-dev.5` · versionCode `5` · `life.os.mobile.v3`
 
 Foundation:
 
@@ -44,21 +44,22 @@ UI:
 
 Native ports with local persistence:
 
-- Transactions: add, edit, delete, type filters, transfers
+- Transactions: add, edit, delete, type filters, search, transfers, CSV import/export, duplicate `importHash` skip
 - Accounts with live balances; transfers excluded from income and expense
 - Budgets with daily safe allowance
 - EMI create, edit, record installment, delete; outstanding principal, remaining payable, next EMI interest/principal split, completion month, payment history, estimated EMI, and extra-repayment calculator. Outstanding principal is still omitted when principal, rate, or tenure is missing
-- Savings goals plus contributions
+- Savings goals, edit, contributions, and contribution history
 - Category analytics and what-if extra repayment when principal, rate, and tenure exist
 - Planner blocks with overnight `22:30 → 06:00` handling and overlap warnings
-- Month calendar
+- Month calendar with selected-day tasks, EMI due days, and goal dates
 - Weekly and monthly reviews computed from local records
 - Rule-based insights with a stated data basis
 - Habits: skip/rest, streak, 14-day marks, edit, archive, restore
 - Journal mood, tags, search, edit, delete
 - Learning subject edit and topic create
 - Goals, projects, and coding edit
-- Settings profile, currency, timezone, backup counts, confirmed V3 wipe
+- Settings profile, currency, timezone, categories, sample local records, backup counts, confirmed V3 wipe
+- Journal markdown export
 
 Honest unfinished service screens:
 
@@ -67,7 +68,7 @@ Honest unfinished service screens:
 - Cloud sync still reports not connected
 
 Debug APK after this build: `android-v3/out/LIFE-OS-V3-debug.apk`  
-Package `life.os.mobile.v3` · `3.0.0-dev.4` · 18,680,465 bytes
+Package `life.os.mobile.v3` · `3.0.0-dev.5` · 18,729,613 bytes
 
 ---
 
@@ -79,9 +80,9 @@ Package `life.os.mobile.v3` · `3.0.0-dev.4` · 18,680,465 bytes
 | Production SHA | `v3` and `origin/main` = `397dc5e` |
 | Hybrid `android/` and `src/` | unchanged |
 | `./gradlew assembleDebug testDebugUnitTest` | BUILD SUCCESSFUL |
-| Unit tests | 7 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `HabitMathTest`, `PlannerMathTest` (2) |
-| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.4` |
-| Phone UI after `3.0.0-dev.4` | **Not re-tested on device in this pass** |
+| Unit tests | 8 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `CsvLedgerTest`, `HabitMathTest`, `PlannerMathTest` (2) |
+| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.5` |
+| Phone UI after `3.0.0-dev.5` | **Not re-tested on device in this pass** |
 | `adb devices` on the build machine | daemon started; no attached phone |
 | Device install | **Reported by phone QA on 2026-12-25:** `LIFE-OS-V3-debug.apk` installed on device |
 | Real V2 JSON backup import on device | **Reported by phone QA on 2026-12-25:** a real V2 JSON backup imported. Transactions, EMI records, and amounts imported and rendered properly |
@@ -94,8 +95,9 @@ Package `life.os.mobile.v3` · `3.0.0-dev.4` · 18,680,465 bytes
 
 - Full phone tap-through of every current screen
 - Count checks after the real V2 JSON backup import, beyond the reported transactions, EMI records, and amounts
-- Full V2 parity for finance CSV import/export, duplicate `importHash`, voice expense, and every V2 field
-- Remaining raw screens still need product polish; this pass focused on EMI calculations and removing the most inspection-like surfaces
+- Voice expense capture
+- Full V2 field parity on every editor
+- Remaining visual detail after this UI pass
 - Recurrence expansion beyond storing the rule
 - In-place Dexie/IndexedDB extraction from `life_os_db` and `life_os_db_v2`
 - Import of localStorage, timer state, outbox, and Android SharedPreferences

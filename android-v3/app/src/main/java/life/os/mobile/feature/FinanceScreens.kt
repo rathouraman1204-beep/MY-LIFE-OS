@@ -44,62 +44,87 @@ import life.os.mobile.core.designsystem.LocalChromium
 fun TransactionsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val colors = LocalChromium.current
     val currency = state.prefs?.currency ?: "INR"
+    val context = androidx.compose.ui.platform.LocalContext.current
     var filter by remember { mutableStateOf("all") }
+    var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
+    var adding by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("General") }
     var type by remember { mutableStateOf("expense") }
     var toAccount by remember { mutableStateOf(state.accounts.getOrNull(1)?.id.orEmpty()) }
-    val rows = state.transactions.filter { filter == "all" || it.type == filter }
+    val exportPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        context.contentResolver.openOutputStream(uri)?.use { it.write(viewModel.exportTransactionsCsv().toByteArray()) }
+    }
+    val importPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (raw.isNotBlank()) viewModel.importTransactionsCsv(raw)
+    }
+    val rows = state.transactions.filter {
+        (filter == "all" || it.type == filter) &&
+            (query.isBlank() || it.description.contains(query, true) || it.category.contains(query, true))
+    }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("Transactions", "Ledger, filters, CSV import, and duplicate protection.", "Add", { adding = true }) }
+        item { ChromiumTextField(query, { query = it }, "Search description or category") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("all", "expense", "income", "transfer").forEach {
-                    ChromiumButton(it, { filter = it }, Modifier.weight(1f), filled = filter == it)
+                    ChromiumChip(it.replaceFirstChar { ch -> ch.uppercase() }, filter == it, { filter = it }, Modifier.weight(1f))
                 }
             }
         }
         item {
-            ChromiumTextField(description, { description = it }, "Description")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(amount, { amount = it }, "Amount", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(category, { category = it }, "Category")
-            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("expense", "income", "transfer").forEach { ChromiumButton(it, { type = it }, Modifier.weight(1f), filled = type == it) }
+                ChromiumButton("Import CSV", { importPicker.launch("text/*") }, Modifier.weight(1f), filled = false)
+                ChromiumButton("Export CSV", { exportPicker.launch("life-os-transactions.csv") }, Modifier.weight(1f), filled = false)
             }
-            if (type == "transfer") {
-                Spacer(Modifier.height(8.dp))
-                state.accounts.forEach { account ->
-                    ChromiumButton(account.name, { toAccount = account.id }, Modifier.fillMaxWidth(), filled = toAccount == account.id)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add transaction", {
-                val from = state.accounts.firstOrNull()?.id ?: return@ChromiumButton
-                viewModel.addMoneyFromAccount(type, amount, from, category, description, if (type == "transfer") toAccount else null)
-                amount = ""; description = ""
-            }, Modifier.fillMaxWidth())
         }
-        if (rows.isEmpty()) item { ChromiumEmptyState("No transactions", "Add one above or import a backup.") }
+        state.importMessage?.let { item { Text(it, color = colors.accent, fontSize = 12.sp) } }
+        if (rows.isEmpty()) item { ChromiumEmptyState("No transactions", "Add a record or import CSV / a LIFE OS backup.", "Add") { adding = true } }
         items(rows, key = { it.id }) { tx ->
             ChromiumCard(onClick = { editing = tx }) {
-                Text(tx.description, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${tx.type} · ${tx.category} · ${tx.date}", color = colors.textMuted, fontSize = 12.sp)
-                Text(Money.format(if (tx.type == "expense") -tx.amountMinor else tx.amountMinor, currency), color = if (tx.type == "expense") colors.danger else colors.success)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tx.description, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("${tx.type} · ${tx.category} · ${tx.date}", color = colors.textMuted, fontSize = 12.sp)
+                    }
+                    Text(Money.format(if (tx.type == "expense") -tx.amountMinor else tx.amountMinor, currency), color = if (tx.type == "expense") colors.danger else colors.success, fontWeight = FontWeight.Bold)
+                }
             }
+        }
+    }
+    if (adding) {
+        ChromiumDialog("Add transaction", onDismiss = { adding = false }) {
+            ChromiumTextField(description, { description = it }, "Description")
+            ChromiumTextField(amount, { amount = it }, "Amount", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumTextField(category, { category = it }, "Category")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("expense", "income", "transfer").forEach { ChromiumChip(it, type == it, { type = it }, Modifier.weight(1f)) }
+            }
+            if (type == "transfer") {
+                state.accounts.forEach { account -> ChromiumChip(account.name, toAccount == account.id, { toAccount = account.id }, Modifier.fillMaxWidth()) }
+            }
+            ChromiumButton("Save", {
+                val from = state.accounts.firstOrNull()?.id ?: return@ChromiumButton
+                viewModel.addMoneyFromAccount(type, amount, from, category, description, if (type == "transfer") toAccount else null)
+                amount = ""; description = ""; adding = false
+            }, Modifier.fillMaxWidth())
         }
     }
     editing?.let { tx ->
         var editAmount by remember(tx.id) { mutableStateOf((tx.amountMinor / 100.0).toString()) }
         var editDescription by remember(tx.id) { mutableStateOf(tx.description) }
+        var editCategory by remember(tx.id) { mutableStateOf(tx.category) }
         ChromiumDialog("Edit transaction", onDismiss = { editing = null }) {
             ChromiumTextField(editDescription, { editDescription = it }, "Description")
             ChromiumTextField(editAmount, { editAmount = it }, "Amount", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumTextField(editCategory, { editCategory = it }, "Category")
             ChromiumButton("Save", {
-                viewModel.saveTransaction(tx.copy(description = editDescription, amountMinor = Money.parseToMinor(editAmount)))
+                viewModel.saveTransaction(tx.copy(description = editDescription, amountMinor = Money.parseToMinor(editAmount), category = editCategory))
                 editing = null
             }, Modifier.fillMaxWidth())
             ChromiumButton("Delete", { viewModel.deleteTransaction(tx.id); editing = null }, Modifier.fillMaxWidth(), filled = false)
@@ -113,22 +138,27 @@ fun AccountsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val currency = state.prefs?.currency ?: "INR"
     var name by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
     val balances = FinanceMath.accountBalances(state.accounts, state.transactions)
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            ChromiumTextField(name, { name = it }, "Account name")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(opening, { opening = it }, "Opening balance", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add account", { viewModel.addAccount(name, "cash", opening); name = ""; opening = "" }, Modifier.fillMaxWidth())
-        }
+    val total = balances.sumOf { it.balanceMinor }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("Accounts", "Live balances. Transfers do not count as income or expense.", "Add", { adding = true }) }
+        item { ChromiumKpi("Net worth", Money.format(total, currency), "${balances.size} active accounts") }
+        if (balances.isEmpty()) item { ChromiumEmptyState("No accounts", "Add cash, bank, or wallet accounts.", "Add", { adding = true }) }
         items(balances, key = { it.account.id }) { row ->
             ChromiumCard {
                 Text(row.account.name, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text(Money.format(row.balanceMinor, currency), color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("In ${Money.format(row.inflowsMinor, currency)} · Out ${Money.format(row.outflowsMinor, currency)}", color = colors.textMuted, fontSize = 12.sp)
+                Text("${row.account.type} · In ${Money.format(row.inflowsMinor, currency)} · Out ${Money.format(row.outflowsMinor, currency)}", color = colors.textMuted, fontSize = 12.sp)
                 ChromiumButton("Archive", { viewModel.saveAccount(row.account.copy(isArchived = true)) }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (adding) {
+        ChromiumDialog("Add account", onDismiss = { adding = false }) {
+            ChromiumTextField(name, { name = it }, "Account name")
+            ChromiumTextField(opening, { opening = it }, "Opening balance", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumButton("Save", { viewModel.addAccount(name, "cash", opening); name = ""; opening = ""; adding = false }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -139,16 +169,11 @@ fun BudgetsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val currency = state.prefs?.currency ?: "INR"
     var category by remember { mutableStateOf(Defaults.expenseCategories.first()) }
     var limit by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
     val statuses = FinanceMath.budgetStatuses(state.budgets, state.transactions, state.today.take(7), state.today)
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            ChromiumTextField(category, { category = it }, "Category")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(limit, { limit = it }, "Monthly limit", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Save budget", { viewModel.saveBudget(category, limit); limit = "" }, Modifier.fillMaxWidth())
-        }
-        if (statuses.isEmpty()) item { ChromiumEmptyState("No budgets this month", "Set a category limit to see daily safe allowance.") }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("Budgets", "Monthly limits and daily safe allowance.", "Set", { adding = true }) }
+        if (statuses.isEmpty()) item { ChromiumEmptyState("No budgets this month", "Set a category limit to see daily safe allowance.", "Set budget") { adding = true } }
         items(statuses, key = { it.budget.id }) { status ->
             ChromiumCard {
                 Text(status.budget.category, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
@@ -157,6 +182,13 @@ fun BudgetsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 ChromiumProgressIndicator((status.utilizationPercent / 100.0).toFloat())
                 ChromiumButton("Delete", { viewModel.deleteBudget(status.budget.id) }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (adding) {
+        ChromiumDialog("Set budget", onDismiss = { adding = false }) {
+            ChromiumTextField(category, { category = it }, "Category")
+            ChromiumTextField(limit, { limit = it }, "Monthly limit", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumButton("Save", { viewModel.saveBudget(category, limit); limit = ""; adding = false }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -366,24 +398,38 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val currency = state.prefs?.currency ?: "INR"
     var name by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<String?>(null) }
     var contributeId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            ChromiumTextField(name, { name = it }, "Goal name")
-            Spacer(Modifier.height(8.dp))
-            ChromiumTextField(target, { target = it }, "Target", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add savings goal", { viewModel.addSavings(name, target); name = ""; target = "" }, Modifier.fillMaxWidth())
-        }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("Savings", "Goals, progress, and contributions.", "Add", { adding = true }) }
+        if (state.savings.isEmpty()) item { ChromiumEmptyState("No savings goals", "Create a goal, then add contributions.", "Add", { adding = true }) }
         items(state.savings, key = { it.id }) { goal ->
+            val history = state.contributions.filter { it.goalId == goal.id }
             ChromiumCard {
                 Text(goal.name, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${Money.format(goal.currentSavedMinor, currency)} of ${Money.format(goal.targetAmountMinor, currency)}", color = colors.textSecondary)
+                Text("${Money.format(goal.currentSavedMinor, currency)} of ${Money.format(goal.targetAmountMinor, currency)} · ${FinanceMath.savingsProgress(goal)}%", color = colors.textSecondary)
                 ChromiumProgressIndicator(FinanceMath.savingsProgress(goal).toFloat() / 100f)
-                ChromiumButton("Contribute", { contributeId = goal.id }, Modifier.fillMaxWidth())
+                history.take(4).forEach { Text("${it.date} · ${Money.format(it.amountMinor, currency)}", color = colors.textMuted, fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChromiumButton("Contribute", { contributeId = goal.id }, Modifier.weight(1f))
+                    ChromiumButton("Edit", { editingId = goal.id; name = goal.name; target = (goal.targetAmountMinor / 100.0).toString() }, Modifier.weight(1f), filled = false)
+                }
                 ChromiumButton("Delete", { viewModel.deleteSavings(goal.id) }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (adding || editingId != null) {
+        ChromiumDialog(if (editingId == null) "Add savings goal" else "Edit savings goal", onDismiss = { adding = false; editingId = null }) {
+            ChromiumTextField(name, { name = it }, "Goal name")
+            ChromiumTextField(target, { target = it }, "Target", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumButton("Save", {
+                val existing = state.savings.find { it.id == editingId }
+                if (existing != null) viewModel.saveSavings(existing.copy(name = name, targetAmountMinor = Money.parseToMinor(target)))
+                else viewModel.addSavings(name, target)
+                name = ""; target = ""; adding = false; editingId = null
+            }, Modifier.fillMaxWidth())
         }
     }
     if (contributeId != null) {
@@ -404,7 +450,8 @@ fun AnalyticsScreen(state: LifeOsUiState) {
     val currency = state.prefs?.currency ?: "INR"
     val totals = FinanceMath.categoryTotals(state.transactions, state.today.take(7))
     val max = totals.maxOfOrNull { it.second } ?: 1L
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("Analytics", "This month’s spending by category.") }
         if (totals.isEmpty()) item { ChromiumEmptyState("No spending this month", "Add expenses to see category totals.") }
         items(totals) { (category, amount) ->
             ChromiumCard {
@@ -421,7 +468,8 @@ fun SimulatorScreen(state: LifeOsUiState) {
     val colors = LocalChromium.current
     val currency = state.prefs?.currency ?: "INR"
     var extra by remember { mutableStateOf("1000") }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { ChromiumPageHeader("What-if", "See how an extra monthly payment changes payoff.") }
         item {
             ChromiumTextField(extra, { extra = it }, "Extra monthly payment")
             Text("Scenarios are calculated live and are not saved.", color = colors.textMuted, fontSize = 12.sp)

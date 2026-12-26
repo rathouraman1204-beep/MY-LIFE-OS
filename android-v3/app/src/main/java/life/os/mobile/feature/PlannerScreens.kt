@@ -48,6 +48,7 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var end by remember { mutableStateOf("") }
     var recurrence by remember { mutableStateOf("none") }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
+    var adding by remember { mutableStateOf(false) }
     val dayTasks = state.tasks.filter { it.date == selected }
     val windowStart = PlannerMath.addDays(selected, -1)
     val windowEnd = PlannerMath.addDays(selected, 1)
@@ -58,6 +59,7 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     )
     val conflictIds = conflicts.flatMap { listOf(it.first, it.second) }.toSet()
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Planner", "Tasks and timed blocks, including overnight shifts.", "Add") { adding = true } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChromiumButton("Prev", { selected = PlannerMath.addDays(selected, -1) }, Modifier.weight(1f), filled = false)
@@ -65,27 +67,10 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 ChromiumButton("Next", { selected = PlannerMath.addDays(selected, 1) }, Modifier.weight(1f), filled = false)
             }
         }
-        item {
-            ChromiumTextField(title, { title = it }, "Task or block title")
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChromiumTextField(start, { start = it }, "Start HH:mm", Modifier.weight(1f))
-                ChromiumTextField(end, { end = it }, "End HH:mm", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("none", "daily", "weekly").forEach { ChromiumButton(it, { recurrence = it }, Modifier.weight(1f), filled = recurrence == it) }
-            }
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add block", {
-                viewModel.addTask(title, selected, start.ifBlank { null }, end.ifBlank { null }, recurrence)
-                title = ""; start = ""; end = ""
-            }, Modifier.fillMaxWidth())
-        }
         if (conflicts.isNotEmpty()) item {
             ChromiumStatusIndicator("${conflicts.size} overlapping block pair(s), including overnight shifts", "warn")
         }
-        if (dayTasks.isEmpty()) item { ChromiumEmptyState("No tasks on this day", "Add a task or a timed block. Overnight 22:30 → 06:00 is stored as crossing midnight.") }
+        if (dayTasks.isEmpty()) item { ChromiumEmptyState("No tasks on this day", "Add a task or a timed block. Overnight 22:30 → 06:00 is stored as crossing midnight.", "Add") { adding = true } }
         items(dayTasks, key = { it.id }) { task ->
             ChromiumCard(onClick = { editing = task }) {
                 ChromiumTaskRow(task.title, task.status == "done", { viewModel.toggleTask(task) }, listOfNotNull(task.startTime, task.endTime, if (task.crossesMidnight) "+1d" else null, task.recurrence).joinToString(" · "))
@@ -93,11 +78,35 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             }
         }
     }
+    if (adding) {
+        ChromiumDialog("Add block", onDismiss = { adding = false }) {
+            ChromiumTextField(title, { title = it }, "Task or block title")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChromiumTextField(start, { start = it }, "Start HH:mm", Modifier.weight(1f))
+                ChromiumTextField(end, { end = it }, "End HH:mm", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("none", "daily", "weekly").forEach { ChromiumButton(it, { recurrence = it }, Modifier.weight(1f), filled = recurrence == it) }
+            }
+            ChromiumButton("Save", {
+                viewModel.addTask(title, selected, start.ifBlank { null }, end.ifBlank { null }, recurrence)
+                title = ""; start = ""; end = ""; adding = false
+            }, Modifier.fillMaxWidth())
+        }
+    }
     editing?.let { task ->
         var editTitle by remember(task.id) { mutableStateOf(task.title) }
+        var editStart by remember(task.id) { mutableStateOf(task.startTime.orEmpty()) }
+        var editEnd by remember(task.id) { mutableStateOf(task.endTime.orEmpty()) }
         ChromiumDialog("Edit task", onDismiss = { editing = null }) {
             ChromiumTextField(editTitle, { editTitle = it }, "Title")
-            ChromiumButton("Save", { viewModel.saveTask(task.copy(title = editTitle)); editing = null }, Modifier.fillMaxWidth())
+            ChromiumTextField(editStart, { editStart = it }, "Start HH:mm")
+            ChromiumTextField(editEnd, { editEnd = it }, "End HH:mm")
+            ChromiumButton("Save", {
+                val crosses = editStart.isNotBlank() && editEnd.isNotBlank() && PlannerMath.timeToMinutes(editEnd) <= PlannerMath.timeToMinutes(editStart)
+                viewModel.saveTask(task.copy(title = editTitle, startTime = editStart.ifBlank { null }, endTime = editEnd.ifBlank { null }, crossesMidnight = crosses))
+                editing = null
+            }, Modifier.fillMaxWidth())
             ChromiumButton("Delete", { viewModel.deleteTask(task.id); editing = null }, Modifier.fillMaxWidth(), filled = false)
         }
     }
@@ -107,10 +116,14 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val colors = LocalChromium.current
     var month by remember { mutableStateOf(YearMonth.parse(state.today.take(7))) }
+    var selected by remember { mutableStateOf(state.today) }
     val first = month.atDay(1)
     val blanks = (first.dayOfWeek.value + 6) % 7
     val days = month.lengthOfMonth()
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val dayTasks = state.tasks.filter { it.date == selected }
+    val dueLoans = state.loans.filter { selected.endsWith("-%02d".format(it.paymentDay)) || selected.takeLast(2) == "%02d".format(it.paymentDay) }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Calendar", "Tasks, EMI due days, and goals for the selected date.") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChromiumButton("Prev", { month = month.minusMonths(1) }, Modifier.weight(1f), filled = false)
@@ -125,8 +138,8 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     if (dayNum in 1..days) {
                         val iso = month.atDay(dayNum).toString()
                         val count = state.tasks.count { it.date == iso }
-                        ChromiumCard(Modifier.weight(1f)) {
-                            Text("$dayNum", color = if (iso == state.today) colors.accent else colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                        ChromiumCard(Modifier.weight(1f), onClick = { selected = iso }) {
+                            Text("$dayNum", color = if (iso == selected) colors.accent else colors.textPrimary, fontWeight = FontWeight.SemiBold)
                             Text("$count", color = colors.textMuted, fontSize = 11.sp)
                         }
                     } else {
@@ -134,6 +147,15 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     }
                 }
                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        item {
+            ChromiumCard {
+                Text(selected, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                if (dayTasks.isEmpty()) Text("No tasks on this day.", color = colors.textMuted)
+                dayTasks.forEach { Text("${it.startTime ?: "Anytime"} · ${it.title}", color = colors.textSecondary) }
+                dueLoans.forEach { Text("EMI due · ${it.name}", color = colors.warning) }
+                state.goals.filter { it.targetDate == selected }.forEach { Text("Goal · ${it.title}", color = colors.accent) }
             }
         }
     }
@@ -150,9 +172,9 @@ fun ReviewScreen(state: LifeOsUiState, weekly: Boolean) {
     val study = state.studySessions.filter { it.startedAt.take(10) in start..end }.sumOf { it.durationMinutes }
     val habits = state.habitLogs.count { it.date in start..end && it.status == "completed" }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader(if (weekly) "Weekly review" else "Monthly review", if (weekly) "Week $start to $end" else "Month ${state.today.take(7)}") }
         item {
             ChromiumCard {
-                Text(if (weekly) "Week $start to $end" else "Month ${state.today.take(7)}", color = colors.accent, fontWeight = FontWeight.Bold)
                 Text("Computed from local records. Nothing is invented.", color = colors.textMuted, fontSize = 12.sp)
             }
         }
@@ -171,6 +193,7 @@ fun InsightsScreen(state: LifeOsUiState) {
     val open = state.tasks.count { it.date == state.today && it.status != "done" }
     val study = state.studySessions.filter { it.startedAt.startsWith(state.today) }.sumOf { it.durationMinutes }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Insights", "Rule-based notes from stored records only.") }
         item { ChromiumCard { Text("Today's open tasks", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("$open open tasks on ${state.today}", color = colors.textSecondary); Text("Basis: local planner records", color = colors.textMuted, fontSize = 12.sp) } }
         item { ChromiumCard { Text("Month cash flow", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("Surplus ${Money.format(flow.surplusMinor, currency)}", color = colors.textSecondary); Text("Basis: income minus expenses, transfers excluded", color = colors.textMuted, fontSize = 12.sp) } }
         item { ChromiumCard { Text("Study target", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("$study of ${state.prefs?.dailyStudyTargetMinutes ?: 0} minutes today", color = colors.textSecondary); Text("Basis: study session log", color = colors.textMuted, fontSize = 12.sp) } }

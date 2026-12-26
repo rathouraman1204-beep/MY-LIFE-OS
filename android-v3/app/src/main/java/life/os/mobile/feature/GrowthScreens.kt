@@ -44,14 +44,11 @@ import life.os.mobile.core.designsystem.LocalChromium
 fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val colors = LocalChromium.current
     var editingId by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            ChromiumTextField(name, { name = it }, "New habit")
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add habit", { viewModel.addHabit(name); name = "" }, Modifier.fillMaxWidth())
-        }
-        if (state.habits.isEmpty()) item { ChromiumEmptyState("No habits yet", "Tap + to add a habit.") }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Habits", "Streaks, rest days, and a 14-day history.", "Add") { adding = true } }
+        if (state.habits.isEmpty()) item { ChromiumEmptyState("No habits yet", "Add a habit to start a streak.", "Add") { adding = true } }
         items(state.habits, key = { it.id }) { habit ->
             val stats = HabitMath.compute(habit.id, habit.frequency, habit.targetDaysPerWeek, 0, HabitMath.logsFor(habit.id, state.habitLogs.map { Triple(it.habitId, it.date, it.status) }), state.today)
             val done = stats.todayStatus == "completed"
@@ -82,6 +79,12 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             }
         }
     }
+    if (adding) {
+        ChromiumDialog("Add habit", onDismiss = { adding = false }) {
+            ChromiumTextField(name, { name = it }, "Name")
+            ChromiumButton("Save", { viewModel.addHabit(name); name = ""; adding = false }, Modifier.fillMaxWidth())
+        }
+    }
     val editing = state.allHabits.find { it.id == editingId }
     if (editing != null) {
         ChromiumDialog("Edit habit", onDismiss = { editingId = null }) {
@@ -99,12 +102,19 @@ fun JournalScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var query by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     val rows = state.journal.filter { query.isBlank() || it.content.contains(query, true) || (it.title?.contains(query, true) == true) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val exportPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        context.contentResolver.openOutputStream(uri)?.use { it.write(viewModel.journalMarkdown().toByteArray()) }
+    }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Journal", "Private notes with mood, tags, and markdown export.")
         ChromiumTextField(query, { query = it }, "Search journal")
         ChromiumTextField(note, { note = it }, "Quick note", singleLine = false)
         ChromiumTextField(mood, { mood = it }, "Mood")
         ChromiumTextField(tags, { tags = it }, "Tags, comma separated")
         ChromiumButton("Save note", { viewModel.addJournal(note, mood.ifBlank { null }, tags); note = ""; mood = ""; tags = "" }, Modifier.fillMaxWidth())
+        ChromiumButton("Export markdown", { exportPicker.launch("life-os-journal.md") }, Modifier.fillMaxWidth(), filled = false)
         rows.forEach { entry ->
             ChromiumCard(onClick = { editingId = entry.id; note = entry.content }) {
                 Text(entry.date, color = LocalChromium.current.textMuted, fontSize = 12.sp)
@@ -128,9 +138,11 @@ fun WorkScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val today = state.workDays.find { it.id == state.today }
     var pay by remember { mutableStateOf(state.workSettings?.payRuleJson.orEmpty()) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Work", "Mark attendance and keep a simple pay rule.")
         ChromiumCard {
             Text("Today", color = LocalChromium.current.textMuted)
             Text(today?.status ?: "Not marked", color = LocalChromium.current.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("${state.workDays.count { it.status == "present" || it.status == "worked" }} present days recorded", color = LocalChromium.current.textSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChromiumButton("Present", { viewModel.markWork("present") }, Modifier.weight(1f))
@@ -163,6 +175,7 @@ fun FocusScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val minutes = (elapsed / 60000).toInt()
     val seconds = ((elapsed / 1000) % 60).toInt()
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Focus", "Local timer and recent study sessions.")
         ChromiumCard {
             Text("Focus timer", color = LocalChromium.current.textMuted)
             Text("%02d:%02d".format(minutes, seconds), color = LocalChromium.current.textPrimary, fontSize = 42.sp, fontWeight = FontWeight.Bold)
@@ -195,11 +208,7 @@ fun LearningScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var topic by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-        item {
-            ChromiumTextField(name, { name = it }, "New subject")
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add subject", { viewModel.addSubject(name); name = "" }, Modifier.fillMaxWidth())
-        }
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Learning", "Subjects and topics from the local library.", "Add") { name = ""; editingId = "new" } }
         if (state.subjects.isEmpty()) item { ChromiumEmptyState("No subjects yet", "Add a subject or import a LIFE OS backup.") }
         items(state.subjects, key = { it.id }) { subject ->
             ChromiumCard {
@@ -211,6 +220,12 @@ fun LearningScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 ChromiumButton("Add topic", { viewModel.addLearningNode(subject.id, topic); topic = "" }, Modifier.fillMaxWidth(), filled = false)
                 ChromiumButton("Edit subject", { editingId = subject.id; name = subject.name }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (editingId == "new") {
+        ChromiumDialog("Add subject", onDismiss = { editingId = null }) {
+            ChromiumTextField(name, { name = it }, "Name")
+            ChromiumButton("Save", { viewModel.addSubject(name); name = ""; editingId = null }, Modifier.fillMaxWidth())
         }
     }
     val editing = state.subjects.find { it.id == editingId }
@@ -228,11 +243,7 @@ fun GoalsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf("0") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            ChromiumTextField(title, { title = it }, "New goal")
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add goal", { viewModel.addGoal(title); title = "" }, Modifier.fillMaxWidth())
-        }
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Goals", "Active goals and progress.", "Add") { title = ""; editingId = "new" } }
         if (state.goals.isEmpty()) item { ChromiumEmptyState("No goals yet", "Add a goal or import a backup.") }
         items(state.goals, key = { it.id }) { goal ->
             ChromiumCard {
@@ -241,6 +252,12 @@ fun GoalsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 ChromiumButton("Edit", { editingId = goal.id; title = goal.title; progress = goal.progressPercent.toString() }, Modifier.fillMaxWidth(), filled = false)
                 ChromiumButton("Delete", { viewModel.deleteGoal(goal.id) }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (editingId == "new") {
+        ChromiumDialog("Add goal", onDismiss = { editingId = null }) {
+            ChromiumTextField(title, { title = it }, "Title")
+            ChromiumButton("Save", { viewModel.addGoal(title); title = ""; editingId = null }, Modifier.fillMaxWidth())
         }
     }
     val editing = state.goals.find { it.id == editingId }
@@ -263,11 +280,7 @@ fun ProjectsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var stage by remember { mutableStateOf("idea") }
     var github by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            ChromiumTextField(title, { title = it }, "New project")
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add project", { viewModel.addProject(title); title = "" }, Modifier.fillMaxWidth())
-        }
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Projects", "Stages and GitHub links.", "Add") { title = ""; editingId = "new" } }
         items(state.projects, key = { it.id }) { project ->
             ChromiumCard {
                 Text(project.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
@@ -280,6 +293,12 @@ fun ProjectsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     github = project.githubUrl.orEmpty()
                 }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (editingId == "new") {
+        ChromiumDialog("Add project", onDismiss = { editingId = null }) {
+            ChromiumTextField(title, { title = it }, "Title")
+            ChromiumButton("Save", { viewModel.addProject(title); title = ""; editingId = null }, Modifier.fillMaxWidth())
         }
     }
     val editing = state.projects.find { it.id == editingId }
@@ -302,17 +321,19 @@ fun CodingScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf("0") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            ChromiumTextField(title, { title = it }, "New coding item")
-            Spacer(Modifier.height(8.dp))
-            ChromiumButton("Add item", { viewModel.addCoding(title); title = "" }, Modifier.fillMaxWidth())
-        }
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Coding", "Courses and practice progress.", "Add") { title = ""; editingId = "new" } }
         items(state.coding, key = { it.id }) { item ->
             ChromiumCard {
                 Text(item.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text("${item.kind} · ${item.progressPercent}%", color = LocalChromium.current.textSecondary)
                 ChromiumButton("Edit", { editingId = item.id; title = item.title; progress = item.progressPercent.toString() }, Modifier.fillMaxWidth(), filled = false)
             }
+        }
+    }
+    if (editingId == "new") {
+        ChromiumDialog("Add coding item", onDismiss = { editingId = null }) {
+            ChromiumTextField(title, { title = it }, "Title")
+            ChromiumButton("Save", { viewModel.addCoding(title); title = ""; editingId = null }, Modifier.fillMaxWidth())
         }
     }
     val editing = state.coding.find { it.id == editingId }
