@@ -184,6 +184,9 @@ fun SearchScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) 
             snap.subjects.filter { it.name.lowercase().contains(q) }.forEach { add(SearchHit("Subject", it.name, Routes.Learning)) }
             snap.projects.filter { it.title.lowercase().contains(q) }.forEach { add(SearchHit("Project", it.title, Routes.Projects)) }
             snap.coding.filter { it.title.lowercase().contains(q) }.forEach { add(SearchHit("Coding", it.title, Routes.Coding)) }
+            snap.accounts.filter { it.name.lowercase().contains(q) }.forEach { add(SearchHit("Account", it.name, Routes.Accounts)) }
+            state.loans.filter { it.name.lowercase().contains(q) || it.lender.orEmpty().lowercase().contains(q) }.forEach { add(SearchHit("EMI", it.name, Routes.Emi)) }
+            state.savings.filter { it.name.lowercase().contains(q) }.forEach { add(SearchHit("Savings", it.name, Routes.Savings)) }
             DrawerItems.filter { it.label.lowercase().contains(q) }.forEach { add(SearchHit("Feature", it.label, it.route)) }
         }
     }
@@ -231,8 +234,16 @@ fun MoneyHubScreen(state: LifeOsUiState, go: (String) -> Unit) {
                 "Savings" to Routes.Savings,
                 "Analytics" to Routes.Analytics,
                 "What-if" to Routes.Simulator,
-            ).forEach { (label, route) ->
-                ChromiumButton(label, { go(route) }, Modifier.fillMaxWidth().padding(bottom = 8.dp), filled = false)
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                    row.forEach { (label, route) ->
+                        ChromiumCard(Modifier.weight(1f), onClick = { go(route) }) {
+                            Text(label, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                            Text("Open", color = colors.textMuted, fontSize = 12.sp)
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
         if (state.transactions.isEmpty()) item { ChromiumEmptyState("No transactions yet", "Tap + to add an expense or income.") }

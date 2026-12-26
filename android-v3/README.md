@@ -20,8 +20,8 @@ This is the native Kotlin / Jetpack Compose rebuild. It sits beside the current 
 
 ## Not finished yet
 
-- Phone QA of `3.0.0-dev.5`
-- Voice expense, Dexie migration, cloud sync, and V2 Android services
+- Phone QA of `3.0.0-dev.6`
+- Dexie migration, cloud sync, and V2 Android services
 - Full V2 field parity
 - In-place Dexie/IndexedDB migration from the WebView origin
 - Supabase auth and cloud sync

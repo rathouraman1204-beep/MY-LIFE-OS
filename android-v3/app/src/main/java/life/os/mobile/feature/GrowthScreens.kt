@@ -87,9 +87,15 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     }
     val editing = state.allHabits.find { it.id == editingId }
     if (editing != null) {
+        var frequency by remember(editing.id) { mutableStateOf(editing.frequency) }
         ChromiumDialog("Edit habit", onDismiss = { editingId = null }) {
             ChromiumTextField(name, { name = it }, "Name")
-            ChromiumButton("Save", { viewModel.saveHabit(editing.copy(name = name)); editingId = null }, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("daily", "weekly").forEach { value ->
+                    ChromiumButton(value, { frequency = value }, Modifier.weight(1f), filled = frequency == value)
+                }
+            }
+            ChromiumButton("Save", { viewModel.saveHabit(editing.copy(name = name, frequency = frequency)); editingId = null }, Modifier.fillMaxWidth())
         }
     }
 }

@@ -65,13 +65,20 @@ fun HonestServiceScreen(title: String, detail: String) {
 
 @Composable
 fun NotificationsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChromiumCard {
             Text("Notifications", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            Text("This only stores the preference. V3 does not schedule Android reminders yet.", color = LocalChromium.current.textSecondary)
+            Text("When this is on, LIFE OS V3 can remind you about today’s open tasks. Android may ask for notification permission.", color = LocalChromium.current.textSecondary)
             ChromiumButton(
                 if (state.prefs?.notificationsEnabled == true) "Notifications on" else "Notifications off",
-                { viewModel.setNotifications(state.prefs?.notificationsEnabled != true) },
+                {
+                    val turningOn = state.prefs?.notificationsEnabled != true
+                    if (turningOn && android.os.Build.VERSION.SDK_INT >= 33) {
+                        permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    viewModel.setNotifications(turningOn)
+                },
                 Modifier.fillMaxWidth(),
             )
         }

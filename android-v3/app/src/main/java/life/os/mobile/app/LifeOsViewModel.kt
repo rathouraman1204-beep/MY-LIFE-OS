@@ -214,6 +214,7 @@ class LifeOsViewModel @Inject constructor(
             runCatching {
                 repository.initialize()
                 OutboxWorker.enqueue(context)
+                life.os.mobile.core.work.ReminderWorker.enqueue(context)
             }.onFailure { bootError.value = it.message ?: "Could not open local database." }
         }
     }
@@ -232,7 +233,16 @@ class LifeOsViewModel @Inject constructor(
 
     fun addTask(title: String, date: String? = null, start: String? = null, end: String? = null, recurrence: String = "none") = viewModelScope.launch {
         val day = date ?: state.value.today.ifBlank { LifeOsTime.todayIso("Asia/Kolkata") }
-        if (title.isNotBlank()) repository.addTask(title, day, startTime = start, endTime = end, recurrence = recurrence)
+        if (title.isBlank()) return@launch
+        repository.addTask(title, day, startTime = start, endTime = end, recurrence = recurrence)
+        val copies = when (recurrence) {
+            "daily" -> (1..13).map { life.os.mobile.core.common.PlannerMath.addDays(day, it.toLong()) }
+            "weekly" -> (1..8).map { life.os.mobile.core.common.PlannerMath.addDays(day, it * 7L) }
+            else -> emptyList()
+        }
+        copies.forEach { next ->
+            repository.addTask(title, next, startTime = start, endTime = end, recurrence = recurrence)
+        }
     }
 
     fun saveTask(task: TaskEntity) = viewModelScope.launch { repository.saveTask(task) }
@@ -314,6 +324,12 @@ class LifeOsViewModel @Inject constructor(
         val currency = state.value.prefs?.currency ?: "INR"
         val draft = ExpenseText.read(text, currency) ?: return@launch
         addMoneyNow("expense", draft.amount, draft.category, draft.note.ifBlank { "Expense" })
+    }
+
+    fun previewSpokenExpense(text: String): String? {
+        val currency = state.value.prefs?.currency ?: "INR"
+        val draft = ExpenseText.read(text, currency) ?: return null
+        return "${draft.amount} · ${draft.category} · ${draft.note.ifBlank { "Expense" }}"
     }
 
     private suspend fun addMoneyNow(type: String, amount: String, category: String, description: String) {

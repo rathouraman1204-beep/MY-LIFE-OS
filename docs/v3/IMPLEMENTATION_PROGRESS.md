@@ -22,7 +22,7 @@ The current hybrid app in `android/` and `src/` is unchanged.
 
 ## What was built in this batch
 
-Native project: `android-v3/` · `3.0.0-dev.5` · versionCode `5` · `life.os.mobile.v3`
+Native project: `android-v3/` · `3.0.0-dev.6` · versionCode `6` · `life.os.mobile.v3`
 
 Foundation:
 
@@ -44,13 +44,13 @@ UI:
 
 Native ports with local persistence:
 
-- Transactions: add, edit, delete, type filters, search, transfers, CSV import/export, duplicate `importHash` skip
+- Transactions: add, edit, delete, type filters, search, transfers, CSV import/export, duplicate `importHash` skip, spoken expense with confirm-before-save, date/notes/essentiality edit
 - Accounts with live balances; transfers excluded from income and expense
 - Budgets with daily safe allowance
 - EMI create, edit, record installment, delete; outstanding principal, remaining payable, next EMI interest/principal split, completion month, payment history, estimated EMI, and extra-repayment calculator. Outstanding principal is still omitted when principal, rate, or tenure is missing
-- Savings goals, edit, contributions, and contribution history
+- Savings goals, edit including monthly target and date, contributions, and contribution history
 - Category analytics and what-if extra repayment when principal, rate, and tenure exist
-- Planner blocks with overnight `22:30 → 06:00` handling and overlap warnings
+- Planner blocks with overnight `22:30 → 06:00` handling and overlap warnings. Daily and weekly recurrence now creates the upcoming copies
 - Month calendar with selected-day tasks, EMI due days, and goal dates
 - Weekly and monthly reviews computed from local records
 - Rule-based insights with a stated data basis
@@ -64,11 +64,11 @@ Native ports with local persistence:
 Honest unfinished service screens:
 
 - Digital Protection and Phone services say the V2 Java services are not reconnected
-- Notifications stores a preference only and does not schedule Android reminders
+- Notifications can post a local reminder for today’s open tasks. This is not the V2 reminder service
 - Cloud sync still reports not connected
 
 Debug APK after this build: `android-v3/out/LIFE-OS-V3-debug.apk`  
-Package `life.os.mobile.v3` · `3.0.0-dev.5` · 18,729,613 bytes
+Package `life.os.mobile.v3` · `3.0.0-dev.6` · 18,746,049 bytes
 
 ---
 
@@ -81,8 +81,8 @@ Package `life.os.mobile.v3` · `3.0.0-dev.5` · 18,729,613 bytes
 | Hybrid `android/` and `src/` | unchanged |
 | `./gradlew assembleDebug testDebugUnitTest` | BUILD SUCCESSFUL |
 | Unit tests | 8 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `CsvLedgerTest`, `HabitMathTest`, `PlannerMathTest` (2) |
-| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.5` |
-| Phone UI after `3.0.0-dev.5` | **Not re-tested on device in this pass** |
+| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.6` |
+| Phone UI after `3.0.0-dev.6` | **Not re-tested on device in this pass** |
 | `adb devices` on the build machine | daemon started; no attached phone |
 | Device install | **Reported by phone QA on 2026-12-25:** `LIFE-OS-V3-debug.apk` installed on device |
 | Real V2 JSON backup import on device | **Reported by phone QA on 2026-12-25:** a real V2 JSON backup imported. Transactions, EMI records, and amounts imported and rendered properly |
@@ -95,10 +95,9 @@ Package `life.os.mobile.v3` · `3.0.0-dev.5` · 18,729,613 bytes
 
 - Full phone tap-through of every current screen
 - Count checks after the real V2 JSON backup import, beyond the reported transactions, EMI records, and amounts
-- Voice expense capture
 - Full V2 field parity on every editor
 - Remaining visual detail after this UI pass
-- Recurrence expansion beyond storing the rule
+- Spoken expense was added with confirm-before-save. It was not tested on a phone in this pass
 - In-place Dexie/IndexedDB extraction from `life_os_db` and `life_os_db_v2`
 - Import of localStorage, timer state, outbox, and Android SharedPreferences
 - Supabase auth and live cloud sync

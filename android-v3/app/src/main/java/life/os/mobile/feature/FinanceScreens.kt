@@ -54,6 +54,13 @@ fun TransactionsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var category by remember { mutableStateOf("General") }
     var type by remember { mutableStateOf("expense") }
     var toAccount by remember { mutableStateOf(state.accounts.getOrNull(1)?.id.orEmpty()) }
+    var spoken by remember { mutableStateOf("") }
+    var spokenPreview by remember { mutableStateOf<String?>(null) }
+    val speech = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        spoken = text
+        spokenPreview = viewModel.previewSpokenExpense(text)
+    }
     val exportPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         context.contentResolver.openOutputStream(uri)?.use { it.write(viewModel.exportTransactionsCsv().toByteArray()) }
@@ -82,6 +89,15 @@ fun TransactionsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 ChromiumButton("Import CSV", { importPicker.launch("text/*") }, Modifier.weight(1f), filled = false)
                 ChromiumButton("Export CSV", { exportPicker.launch("life-os-transactions.csv") }, Modifier.weight(1f), filled = false)
             }
+        }
+        item {
+            ChromiumButton("Speak expense", {
+                val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say an expense, for example 120 lunch")
+                }
+                speech.launch(intent)
+            }, Modifier.fillMaxWidth(), filled = false)
         }
         state.importMessage?.let { item { Text(it, color = colors.accent, fontSize = 12.sp) } }
         if (rows.isEmpty()) item { ChromiumEmptyState("No transactions", "Add a record or import CSV / a LIFE OS backup.", "Add") { adding = true } }
@@ -119,15 +135,51 @@ fun TransactionsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         var editAmount by remember(tx.id) { mutableStateOf((tx.amountMinor / 100.0).toString()) }
         var editDescription by remember(tx.id) { mutableStateOf(tx.description) }
         var editCategory by remember(tx.id) { mutableStateOf(tx.category) }
+        var editDate by remember(tx.id) { mutableStateOf(tx.date) }
+        var editNotes by remember(tx.id) { mutableStateOf(tx.notes.orEmpty()) }
+        var editEssential by remember(tx.id) { mutableStateOf(tx.essentiality ?: "discretionary") }
         ChromiumDialog("Edit transaction", onDismiss = { editing = null }) {
             ChromiumTextField(editDescription, { editDescription = it }, "Description")
             ChromiumTextField(editAmount, { editAmount = it }, "Amount", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
             ChromiumTextField(editCategory, { editCategory = it }, "Category")
+            ChromiumTextField(editDate, { editDate = it }, "Date YYYY-MM-DD")
+            ChromiumTextField(editNotes, { editNotes = it }, "Notes", singleLine = false)
+            if (tx.type == "expense") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChromiumChip("Essential", editEssential == "essential", { editEssential = "essential" }, Modifier.weight(1f))
+                    ChromiumChip("Discretionary", editEssential == "discretionary", { editEssential = "discretionary" }, Modifier.weight(1f))
+                }
+            }
             ChromiumButton("Save", {
-                viewModel.saveTransaction(tx.copy(description = editDescription, amountMinor = Money.parseToMinor(editAmount), category = editCategory))
+                viewModel.saveTransaction(
+                    tx.copy(
+                        description = editDescription,
+                        amountMinor = Money.parseToMinor(editAmount),
+                        category = editCategory,
+                        date = editDate.ifBlank { tx.date },
+                        notes = editNotes.ifBlank { null },
+                        essentiality = if (tx.type == "expense") editEssential else tx.essentiality,
+                    ),
+                )
                 editing = null
             }, Modifier.fillMaxWidth())
             ChromiumButton("Delete", { viewModel.deleteTransaction(tx.id); editing = null }, Modifier.fillMaxWidth(), filled = false)
+        }
+    }
+    if (spoken.isNotBlank()) {
+        ChromiumDialog("Confirm spoken expense", onDismiss = { spoken = ""; spokenPreview = null }) {
+            Text(spoken, color = LocalChromium.current.textPrimary)
+            if (spokenPreview == null) {
+                Text("Could not read one clear amount. Edit the words or add the expense manually.", color = LocalChromium.current.warning)
+            } else {
+                Text(spokenPreview!!, color = LocalChromium.current.accent)
+                ChromiumButton("Save expense", {
+                    viewModel.captureExpenseText(spoken)
+                    spoken = ""
+                    spokenPreview = null
+                }, Modifier.fillMaxWidth())
+            }
+            ChromiumButton("Cancel", { spoken = ""; spokenPreview = null }, Modifier.fillMaxWidth(), filled = false)
         }
     }
 }
@@ -402,6 +454,8 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var contributeId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
+    var monthly by remember { mutableStateOf("") }
+    var targetDate by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item { ChromiumPageHeader("Savings", "Goals, progress, and contributions.", "Add", { adding = true }) }
         if (state.savings.isEmpty()) item { ChromiumEmptyState("No savings goals", "Create a goal, then add contributions.", "Add", { adding = true }) }
@@ -414,7 +468,13 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 history.take(4).forEach { Text("${it.date} · ${Money.format(it.amountMinor, currency)}", color = colors.textMuted, fontSize = 12.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChromiumButton("Contribute", { contributeId = goal.id }, Modifier.weight(1f))
-                    ChromiumButton("Edit", { editingId = goal.id; name = goal.name; target = (goal.targetAmountMinor / 100.0).toString() }, Modifier.weight(1f), filled = false)
+                    ChromiumButton("Edit", {
+                        editingId = goal.id
+                        name = goal.name
+                        target = (goal.targetAmountMinor / 100.0).toString()
+                        monthly = if (goal.monthlyTargetMinor > 0) (goal.monthlyTargetMinor / 100.0).toString() else ""
+                        targetDate = goal.targetDate
+                    }, Modifier.weight(1f), filled = false)
                 }
                 ChromiumButton("Delete", { viewModel.deleteSavings(goal.id) }, Modifier.fillMaxWidth(), filled = false)
             }
@@ -424,11 +484,23 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         ChromiumDialog(if (editingId == null) "Add savings goal" else "Edit savings goal", onDismiss = { adding = false; editingId = null }) {
             ChromiumTextField(name, { name = it }, "Goal name")
             ChromiumTextField(target, { target = it }, "Target", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumTextField(monthly, { monthly = it }, "Monthly target", keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            ChromiumTextField(targetDate, { targetDate = it }, "Target date YYYY-MM-DD")
             ChromiumButton("Save", {
                 val existing = state.savings.find { it.id == editingId }
-                if (existing != null) viewModel.saveSavings(existing.copy(name = name, targetAmountMinor = Money.parseToMinor(target)))
-                else viewModel.addSavings(name, target)
-                name = ""; target = ""; adding = false; editingId = null
+                if (existing != null) {
+                    viewModel.saveSavings(
+                        existing.copy(
+                            name = name,
+                            targetAmountMinor = Money.parseToMinor(target),
+                            monthlyTargetMinor = Money.parseToMinor(monthly),
+                            targetDate = targetDate,
+                        ),
+                    )
+                } else {
+                    viewModel.addSavings(name, target)
+                }
+                name = ""; target = ""; monthly = ""; targetDate = ""; adding = false; editingId = null
             }, Modifier.fillMaxWidth())
         }
     }
