@@ -286,6 +286,30 @@ class LifeOsRepository @Inject constructor(
         queue("savingsGoals", goalId, "upsert")
     }
 
+    suspend fun withdrawFromSavings(goalId: String, amountMinor: Long, date: String) {
+        val goal = db.financeExtra().getSaving(goalId) ?: return
+        if (amountMinor <= 0 || amountMinor > goal.currentSavedMinor) return
+        val accounts = db.accounts().all().filter { !it.isArchived }
+        val destination = goal.linkedAccountId ?: accounts.firstOrNull()?.id ?: return
+        val now = LifeOsTime.nowIso()
+        val transactionId = addTransaction(
+            type = "income",
+            amountMinor = amountMinor,
+            accountId = destination,
+            category = "Savings",
+            description = "Savings withdrawal · ${goal.name}",
+            date = date,
+            notes = "savings-withdraw:${goal.id}",
+            incomeSource = "other",
+            incomeStatus = "received",
+        )
+        val contribution = SavingsContributionEntity(newId(), goalId, -amountMinor, date, "Withdrawal", transactionId, false, now)
+        db.financeExtra().upsertContribution(contribution)
+        db.financeExtra().upsertSaving(goal.copy(currentSavedMinor = goal.currentSavedMinor - amountMinor, updatedAt = now))
+        queue("savingsContributions", contribution.id, "upsert")
+        queue("savingsGoals", goalId, "upsert")
+    }
+
     suspend fun recordSalary(
         amountMinor: Long,
         date: String,

@@ -25,7 +25,7 @@ fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
     val haze = remember { HazeState() }
     val density = LocalDensity.current
     val scale = state.device.textScale
-    ChromiumTheme(theme = prefs?.theme ?: "dark", visualStyle = prefs?.visualStyle ?: "dusk") {
+    ChromiumTheme(theme = if (prefs?.theme == "light") "light" else "dark", visualStyle = "classic") {
         CompositionLocalProvider(
             LocalHazeState provides haze,
             LocalChromiumMotion provides ChromiumMotion(

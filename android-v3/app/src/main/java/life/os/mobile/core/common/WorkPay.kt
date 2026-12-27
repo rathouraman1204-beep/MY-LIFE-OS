@@ -9,6 +9,7 @@ data class PayRule(
     val rateMinor: Long,
     val paidDaysInMonth: Int,
     val paidLeaveMinutes: Int,
+    val paymentDay: Int = 1,
 )
 
 object WorkPay {
@@ -21,6 +22,7 @@ object WorkPay {
                 rateMinor = json.optLong("rateMinor", 0),
                 paidDaysInMonth = json.optInt("paidDaysInMonth", 30).coerceAtLeast(1),
                 paidLeaveMinutes = json.optInt("paidLeaveMinutes", 480),
+                paymentDay = json.optInt("paymentDay", 1).coerceIn(1, 31),
             )
         }.getOrNull()?.takeIf { it.rateMinor > 0 }
     }
@@ -30,6 +32,7 @@ object WorkPay {
         .put("rateMinor", rule.rateMinor)
         .put("paidDaysInMonth", rule.paidDaysInMonth)
         .put("paidLeaveMinutes", rule.paidLeaveMinutes)
+        .put("paymentDay", rule.paymentDay.coerceIn(1, 31))
         .toString()
 
     fun workedMinutes(day: WorkDayEntity): Int? {

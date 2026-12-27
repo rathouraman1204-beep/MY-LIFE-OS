@@ -220,12 +220,12 @@ class LifeOsViewModel @Inject constructor(
     }
 
     fun completeOnboarding(name: String, style: String) = viewModelScope.launch {
-        val spec = LifeOsThemes.spec(style)
+        val mode = if (style == "light") "light" else "dark"
         repository.updatePreferences {
             it.copy(
                 profileName = name.ifBlank { "Explorer" },
-                visualStyle = style,
-                theme = if (spec.mode == "system") "system" else spec.mode,
+                visualStyle = "classic",
+                theme = mode,
                 onboardingCompleted = true,
             )
         }
@@ -284,6 +284,11 @@ class LifeOsViewModel @Inject constructor(
         if (goalId.isNotBlank() && minor > 0) repository.contributeToSavings(goalId, minor, state.value.today)
     }
 
+    fun withdrawSavings(goalId: String, amount: String) = viewModelScope.launch {
+        val minor = Money.parseToMinor(amount)
+        if (goalId.isNotBlank() && minor > 0) repository.withdrawFromSavings(goalId, minor, state.value.today)
+    }
+
     fun deleteSavings(id: String) = viewModelScope.launch { repository.deleteSavings(id) }
     fun saveSavings(goal: SavingsGoalEntity) = viewModelScope.launch { repository.saveSavings(goal) }
 
@@ -303,12 +308,13 @@ class LifeOsViewModel @Inject constructor(
         repository.saveWorkSettings(WorkSettingsEntity(payRuleJson = payRuleJson, annualPaidLeaveDays = state.value.workSettings?.annualPaidLeaveDays, updatedAt = LifeOsTime.nowIso()))
     }
 
-    fun savePayRule(basis: String, salary: String, paidDays: String) = viewModelScope.launch {
+    fun savePayRule(basis: String, salary: String, paidDays: String, paymentDay: String = "1") = viewModelScope.launch {
         val rule = life.os.mobile.core.common.PayRule(
             basis = basis.ifBlank { "monthly" },
             rateMinor = Money.parseToMinor(salary),
             paidDaysInMonth = paidDays.toIntOrNull()?.coerceAtLeast(1) ?: 30,
             paidLeaveMinutes = 480,
+            paymentDay = paymentDay.toIntOrNull()?.coerceIn(1, 31) ?: 1,
         )
         if (rule.rateMinor <= 0) return@launch
         repository.saveWorkSettings(

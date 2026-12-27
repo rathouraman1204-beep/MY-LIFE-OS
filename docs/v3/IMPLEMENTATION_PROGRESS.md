@@ -1,6 +1,6 @@
 # LIFE OS V3.0 — Implementation Progress
 
-**Updated:** 2026-12-27  
+**Updated:** 2026-12-27 evening IST  
 **Branch:** `development/lifeos-v3-native`  
 **Production branches:** untouched (`v3` and `origin/main` remain at `397dc5e`)
 
@@ -83,6 +83,7 @@ Package `life.os.mobile.v3` · `3.0.0-dev.7` · 19,124,781 bytes
 | Unit tests | 10 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `CsvLedgerTest`, `HabitMathTest`, `PlannerMathTest` (2), `WorkPayTest` (2) |
 | Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.7` |
 | Phone UI after `3.0.0-dev.7` | **Not re-tested on device in this pass** |
+| Product recovery pass | Light/dark only, calendar month/week/day, salary payment day, savings withdrawal. No new public APK was published because device/emulator QA is still unavailable |
 | EMI payment writes a linked expense | Implemented in repository. Not exercised on a phone in this pass |
 | Savings contribution writes one ledger entry and updates the goal | Implemented. Transfer when the goal has a different linked account; otherwise one savings expense |
 | Salary expected/received | Implemented as income transactions with `incomeSource = salary` |

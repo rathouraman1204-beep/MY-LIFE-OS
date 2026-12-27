@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
@@ -162,9 +163,12 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                     ChromiumTopAppBar(
                         title = titleForRoute(route, LifeOsTime.readableDate(state.today)),
                         navigation = {
-                            IconButton(onClick = { scope.launch { drawer.open() } }) {
-                                Icon(Icons.Outlined.Menu, contentDescription = "Open menu", tint = colors.textPrimary)
-                            }
+                        val root = route == RootTab.Today.route || route == RootTab.Money.route || route == RootTab.Jarvis.route
+                        IconButton(onClick = {
+                            if (root) scope.launch { drawer.open() } else nav.popBackStack()
+                        }) {
+                            Icon(if (root) Icons.Outlined.Menu else Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = if (root) "Open menu" else "Back", tint = colors.textPrimary)
+                        }
                         },
                         actions = {
                             IconButton(onClick = { go(Routes.Search) }) {

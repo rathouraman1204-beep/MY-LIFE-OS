@@ -1,6 +1,8 @@
 package life.os.mobile.feature
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -115,54 +118,108 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 @Composable
 fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val colors = LocalChromium.current
+    var mode by remember { mutableStateOf("month") }
     var month by remember { mutableStateOf(YearMonth.parse(state.today.take(7))) }
     var selected by remember { mutableStateOf(state.today) }
+    val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
+    val marked = life.os.mobile.core.common.CalendarEvents.datesWithEvents(
+        month, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor,
+    )
+    val events = life.os.mobile.core.common.CalendarEvents.eventsOn(
+        selected, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor,
+    )
     val first = month.atDay(1)
     val blanks = (first.dayOfWeek.value + 6) % 7
     val days = month.lengthOfMonth()
-    val dayTasks = state.tasks.filter { it.date == selected }
-    val dueLoans = state.loans.filter { it.paymentDay == selected.takeLast(2).toIntOrNull() && !FinanceMath.analyzeLoan(it).paidOff }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Calendar", "Tasks, EMI due days, and goals for the selected date.") }
+    val weekStart = java.time.LocalDate.parse(selected).minusDays(((java.time.LocalDate.parse(selected).dayOfWeek.value + 6) % 7).toLong())
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Calendar", "Month, week, and day views with salary, EMI, savings, and tasks.") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChromiumButton("Prev", { month = month.minusMonths(1) }, Modifier.weight(1f), filled = false)
-                ChromiumButton(month.toString(), {}, Modifier.weight(1f))
-                ChromiumButton("Next", { month = month.plusMonths(1) }, Modifier.weight(1f), filled = false)
+                listOf("month", "week", "day").forEach { value ->
+                    ChromiumButton(value.replaceFirstChar { it.uppercase() }, { mode = value }, Modifier.weight(1f), filled = mode == value)
+                }
             }
         }
-        items((0 until blanks + days).chunked(7)) { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                week.forEach { index ->
-                    val dayNum = index - blanks + 1
-                    if (dayNum in 1..days) {
-                        val iso = month.atDay(dayNum).toString()
-                        val count = state.tasks.count { it.date == iso }
-                        ChromiumCard(Modifier.weight(1f), onClick = { selected = iso }) {
-                            Text("$dayNum", color = if (iso == selected) colors.accent else colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("$count", color = colors.textMuted, fontSize = 11.sp)
-                        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChromiumButton("Prev", {
+                    if (mode == "month") {
+                        month = month.minusMonths(1)
+                        selected = month.atDay(1).toString()
                     } else {
-                        Spacer(Modifier.weight(1f))
+                        selected = PlannerMath.addDays(selected, if (mode == "week") -7 else -1)
+                        month = YearMonth.parse(selected.take(7))
+                    }
+                }, Modifier.weight(1f), filled = false)
+                ChromiumButton(if (mode == "month") month.toString() else selected, {
+                    selected = state.today
+                    month = YearMonth.parse(state.today.take(7))
+                }, Modifier.weight(1f))
+                ChromiumButton("Next", {
+                    if (mode == "month") {
+                        month = month.plusMonths(1)
+                        selected = month.atDay(1).toString()
+                    } else {
+                        selected = PlannerMath.addDays(selected, if (mode == "week") 7 else 1)
+                        month = YearMonth.parse(selected.take(7))
+                    }
+                }, Modifier.weight(1f), filled = false)
+            }
+        }
+        if (mode == "month") {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach {
+                        Text(it, color = colors.textMuted, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
-                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+            items((0 until blanks + days).chunked(7)) { week ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    week.forEach { index ->
+                        val dayNum = index - blanks + 1
+                        if (dayNum in 1..days) {
+                            val iso = month.atDay(dayNum).toString()
+                            Column(
+                                Modifier.weight(1f).clickable {
+                                    selected = iso
+                                    mode = "day"
+                                }.padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text("$dayNum", color = if (iso == selected || iso == state.today) colors.accent else colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(if (iso in marked) "•" else " ", color = colors.accent, fontSize = 14.sp)
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        if (mode == "week") {
+            items((0..6).toList()) { offset ->
+                val iso = weekStart.plusDays(offset.toLong()).toString()
+                val dayEvents = life.os.mobile.core.common.CalendarEvents.eventsOn(
+                    iso, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor,
+                )
+                ChromiumCard(onClick = { selected = iso; mode = "day" }) {
+                    Text(iso, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    if (dayEvents.isEmpty()) Text("No events", color = colors.textMuted, fontSize = 13.sp)
+                    dayEvents.take(3).forEach { Text(it.title, color = colors.textSecondary, fontSize = 13.sp) }
+                }
             }
         }
         item {
             ChromiumCard {
-                Text(selected, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                if (dayTasks.isEmpty()) Text("No tasks on this day.", color = colors.textMuted)
-                dayTasks.forEach { Text("${it.startTime ?: "Anytime"} · ${it.title}", color = colors.textSecondary) }
-                dueLoans.forEach { Text("EMI due · ${it.name}", color = colors.warning) }
-                state.transactions.filter { it.date == selected && it.incomeSource == "salary" }.forEach {
-                    Text("Salary · ${it.incomeStatus ?: "received"} · ${it.description}", color = colors.success)
+                Text(selected, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                if (events.isEmpty()) Text("No events on this date.", color = colors.textMuted, fontSize = 14.sp)
+                events.forEach { event ->
+                    Text(event.title, color = colors.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                    Text(event.detail, color = colors.textSecondary, fontSize = 13.sp)
                 }
-                state.loanPayments.filter { it.paymentDate == selected }.forEach { payment ->
-                    val loan = state.loans.find { it.id == payment.loanId }
-                    Text("EMI paid · ${loan?.name ?: "Loan"}", color = colors.success)
-                }
-                state.goals.filter { it.targetDate == selected }.forEach { Text("Goal · ${it.title}", color = colors.accent) }
             }
         }
     }

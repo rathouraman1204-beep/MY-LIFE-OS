@@ -453,6 +453,7 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var adding by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var contributeId by remember { mutableStateOf<String?>(null) }
+    var withdrawId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var monthly by remember { mutableStateOf("") }
     var targetDate by remember { mutableStateOf("") }
@@ -468,6 +469,7 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 history.take(4).forEach { Text("${it.date} · ${Money.format(it.amountMinor, currency)}", color = colors.textMuted, fontSize = 12.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChromiumButton("Contribute", { contributeId = goal.id }, Modifier.weight(1f))
+                    ChromiumButton("Withdraw", { withdrawId = goal.id }, Modifier.weight(1f), filled = false)
                     ChromiumButton("Edit", {
                         editingId = goal.id
                         name = goal.name
@@ -510,6 +512,16 @@ fun SavingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             ChromiumButton("Save contribution", {
                 viewModel.contributeSavings(contributeId!!, amount)
                 contributeId = null
+                amount = ""
+            }, Modifier.fillMaxWidth())
+        }
+    }
+    if (withdrawId != null) {
+        ChromiumDialog("Withdraw savings", onDismiss = { withdrawId = null }) {
+            ChromiumTextField(amount, { amount = it }, "Amount")
+            ChromiumButton("Withdraw", {
+                viewModel.withdrawSavings(withdrawId!!, amount)
+                withdrawId = null
                 amount = ""
             }, Modifier.fillMaxWidth())
         }

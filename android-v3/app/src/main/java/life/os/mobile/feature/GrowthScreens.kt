@@ -146,6 +146,7 @@ fun WorkScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
     var salary by remember { mutableStateOf(rule?.rateMinor?.let { (it / 100.0).toString() }.orEmpty()) }
     var paidDays by remember { mutableStateOf((rule?.paidDaysInMonth ?: 30).toString()) }
+    var paymentDay by remember { mutableStateOf((rule?.paymentDay ?: 1).toString()) }
     var received by remember { mutableStateOf("") }
     var expected by remember { mutableStateOf(rule?.rateMinor?.let { (it / 100.0).toString() }.orEmpty()) }
     val month = state.today.take(7)
@@ -175,7 +176,8 @@ fun WorkScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             Text("Pay rule", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
             ChromiumTextField(salary, { salary = it }, "Monthly salary")
             ChromiumTextField(paidDays, { paidDays = it }, "Paid days in month")
-            ChromiumButton("Save salary rule", { viewModel.savePayRule("monthly", salary, paidDays) }, Modifier.fillMaxWidth())
+            ChromiumTextField(paymentDay, { paymentDay = it }, "Salary payment day")
+            ChromiumButton("Save salary rule", { viewModel.savePayRule("monthly", salary, paidDays, paymentDay) }, Modifier.fillMaxWidth())
         }
         ChromiumCard {
             Text("Record salary", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)

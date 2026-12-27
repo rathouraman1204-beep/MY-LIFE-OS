@@ -41,11 +41,11 @@ data class ChromiumPalette(
 val LocalChromium = staticCompositionLocalOf { paletteFor("dusk", dark = true) }
 
 private val ChromiumTypography = Typography(
-    displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, letterSpacing = (-0.6).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, letterSpacing = (-0.2).sp),
+    displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
     titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
     bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
-    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.2.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 13.sp),
 )
 
 fun paletteFor(style: String, dark: Boolean): ChromiumPalette {
@@ -98,15 +98,12 @@ fun ChromiumTheme(
     visualStyle: String,
     content: @Composable () -> Unit,
 ) {
-    val systemDark = isSystemInDarkTheme()
-    val spec = LifeOsThemes.spec(visualStyle)
-    val dark = when {
-        spec.mode == "light" -> false
-        spec.mode == "system" || theme == "system" -> systemDark
-        theme == "light" -> false
-        else -> true
+    val dark = theme != "light"
+    val palette = if (dark) {
+        darkPalette(Color(0xFF101114), Color(0xFF17191F), Color(0xFFD7DEE8), Color(0xFF9AA7B8), false)
+    } else {
+        lightPalette(Color(0xFFF4F6F8), Color(0xFFFFFFFF), Color(0xFF1F4E79), Color(0xFF4C6F91))
     }
-    val palette = paletteFor(visualStyle, dark)
     val scheme = if (palette.dark) {
         darkColorScheme(
             primary = palette.accent, onPrimary = palette.accentForeground,

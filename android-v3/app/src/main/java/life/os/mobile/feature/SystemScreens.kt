@@ -108,22 +108,8 @@ fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         ChromiumButton("Save profile", { viewModel.updateProfile(name, currency, timezone) }, Modifier.fillMaxWidth())
         Text("Appearance", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("dark" to "Dark", "light" to "Light", "system" to "System").forEach { (id, label) ->
-                ChromiumButton(label, { viewModel.setAppearance(theme = id) }, Modifier.weight(1f), filled = state.prefs?.theme == id)
-            }
-        }
-        LifeOsThemes.all.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { theme ->
-                    ChromiumButton(theme.label, { viewModel.setAppearance(style = theme.id) }, Modifier.weight(1f), filled = state.prefs?.visualStyle == theme.id)
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        Text("Glass and motion", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0 to "Solid", 1 to "Soft", 2 to "Glass").forEach { (level, label) ->
-                ChromiumButton(label, { viewModel.setGlassLevel(level) }, Modifier.weight(1f), filled = state.device.glassLevel == level)
+            listOf("dark" to "Dark", "light" to "Light").forEach { (id, label) ->
+                ChromiumButton(label, { viewModel.setAppearance(theme = id) }, Modifier.weight(1f), filled = (state.prefs?.theme == "light") == (id == "light"))
             }
         }
         ChromiumButton(if (state.device.reducedMotion) "Reduced motion on" else "Reduced motion off", { viewModel.setReducedMotion(!state.device.reducedMotion) }, Modifier.fillMaxWidth(), filled = false)
@@ -135,7 +121,6 @@ fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         ChromiumTextField(expenseCats, { expenseCats = it }, "Expense categories, comma separated")
         ChromiumTextField(taskCats, { taskCats = it }, "Task categories, comma separated")
         ChromiumButton("Save categories", { viewModel.updateCategories(expenseCats, taskCats) }, Modifier.fillMaxWidth(), filled = false)
-        ChromiumButton("Add sample local records", { viewModel.seedSampleRecords() }, Modifier.fillMaxWidth(), filled = false)
         SettingsBackupBlock(state, viewModel)
         ChromiumButton("Wipe local V3 data", { confirmWipe = true }, Modifier.fillMaxWidth(), filled = false)
         Text("Package ${context.packageName} is a side-by-side V3 development build. The current LIFE OS app is unchanged.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
