@@ -59,7 +59,6 @@ fun Modifier.chromiumGlass(
 ): Modifier {
     val colors = LocalChromium.current
     val motion = LocalChromiumMotion.current
-    val haze = LocalHazeState.current
     // Keep text on an opaque surface. Blurring this modifier also blurs the labels inside the card.
     val alpha = if (motion.glassLevel == 0 || !colors.dark) 1f else 0.94f
     val glass = this

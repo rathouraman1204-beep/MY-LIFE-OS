@@ -7,14 +7,17 @@ Package: `life.os.mobile.v3`
 Version: `3.0.0` · versionCode `12`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
+Phone report on 27 December 2026 used versionCode `11` and stopped early. That run is incomplete. Sections that were not tested are not passed. Light onboarding left Today cards and drawer labels washed out while the greeting stayed readable. Retest default Light with the default Glass setting on versionCode `12` before treating readability as fixed. This environment has not retested that build on a phone.
+
 ## Install and data
 
-1. Install the APK and confirm version `3.0.0`.
-2. Finish onboarding with Light or Dark.
-3. Export a JSON backup from the current LIFE OS app.
-4. Import it in V3 Backups.
-5. Compare accounts, transactions, loans, savings, tasks, habits, and journal counts.
-6. Force-stop V3, reopen it, and confirm the same counts and amounts.
+1. Install the APK and confirm version `3.0.0`, versionCode `12`.
+2. Finish onboarding with Light and the default Glass setting. Confirm Today card text and drawer labels are readable, not only the greeting.
+3. Repeat step 2 in Dark.
+4. Export a JSON backup from the current LIFE OS app.
+5. Import it in V3 Backups.
+6. Compare accounts, transactions, loans, savings, tasks, habits, and journal counts.
+7. Force-stop V3, reopen it, and confirm the same counts and amounts.
 
 ## Module pass
 
