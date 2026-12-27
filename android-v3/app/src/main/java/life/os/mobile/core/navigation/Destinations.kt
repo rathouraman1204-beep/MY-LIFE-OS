@@ -20,6 +20,8 @@ object Routes {
     const val Projects = "projects"
     const val Coding = "coding"
     const val Sync = "sync"
+    const val Overview = "overview"
+    const val QuickExpense = "quick-expense"
     const val Transactions = "transactions"
     const val Accounts = "accounts"
     const val Budgets = "budgets"
@@ -59,6 +61,8 @@ val DrawerItems = listOf(
     DrawerDestination(Routes.Insights, "Insights", "Productivity"),
     DrawerDestination(Routes.Habits, "Habits", "Personal"),
     DrawerDestination(Routes.Goals, "Goals", "Personal"),
+    DrawerDestination(Routes.Overview, "Financial overview", "Money"),
+    DrawerDestination(Routes.QuickExpense, "Quick expense", "Money"),
     DrawerDestination(Routes.Transactions, "Transactions", "Money"),
     DrawerDestination(Routes.Accounts, "Accounts", "Money"),
     DrawerDestination(Routes.Budgets, "Budgets", "Money"),
@@ -90,6 +94,8 @@ fun titleForRoute(route: String, todayLabel: String): String = when (route) {
     Routes.Habits -> "Habits"
     Routes.Journal -> "Journal"
     Routes.Search -> "Search"
+    Routes.Overview -> "Financial overview"
+    Routes.QuickExpense -> "Quick expense"
     Routes.Transactions -> "Transactions"
     Routes.Accounts -> "Accounts"
     Routes.Budgets -> "Budgets"

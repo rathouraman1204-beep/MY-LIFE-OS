@@ -254,6 +254,8 @@ fun MoneyHubScreen(state: LifeOsUiState, go: (String) -> Unit) {
         }
         item {
             listOf(
+                "Overview" to Routes.Overview,
+                "Quick expense" to Routes.QuickExpense,
                 "Transactions" to Routes.Transactions,
                 "Accounts" to Routes.Accounts,
                 "Budgets" to Routes.Budgets,

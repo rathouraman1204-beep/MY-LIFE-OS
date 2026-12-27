@@ -241,6 +241,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                     composable(Routes.Projects) { ProjectsScreen(state, viewModel) }
                     composable(Routes.Coding) { CodingScreen(state, viewModel) }
                     composable(Routes.Sync) { SyncScreen(state, viewModel) }
+                    composable(Routes.Overview) { FinancialOverviewScreen(state, ::go) }
+                    composable(Routes.QuickExpense) { QuickExpenseScreen(state, viewModel, ::go) }
                     composable(Routes.Transactions) { TransactionsScreen(state, viewModel) }
                     composable(Routes.Accounts) { AccountsScreen(state, viewModel) }
                     composable(Routes.Budgets) { BudgetsScreen(state, viewModel) }
