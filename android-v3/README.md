@@ -1,49 +1,32 @@
 # LIFE OS V3 native Android
 
-This is the native Kotlin / Jetpack Compose rebuild. It sits beside the current hybrid `android/` app and does not replace it.
+This is the native Kotlin / Jetpack Compose app. It installs beside the current hybrid LIFE OS app and does not replace it.
 
 ## Identity
 
-- Namespace: `life.os.mobile`
-- Development applicationId: `life.os.mobile.v3`
-- The current installed app (`life.os.mobile` or `life.os.mobile.preview`) is left unchanged so V3 can be installed beside it.
-
-## What this build includes
-
-- Native shell with Today, Money, JARVIS, a glass drawer, a floating pill tab bar, and an animated plus that opens a right-side panel
-- Chromium glass surfaces, themes including Iron Man, and settings for glass level, reduced motion, and text scale
-- Room database covering the existing Dexie tables
-- Local screens for planner blocks, calendar, finance subpages, habits, journal, reviews, insights, learning, goals, projects, coding, work, and focus
-- JSON backup import and export
-- Local JARVIS answers from on-device data
-- A Today home-screen widget
-
-## Not finished yet
-
-- Phone QA of `3.0.0-dev.6`
-- Dexie migration, cloud sync, and V2 Android services
-- Full V2 field parity
-- In-place Dexie/IndexedDB migration from the WebView origin
-- Supabase auth and cloud sync
-- Full V2 parity, including CSV import and voice expense
-- Existing Java protection, lock-screen timers, and place services
-- Cloud JARVIS
+- Package: `life.os.mobile.v3`
+- Current source version: `3.0.0`
+- Current versionCode: `11`
+- Light and dark modes only
+- JARVIS is a disconnected or preview interface. It does not call a model and does not claim access to LIFE OS records as AI.
 
 ## Build
 
-Requires JDK 17, Android SDK 35, and Gradle 8.10.2.
-
-```powershell
+```bash
 cd android-v3
-.\gradlew.bat assembleDebug
+./gradlew assembleDebug testDebugUnitTest
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/` and can be copied to `out/LIFE-OS-V3-debug.apk`.
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The side-by-side download copy is `releases/LIFE-OS-V3-debug.apk`.
 
 ## Install beside the current app
 
-1. Copy `android-v3/out/LIFE-OS-V3-debug.apk` to the phone.
-2. Allow installs from that file source if Android asks.
-3. Install **LIFE OS V3**. The existing LIFE OS icon should stay installed.
-4. Open LIFE OS V3, finish onboarding, tap plus, and confirm the side panel.
-5. To bring old data: export a JSON backup from the current app, then import it in V3 Settings.
+1. Keep the current LIFE OS app installed.
+2. Install the V3 debug APK.
+3. Finish onboarding.
+4. To bring records, export a JSON backup from the current app and import it in V3 Backups.
+5. Compare the counts shown after import, then force-stop V3 and reopen it.
+
+The backup does not contain the active timer, the unsynced outbox, or V2 device settings such as places and protection. Those stay in the current app.
+
+Cloud sync is unavailable in this build. Nothing is uploaded.

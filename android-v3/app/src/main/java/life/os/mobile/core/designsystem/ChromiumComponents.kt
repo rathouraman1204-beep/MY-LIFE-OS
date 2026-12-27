@@ -151,6 +151,7 @@ fun ChromiumTextField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     singleLine: Boolean = true,
+    password: Boolean = false,
 ) {
     val colors = LocalChromium.current
     OutlinedTextField(
@@ -160,6 +161,7 @@ fun ChromiumTextField(
         label = { Text(label) },
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         shape = RoundedCornerShape(ChromiumRadius.sm),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,

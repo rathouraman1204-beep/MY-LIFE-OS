@@ -675,7 +675,8 @@ class LifeOsViewModel @Inject constructor(
                 val audit = life.os.mobile.core.data.MigrationAudit.inspect(raw)
                 val detail = report.imported.entries.joinToString(", ") { "${it.key} ${it.value}" }
                 val live = repository.snapshotForSearch()
-                importMessage.value = "Imported ${report.imported.values.sum()} backup rows. Rejected ${report.rejected}. $detail. ${audit.summary()} Live counts: accounts ${live.accounts.size}, transactions ${live.transactions.size}, tasks ${live.tasks.size}."
+                val byType = report.imported.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+                importMessage.value = "Import finished. Repeat import updates the same ids and keeps V3 rows that are not in the file.\n$byType\nRejected rows: ${report.rejected}.\n${audit.summary()}\nLive counts: accounts ${live.accounts.size}, transactions ${live.transactions.size}, tasks ${live.tasks.size}."
             }
             .onFailure { importMessage.value = it.message ?: "Import failed." }
     }

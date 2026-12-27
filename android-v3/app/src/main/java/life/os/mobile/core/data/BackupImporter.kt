@@ -52,6 +52,7 @@ class BackupImporter @Inject constructor(
         val prefs = array("preferences")
         if (prefs.length() > 0) {
             val p = prefs.getJSONObject(0)
+            val alreadyOnboarded = db.preferences().get()?.onboardingCompleted == true
             db.preferences().upsert(
                 PreferencesEntity(
                     profileName = p.str("profileName", "Explorer"),
@@ -63,7 +64,7 @@ class BackupImporter @Inject constructor(
                     accentColor = p.str("accentColor", "indigo"),
                     dailyStudyTargetMinutes = p.int("dailyStudyTargetMinutes", 120),
                     emergencyFundMonthsTarget = p.int("emergencyFundMonthsTarget", 6),
-                    onboardingCompleted = p.bool("onboardingCompleted"),
+                    onboardingCompleted = alreadyOnboarded || p.bool("onboardingCompleted"),
                     demoModeActive = p.bool("demoModeActive"),
                     reducedMotion = p.bool("reducedMotion"),
                     notificationsEnabled = p.optBoolean("notificationsEnabled", true),

@@ -43,20 +43,22 @@ fun SyncScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var password by remember { mutableStateOf("") }
     val status = viewModel.cloudStatus()
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Owner login is prepared. Sync stays off until it is verified.")
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Unavailable in this build. Local records stay on this phone.")
         ChromiumCard {
             Text("Cloud sync", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            ChromiumStatusIndicator(if (status.signedIn) "Signed in, sync unverified" else "Not verified", "warn")
+            ChromiumStatusIndicator("Unavailable", "warn")
+            Text("Two-way sync is not running. The background worker only checks the local queue and does not upload.", color = LocalChromium.current.textSecondary)
             Text(status.detail, color = LocalChromium.current.textSecondary)
-            status.email?.let { Text(it, color = LocalChromium.current.accent) }
+            status.email?.let { Text("Last local sign-in label: $it", color = LocalChromium.current.accent) }
             Text("${state.outboxCount} local changes stay on this phone. Nothing is uploaded from this build.", color = LocalChromium.current.accent)
         }
         ChromiumTextField(url, { url = it }, "Supabase URL")
         ChromiumTextField(anon, { anon = it }, "Publishable key")
         ChromiumButton("Save cloud configuration", { viewModel.saveCloudConfig(url, anon); anon = "" }, Modifier.fillMaxWidth())
         ChromiumTextField(email, { email = it }, "Owner email")
-        ChromiumTextField(password, { password = it }, "Owner password")
-        ChromiumButton("Sign in", { viewModel.signInOwner(email, password); password = "" }, Modifier.fillMaxWidth())
+        ChromiumTextField(password, { password = it }, "Owner password", password = true)
+        ChromiumButton("Try sign-in", { viewModel.signInOwner(email, password); password = "" }, Modifier.fillMaxWidth(), filled = false)
+        Text("Sign-in is unverified and does not start upload or download.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
         ChromiumButton("Sign out", { viewModel.signOutOwner() }, Modifier.fillMaxWidth(), filled = false)
         Text("The publishable key and session are stored in the Android Keystore on this phone. They are not written into Git.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
     }
@@ -82,6 +84,7 @@ fun NotificationsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         ChromiumCard {
             Text("Notifications", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
             Text("When this is on, LIFE OS V3 reminds you about today’s open tasks, EMI due dates, salary day, and savings deadlines.", color = LocalChromium.current.textSecondary)
+            Text("If Android denies notification permission, open system app settings for LIFE OS V3 and allow notifications. The switch alone cannot deliver a notification.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
             ChromiumButton(
                 if (state.prefs?.notificationsEnabled == true) "Notifications on" else "Notifications off",
                 {

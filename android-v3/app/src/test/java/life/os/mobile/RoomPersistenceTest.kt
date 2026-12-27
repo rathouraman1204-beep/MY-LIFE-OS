@@ -25,6 +25,7 @@ class RoomPersistenceTest {
         val first = Room.databaseBuilder(context, LifeOsDatabase::class.java, name).allowMainThreadQueries().build()
         val repository = LifeOsRepository(first, context)
         repository.initialize()
+        repository.updatePreferences { it.copy(onboardingCompleted = true, profileName = "Local") }
         repository.addAccount("Cash", "cash", 10_000_00)
         val accountId = first.accounts().all().first { it.name == "Cash" }.id
         repository.addTransaction("expense", 12_050, accountId, "Dining & Coffee", "Lunch", "2026-12-08")
@@ -39,6 +40,7 @@ class RoomPersistenceTest {
         val importer = BackupImporter(reopened)
         val backup = """
             {"app":"LIFE_OS","data":{
+              "preferences":[{"profileName":"Imported","onboardingCompleted":false,"currency":"INR","timezone":"Asia/Kolkata","theme":"light","updatedAt":"t"}],
               "accounts":[{"id":"$accountId","name":"Cash","type":"cash","openingBalanceMinor":1000000,"color":"#fff","isArchived":false,"isDemo":false,"createdAt":"t","updatedAt":"t"}],
               "transactions":[{"id":"imported-tx","type":"income","amountMinor":500000,"accountId":"$accountId","category":"Salary","date":"2026-12-01","occurredAt":"t","description":"Imported salary","isRecurring":false,"recurrenceRule":"none","isDemo":false,"createdAt":"t","updatedAt":"t","incomeSource":"salary","incomeStatus":"received"}]
             }}
@@ -47,6 +49,16 @@ class RoomPersistenceTest {
         assertTrue(report.rejected == 0)
         assertEquals(1, reopened.transactions().all().count { it.description == "Lunch" })
         assertEquals("imported-tx", reopened.transactions().all().first { it.description == "Imported salary" }.id)
+        assertEquals(500000L, reopened.transactions().all().first { it.id == "imported-tx" }.amountMinor)
+        assertEquals("2026-12-01", reopened.transactions().all().first { it.id == "imported-tx" }.date)
+        assertEquals(accountId, reopened.transactions().all().first { it.id == "imported-tx" }.accountId)
+        assertEquals(true, reopened.preferences().get()?.onboardingCompleted)
+        assertEquals("Imported", reopened.preferences().get()?.profileName)
+        assertEquals("light", reopened.preferences().get()?.theme)
+        val again = importer.importJson(backup)
+        assertTrue(again.rejected == 0)
+        assertEquals(1, reopened.transactions().all().count { it.id == "imported-tx" })
+        assertEquals(1, reopened.transactions().all().count { it.description == "Lunch" })
         reopened.close()
         context.deleteDatabase(name)
     } }

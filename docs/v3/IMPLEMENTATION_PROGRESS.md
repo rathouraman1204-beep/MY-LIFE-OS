@@ -22,7 +22,7 @@ The current hybrid app in `android/` and `src/` is unchanged.
 
 ## What was built in this batch
 
-Native project: `android-v3/` · `3.0.0-dev.7` · versionCode `7` · `life.os.mobile.v3`
+Native project: `android-v3/` · `3.0.0` · versionCode `11` · `life.os.mobile.v3`
 
 Foundation:
 
@@ -68,7 +68,7 @@ Honest unfinished service screens:
 - Cloud sync still reports not connected
 
 Debug APK after this build: `android-v3/releases/LIFE-OS-V3-debug.apk`  
-Package `life.os.mobile.v3` · `3.0.0-dev.9` · 18,828,196 bytes
+The current version reference is `3.0.0` versionCode `11`. Older notes below that mention `3.0.0-dev.7` or `3.0.0-dev.9` are historical.
 
 ---
 
