@@ -50,7 +50,8 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         item { life.os.mobile.core.designsystem.ChromiumPageHeader("Habits", "Streaks, rest days, and a 14-day history.", "Add") { adding = true } }
         if (state.habits.isEmpty()) item { ChromiumEmptyState("No habits yet", "Add a habit to start a streak.", "Add") { adding = true } }
         items(state.habits, key = { it.id }) { habit ->
-            val stats = HabitMath.compute(habit.id, habit.frequency, habit.targetDaysPerWeek, 0, HabitMath.logsFor(habit.id, state.habitLogs.map { Triple(it.habitId, it.date, it.status) }), state.today)
+            val scheduled = habit.scheduledDaysJson.orEmpty().count { it == '"' } / 2
+            val stats = HabitMath.compute(habit.id, habit.frequency, habit.targetDaysPerWeek, scheduled, HabitMath.logsFor(habit.id, state.habitLogs.map { Triple(it.habitId, it.date, it.status) }), state.today)
             val done = stats.todayStatus == "completed"
             ChromiumCard {
                 ChromiumTaskRow(habit.name, done, { viewModel.toggleHabit(habit, done) }, "Streak ${stats.currentStreak} · ${stats.weeklyCompleted}/${stats.weeklyTarget}")
@@ -141,50 +142,68 @@ fun JournalScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 
 @Composable
 fun WorkScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    val today = state.workDays.find { it.id == state.today }
     val currency = state.prefs?.currency ?: "INR"
     val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
     var salary by remember { mutableStateOf(rule?.rateMinor?.let { (it / 100.0).toString() }.orEmpty()) }
     var paidDays by remember { mutableStateOf((rule?.paidDaysInMonth ?: 30).toString()) }
     var paymentDay by remember { mutableStateOf((rule?.paymentDay ?: 1).toString()) }
+    var basis by remember { mutableStateOf(rule?.basis ?: "monthly") }
     var received by remember { mutableStateOf("") }
     var expected by remember { mutableStateOf(rule?.rateMinor?.let { (it / 100.0).toString() }.orEmpty()) }
-    val month = state.today.take(7)
-    val monthDays = state.workDays.filter { it.id.startsWith(month) }
+    var salaryAccount by remember { mutableStateOf(state.accounts.firstOrNull()?.id.orEmpty()) }
+    var month by remember { mutableStateOf(state.today.take(7)) }
+    var editingDate by remember { mutableStateOf<String?>(null) }
+    val monthDays = state.workDays.filter { it.id.startsWith(month) }.sortedByDescending { it.id }
     val estimated = monthDays.mapNotNull { life.os.mobile.core.common.WorkPay.estimate(it, rule) }.sum()
     val salaryRows = state.transactions.filter { it.type == "income" && it.incomeSource == "salary" }
     val receivedMonth = salaryRows.filter { it.date.startsWith(month) && it.incomeStatus != "expected" }.sumOf { it.amountMinor }
     val expectedMonth = salaryRows.filter { it.date.startsWith(month) && it.incomeStatus == "expected" }.sumOf { it.expectedAmountMinor ?: it.amountMinor }
+    val selected = state.workDays.find { it.id == (editingDate ?: state.today) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        life.os.mobile.core.designsystem.ChromiumPageHeader("Salary & work", "Attendance, expected pay, received salary, and history.")
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Salary & work", "Any date, pay rule, expected salary, and received salary.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             life.os.mobile.core.designsystem.ChromiumKpi("Expected", life.os.mobile.core.common.Money.format(if (expectedMonth > 0) expectedMonth else estimated, currency), "This month", Modifier.weight(1f))
             life.os.mobile.core.designsystem.ChromiumKpi("Received", life.os.mobile.core.common.Money.format(receivedMonth, currency), "Salary income", Modifier.weight(1f))
         }
+        ChromiumTextField(month, { month = it }, "Month YYYY-MM")
         ChromiumCard {
-            Text("Today", color = LocalChromium.current.textMuted)
-            Text(today?.status ?: "Not marked", color = LocalChromium.current.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            val todayPay = today?.let { life.os.mobile.core.common.WorkPay.estimate(it, rule) }
-            Text(todayPay?.let { "Estimated day pay ${life.os.mobile.core.common.Money.format(it, currency)}" } ?: "Save a salary rule to price this day.", color = LocalChromium.current.textSecondary)
+            Text(selected?.id ?: state.today, color = LocalChromium.current.textMuted)
+            Text(selected?.status ?: "Not marked", color = LocalChromium.current.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            val dayPay = selected?.let { life.os.mobile.core.common.WorkPay.estimate(it, rule) }
+            Text(dayPay?.let { "Estimated day pay ${life.os.mobile.core.common.Money.format(it, currency)}" } ?: "Save a pay rule to price this day.", color = LocalChromium.current.textSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChromiumButton("Present", { viewModel.markWork("present") }, Modifier.weight(1f))
-            ChromiumButton("Half", { viewModel.markWork("half") }, Modifier.weight(1f), filled = false)
-            ChromiumButton("Leave", { viewModel.markWork("leave") }, Modifier.weight(1f), filled = false)
+            ChromiumButton("Worked", { viewModel.markWork("worked", editingDate ?: state.today) }, Modifier.weight(1f))
+            ChromiumButton("Half", { viewModel.markWork("half", editingDate ?: state.today) }, Modifier.weight(1f), filled = false)
+            ChromiumButton("Paid leave", { viewModel.markWork("paid_leave", editingDate ?: state.today) }, Modifier.weight(1f), filled = false)
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChromiumButton("Unpaid leave", { viewModel.markWork("unpaid_leave", editingDate ?: state.today) }, Modifier.weight(1f), filled = false)
+            ChromiumButton("Day off", { viewModel.markWork("day_off", editingDate ?: state.today) }, Modifier.weight(1f), filled = false)
+        }
+        ChromiumButton("Edit day details", { editingDate = editingDate ?: state.today }, Modifier.fillMaxWidth(), filled = false)
         ChromiumCard {
             Text("Pay rule", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            ChromiumTextField(salary, { salary = it }, "Monthly salary")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("monthly", "daily", "hourly").forEach { value ->
+                    ChromiumButton(value, { basis = value }, Modifier.weight(1f), filled = basis == value)
+                }
+            }
+            ChromiumTextField(salary, { salary = it }, if (basis == "monthly") "Monthly salary" else if (basis == "hourly") "Hourly rate" else "Daily rate")
             ChromiumTextField(paidDays, { paidDays = it }, "Paid days in month")
             ChromiumTextField(paymentDay, { paymentDay = it }, "Salary payment day")
-            ChromiumButton("Save salary rule", { viewModel.savePayRule("monthly", salary, paidDays, paymentDay) }, Modifier.fillMaxWidth())
+            ChromiumButton("Save pay rule", { viewModel.savePayRule(basis, salary, paidDays, paymentDay) }, Modifier.fillMaxWidth())
         }
         ChromiumCard {
             Text("Record salary", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            Text("One salary row is kept for this month. Receiving updates the expected row and uses the payment day.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
             ChromiumTextField(expected, { expected = it }, "Expected amount")
             ChromiumTextField(received, { received = it }, "Received amount")
-            ChromiumButton("Mark expected", { viewModel.recordSalary(expected, false, expected) }, Modifier.fillMaxWidth(), filled = false)
-            ChromiumButton("Mark received", { viewModel.recordSalary(received.ifBlank { expected }, true, expected) }, Modifier.fillMaxWidth())
+            state.accounts.forEach { account ->
+                ChromiumButton(account.name, { salaryAccount = account.id }, Modifier.fillMaxWidth(), filled = salaryAccount == account.id)
+            }
+            ChromiumButton("Mark expected", { viewModel.recordSalary(expected, false, expected, salaryAccount) }, Modifier.fillMaxWidth(), filled = false)
+            ChromiumButton("Mark received", { viewModel.recordSalary(received.ifBlank { expected }, true, expected, salaryAccount) }, Modifier.fillMaxWidth())
         }
         Text("Salary history", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
         if (salaryRows.isEmpty()) Text("No salary income recorded yet.", color = LocalChromium.current.textMuted)
@@ -196,14 +215,41 @@ fun WorkScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             }
         }
         Text("Attendance", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-        monthDays.take(31).forEach { day ->
+        monthDays.forEach { day ->
             val pay = life.os.mobile.core.common.WorkPay.estimate(day, rule)
-            ChromiumCard {
+            ChromiumCard(onClick = { editingDate = day.id }) {
                 Text(day.id, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text("${day.status} · ${day.units} day${pay?.let { " · ${life.os.mobile.core.common.Money.format(it, currency)}" } ?: ""}", color = LocalChromium.current.textSecondary)
+                if (day.notes.isNotBlank()) Text(day.notes, color = LocalChromium.current.textMuted, fontSize = 12.sp)
             }
         }
         Text("GPS attendance and place prompts from the current app are not reconnected yet.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
+    }
+    val day = state.workDays.find { it.id == editingDate }
+    if (editingDate != null) {
+        var status by remember(editingDate) { mutableStateOf(day?.status ?: "worked") }
+        var units by remember(editingDate) { mutableStateOf((day?.units ?: 1.0).toString()) }
+        var start by remember(editingDate) { mutableStateOf(day?.startTime.orEmpty()) }
+        var end by remember(editingDate) { mutableStateOf(day?.endTime.orEmpty()) }
+        var breakMinutes by remember(editingDate) { mutableStateOf((day?.breakMinutes ?: 0).toString()) }
+        var notes by remember(editingDate) { mutableStateOf(day?.notes.orEmpty()) }
+        var date by remember(editingDate) { mutableStateOf(editingDate ?: state.today) }
+        ChromiumDialog("Work day", onDismiss = { editingDate = null }) {
+            ChromiumTextField(date, { date = it }, "Date YYYY-MM-DD")
+            listOf("worked", "paid_leave", "unpaid_leave", "day_off").forEach { value ->
+                ChromiumButton(value, { status = value }, Modifier.fillMaxWidth(), filled = status == value)
+            }
+            ChromiumTextField(units, { units = it }, "Units, 1 or 0.5")
+            ChromiumTextField(start, { start = it }, "Start HH:mm")
+            ChromiumTextField(end, { end = it }, "End HH:mm")
+            ChromiumTextField(breakMinutes, { breakMinutes = it }, "Break minutes")
+            ChromiumTextField(notes, { notes = it }, "Notes", singleLine = false)
+            ChromiumButton("Save day", {
+                viewModel.saveWorkDay(date, status, units, start, end, breakMinutes, notes)
+                editingDate = null
+            }, Modifier.fillMaxWidth())
+            if (day != null) ChromiumButton("Delete day", { viewModel.deleteWorkDay(day.id); editingDate = null }, Modifier.fillMaxWidth(), filled = false)
+        }
     }
 }
 
@@ -261,7 +307,20 @@ fun LearningScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 Text(subject.name, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 val nodes = state.nodes.filter { it.subjectId == subject.id }
                 Text("${nodes.size} topics", color = LocalChromium.current.textMuted, fontSize = 12.sp)
-                nodes.forEach { node -> Text("${node.level} · ${node.title} · ${node.status}", color = LocalChromium.current.textSecondary) }
+                nodes.forEach { node ->
+                    ChromiumCard(onClick = {
+                        val next = when (node.status) {
+                            "not_started" -> "in_progress"
+                            "in_progress" -> "completed"
+                            else -> "not_started"
+                        }
+                        viewModel.saveLearningNode(node.copy(status = next))
+                    }) {
+                        Text("${node.level} · ${node.title} · ${node.status}", color = LocalChromium.current.textPrimary)
+                        Text("Tap to change status. ${node.studyMinutesLogged} min logged.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
+                        ChromiumButton("Delete topic", { viewModel.deleteLearningNode(node.id) }, Modifier.fillMaxWidth(), filled = false)
+                    }
+                }
                 ChromiumTextField(topic, { topic = it }, "New topic")
                 ChromiumButton("Add topic", { viewModel.addLearningNode(subject.id, topic); topic = "" }, Modifier.fillMaxWidth(), filled = false)
                 ChromiumButton("Edit subject", { editingId = subject.id; name = subject.name }, Modifier.fillMaxWidth(), filled = false)
@@ -294,7 +353,7 @@ fun GoalsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         items(state.goals, key = { it.id }) { goal ->
             ChromiumCard {
                 Text(goal.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${goal.horizon} · ${goal.progressPercent}%", color = LocalChromium.current.textSecondary)
+                Text("${goal.status} · ${goal.horizon} · ${goal.progressPercent}%${goal.targetDate?.let { " · $it" }.orEmpty()}", color = LocalChromium.current.textSecondary)
                 ChromiumButton("Edit", { editingId = goal.id; title = goal.title; progress = goal.progressPercent.toString() }, Modifier.fillMaxWidth(), filled = false)
                 ChromiumButton("Delete", { viewModel.deleteGoal(goal.id) }, Modifier.fillMaxWidth(), filled = false)
             }
@@ -325,19 +384,23 @@ fun ProjectsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var stage by remember { mutableStateOf("idea") }
     var github by remember { mutableStateOf("") }
+    var deadline by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { life.os.mobile.core.designsystem.ChromiumPageHeader("Projects", "Stages and GitHub links.", "Add") { title = ""; editingId = "new" } }
         items(state.projects, key = { it.id }) { project ->
             ChromiumCard {
                 Text(project.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text(project.stage, color = LocalChromium.current.textSecondary)
+                if (!project.deadline.isNullOrBlank()) Text("Deadline ${project.deadline}", color = LocalChromium.current.textMuted, fontSize = 12.sp)
                 if (!project.githubUrl.isNullOrBlank()) Text(project.githubUrl, color = LocalChromium.current.textMuted, fontSize = 12.sp)
                 ChromiumButton("Edit", {
                     editingId = project.id
                     title = project.title
                     stage = project.stage
                     github = project.githubUrl.orEmpty()
+                    deadline = project.deadline.orEmpty()
                 }, Modifier.fillMaxWidth(), filled = false)
+                ChromiumButton("Delete", { viewModel.deleteProject(project.id) }, Modifier.fillMaxWidth(), filled = false)
             }
         }
     }
@@ -353,8 +416,9 @@ fun ProjectsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             ChromiumTextField(title, { title = it }, "Title")
             ChromiumTextField(stage, { stage = it }, "Stage")
             ChromiumTextField(github, { github = it }, "GitHub URL")
+            ChromiumTextField(deadline, { deadline = it }, "Deadline YYYY-MM-DD")
             ChromiumButton("Save", {
-                viewModel.saveProject(editing.copy(title = title, stage = stage, githubUrl = github.ifBlank { null }))
+                viewModel.saveProject(editing.copy(title = title, stage = stage, githubUrl = github.ifBlank { null }, deadline = deadline.ifBlank { null }))
                 editingId = null
             }, Modifier.fillMaxWidth())
         }
@@ -373,6 +437,7 @@ fun CodingScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 Text(item.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text("${item.kind} · ${item.progressPercent}%", color = LocalChromium.current.textSecondary)
                 ChromiumButton("Edit", { editingId = item.id; title = item.title; progress = item.progressPercent.toString() }, Modifier.fillMaxWidth(), filled = false)
+                ChromiumButton("Delete", { viewModel.deleteCoding(item.id) }, Modifier.fillMaxWidth(), filled = false)
             }
         }
     }

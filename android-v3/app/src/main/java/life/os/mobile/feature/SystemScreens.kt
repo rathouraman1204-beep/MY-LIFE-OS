@@ -114,6 +114,11 @@ fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         }
         ChromiumButton(if (state.device.reducedMotion) "Reduced motion on" else "Reduced motion off", { viewModel.setReducedMotion(!state.device.reducedMotion) }, Modifier.fillMaxWidth(), filled = false)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "Glass off", 1 to "Glass low", 2 to "Glass full").forEach { (level, label) ->
+                ChromiumButton(label, { viewModel.setGlassLevel(level) }, Modifier.weight(1f), filled = state.device.glassLevel == level)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChromiumButton("Smaller text", { viewModel.setTextScale(state.device.textScale - 0.1f) }, Modifier.weight(1f), filled = false)
             ChromiumButton("Larger text", { viewModel.setTextScale(state.device.textScale + 0.1f) }, Modifier.weight(1f), filled = false)
         }
@@ -153,8 +158,8 @@ private fun SettingsBackupBlock(state: LifeOsUiState, viewModel: LifeOsViewModel
     }
     ChromiumCard {
         Text("Bring data from the current LIFE OS app", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-        Text("Export a JSON backup from the current app, then import that file here. JSON import does not include the active timer or unsynced outbox. In-place Dexie migration is not built yet.", color = LocalChromium.current.textSecondary)
-        Text("Accounts ${state.accounts.size} · Transactions ${state.transactions.size} · Tasks ${state.tasks.size} · Habits ${state.allHabits.size} · Journal ${state.journal.size}", color = LocalChromium.current.accent, fontSize = 12.sp)
+        Text("V3 cannot open the current app’s private Dexie databases life_os_db or life_os_db_v2 while it installs beside that app. Export a JSON backup from the current LIFE OS app, then import it here. The active timer and unsynced outbox are not in that backup.", color = LocalChromium.current.textSecondary)
+        Text("Accounts ${state.accounts.size} · Transactions ${state.transactions.size} · Loans ${state.loans.size} · Savings ${state.savings.size} · Tasks ${state.tasks.size} · Habits ${state.allHabits.size} · Journal ${state.journal.size}", color = LocalChromium.current.accent, fontSize = 13.sp)
     }
     ChromiumButton("Import backup file", { importPicker.launch("application/json") }, Modifier.fillMaxWidth())
     ChromiumTextField(backup, { backup = it }, "Or paste backup JSON", singleLine = false)

@@ -57,6 +57,7 @@ data class LifeOsUiState(
     val tasks: List<TaskEntity> = emptyList(),
     val habits: List<HabitEntity> = emptyList(),
     val allHabits: List<HabitEntity> = emptyList(),
+    val allAccounts: List<AccountEntity> = emptyList(),
     val habitLogs: List<HabitLogEntity> = emptyList(),
     val journal: List<JournalEntryEntity> = emptyList(),
     val jarvis: List<JarvisMessageEntity> = emptyList(),
@@ -196,11 +197,12 @@ class LifeOsViewModel @Inject constructor(
         combine(repository.outboxCount, repository.allHabits, repository.workSettings, devicePreferences.flow, importMessage) { outbox, allHabits, workSettings, device, imported ->
             Triple(outbox, allHabits, Triple(workSettings, device, imported))
         },
-        combine(bootError, repository.loanPayments) { error, payments -> error to payments },
+        combine(bootError, repository.loanPayments, repository.allAccounts) { error, payments, allAccounts -> Triple(error, payments, allAccounts) },
     ) { snapshot, extras, boot ->
         snapshot.copy(
             outboxCount = extras.first,
             allHabits = extras.second,
+            allAccounts = boot.third,
             workSettings = extras.third.first,
             device = extras.third.second,
             importMessage = extras.third.third,
@@ -274,9 +276,11 @@ class LifeOsViewModel @Inject constructor(
     fun saveGoal(goal: GoalEntity) = viewModelScope.launch { repository.saveGoal(goal) }
     fun deleteGoal(id: String) = viewModelScope.launch { repository.deleteGoal(id) }
 
-    fun addSavings(name: String, target: String) = viewModelScope.launch {
+    fun addSavings(name: String, target: String, monthly: String = "", targetDate: String = "", category: String = "General", saved: String = "") = viewModelScope.launch {
         val minor = Money.parseToMinor(target)
-        if (name.isNotBlank() && minor > 0) repository.addSavingsGoal(name, minor)
+        if (name.isNotBlank() && minor > 0) {
+            repository.addSavingsGoal(name, minor, Money.parseToMinor(monthly), targetDate, category, Money.parseToMinor(saved))
+        }
     }
 
     fun contributeSavings(goalId: String, amount: String) = viewModelScope.launch {
@@ -300,10 +304,21 @@ class LifeOsViewModel @Inject constructor(
 
     fun addProject(title: String) = viewModelScope.launch { if (title.isNotBlank()) repository.addProject(title) }
     fun saveProject(project: ProjectEntity) = viewModelScope.launch { repository.saveProject(project) }
+    fun deleteProject(id: String) = viewModelScope.launch { repository.deleteProject(id) }
     fun addCoding(title: String) = viewModelScope.launch { if (title.isNotBlank()) repository.addCoding(title) }
     fun saveCoding(item: CodingItemEntity) = viewModelScope.launch { repository.saveCoding(item) }
+    fun deleteCoding(id: String) = viewModelScope.launch { repository.deleteCoding(id) }
+    fun saveLearningNode(node: life.os.mobile.core.database.LearningNodeEntity) = viewModelScope.launch { repository.saveLearningNode(node) }
+    fun deleteLearningNode(id: String) = viewModelScope.launch { repository.deleteLearningNode(id) }
 
-    fun markWork(status: String) = viewModelScope.launch { repository.markWorkDay(state.value.today, status) }
+    fun markWork(status: String, date: String = state.value.today) = viewModelScope.launch { repository.markWorkDay(date, status) }
+
+    fun saveWorkDay(date: String, status: String, units: String, start: String, end: String, breakMinutes: String, notes: String) = viewModelScope.launch {
+        if (date.isBlank() || status.isBlank()) return@launch
+        repository.saveWorkDay(date, status, units.toDoubleOrNull() ?: 1.0, start, end, breakMinutes.toIntOrNull() ?: 0, notes)
+    }
+
+    fun deleteWorkDay(date: String) = viewModelScope.launch { repository.deleteWorkDay(date) }
     fun saveWorkSettings(payRuleJson: String) = viewModelScope.launch {
         repository.saveWorkSettings(WorkSettingsEntity(payRuleJson = payRuleJson, annualPaidLeaveDays = state.value.workSettings?.annualPaidLeaveDays, updatedAt = LifeOsTime.nowIso()))
     }
@@ -326,12 +341,13 @@ class LifeOsViewModel @Inject constructor(
         )
     }
 
-    fun recordSalary(amount: String, received: Boolean, expected: String) = viewModelScope.launch {
-        val accountId = state.value.accounts.firstOrNull()?.id ?: return@launch
+    fun recordSalary(amount: String, received: Boolean, expected: String, accountId: String? = null) = viewModelScope.launch {
+        val account = accountId?.takeIf { it.isNotBlank() } ?: state.value.accounts.firstOrNull()?.id ?: return@launch
         val amountMinor = Money.parseToMinor(amount)
         val expectedMinor = expected.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
         if (amountMinor <= 0 && (expectedMinor ?: 0) <= 0) return@launch
-        repository.recordSalary(amountMinor, state.value.today, received, expectedMinor, accountId)
+        val paymentDay = life.os.mobile.core.common.WorkPay.parse(state.value.workSettings?.payRuleJson)?.paymentDay ?: 1
+        repository.recordSalary(amountMinor, state.value.today, received, expectedMinor, account, paymentDay)
     }
 
     fun startFocus() = viewModelScope.launch { repository.startTimer() }
@@ -344,10 +360,19 @@ class LifeOsViewModel @Inject constructor(
         if (minor > 0) repository.addTransaction(type, minor, accountId, category, description, state.value.today, toAccountId)
     }
 
-    fun addMoneyFromAccount(type: String, amount: String, accountId: String, category: String, description: String, toAccountId: String? = null) = viewModelScope.launch {
+    fun addMoneyFromAccount(
+        type: String,
+        amount: String,
+        accountId: String,
+        category: String,
+        description: String,
+        toAccountId: String? = null,
+        date: String = state.value.today,
+        notes: String? = null,
+    ) = viewModelScope.launch {
         val minor = Money.parseToMinor(amount)
         if (minor > 0 && accountId.isNotBlank()) {
-            repository.addTransaction(type, minor, accountId, category, description, state.value.today, toAccountId)
+            repository.addTransaction(type, minor, accountId, category, description, date.ifBlank { state.value.today }, toAccountId, notes)
         }
     }
 
@@ -372,16 +397,22 @@ class LifeOsViewModel @Inject constructor(
     fun saveTransaction(tx: TransactionEntity) = viewModelScope.launch { repository.saveTransaction(tx) }
     fun deleteTransaction(id: String) = viewModelScope.launch { repository.deleteTransaction(id) }
 
-    fun addAccount(name: String, type: String, opening: String) = viewModelScope.launch {
+    fun addAccount(name: String, type: String, opening: String, institution: String = "") = viewModelScope.launch {
         if (name.isBlank()) return@launch
-        repository.addAccount(name, type, Money.parseToMinor(opening))
+        repository.addAccount(name, type, Money.parseToMinor(opening), institution)
+    }
+
+    fun transfer(fromId: String, toId: String, amount: String, date: String, description: String) = viewModelScope.launch {
+        val minor = Money.parseToMinor(amount)
+        if (minor <= 0 || fromId.isBlank() || toId.isBlank() || fromId == toId) return@launch
+        repository.addTransaction("transfer", minor, fromId, "Transfer", description.ifBlank { "Transfer" }, date.ifBlank { state.value.today }, toId)
     }
 
     fun saveAccount(account: AccountEntity) = viewModelScope.launch { repository.saveAccount(account) }
 
-    fun saveBudget(category: String, limit: String) = viewModelScope.launch {
+    fun saveBudget(category: String, limit: String, month: String = state.value.today.take(7)) = viewModelScope.launch {
         val minor = Money.parseToMinor(limit)
-        if (minor > 0) repository.saveBudget(state.value.today.take(7), category, minor)
+        if (minor > 0 && month.length == 7) repository.saveBudget(month, category, minor)
     }
 
     fun deleteBudget(id: String) = viewModelScope.launch { repository.deleteBudget(id) }
@@ -414,6 +445,7 @@ class LifeOsViewModel @Inject constructor(
         startDate: String,
         paymentDay: String,
         notes: String,
+        linkedAccountId: String? = null,
     ) = viewModelScope.launch {
         val emiMinor = Money.parseToMinor(emi)
         if (name.isBlank() || emiMinor <= 0) return@launch
@@ -446,6 +478,7 @@ class LifeOsViewModel @Inject constructor(
             startDate = startDate.ifBlank { existing?.startDate ?: state.value.today },
             paymentDay = paymentDay.toIntOrNull()?.coerceIn(1, 31) ?: existing?.paymentDay ?: 1,
             notes = notes.trim().ifBlank { null },
+            linkedAccountId = linkedAccountId?.ifBlank { null } ?: existing?.linkedAccountId,
             updatedAt = now,
         )
         repository.saveLoan(entity)
@@ -500,8 +533,8 @@ class LifeOsViewModel @Inject constructor(
 
     fun importTransactionsCsv(raw: String) = viewModelScope.launch {
         val parsed = CsvLedger.parse(raw)
-        val accountId = state.value.accounts.firstOrNull()?.id
-        if (accountId == null) {
+        val accounts = state.value.accounts
+        if (accounts.isEmpty()) {
             importMessage.value = "Add an account before importing CSV."
             return@launch
         }
@@ -509,12 +542,29 @@ class LifeOsViewModel @Inject constructor(
         var imported = 0
         var skipped = 0
         for (row in parsed.validRows) {
+            val accountId = accounts.find { it.name.equals(row.accountName, true) }?.id ?: accounts.first().id
+            val toAccountId = row.toAccountName?.let { name -> accounts.find { it.name.equals(name, true) }?.id }
+            if (row.type == "transfer" && (toAccountId == null || toAccountId == accountId)) {
+                skipped++
+                continue
+            }
             val hash = CsvLedger.importHash(row.date, row.amountMinor, accountId, row.description)
             if (!existing.add(hash)) {
                 skipped++
                 continue
             }
-            repository.addTransaction(row.type, row.amountMinor, accountId, row.category, row.description, row.date, notes = row.notes, importHash = hash)
+            repository.addTransaction(
+                row.type,
+                row.amountMinor,
+                accountId,
+                row.category,
+                row.description,
+                row.date,
+                toAccountId = toAccountId,
+                notes = row.notes,
+                importHash = hash,
+                essentiality = row.essentiality,
+            )
             imported++
         }
         importMessage.value = "CSV imported $imported rows. Skipped $skipped duplicates. ${parsed.errors.size} row errors."
@@ -571,7 +621,9 @@ class LifeOsViewModel @Inject constructor(
         runCatching { importer.importJson(raw) }
             .onSuccess { report ->
                 repository.refreshWidget()
-                importMessage.value = "Imported ${report.imported.values.sum()} records. Rejected ${report.rejected}."
+                val detail = report.imported.entries.joinToString(", ") { "${it.key} ${it.value}" }
+                val live = repository.snapshotForSearch()
+                importMessage.value = "Imported ${report.imported.values.sum()} backup rows. Rejected ${report.rejected}. $detail. Live counts: accounts ${live.accounts.size}, transactions ${live.transactions.size}, tasks ${live.tasks.size}."
             }
             .onFailure { importMessage.value = it.message ?: "Import failed." }
     }

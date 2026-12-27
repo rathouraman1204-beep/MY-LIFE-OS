@@ -42,11 +42,18 @@ object WorkPay {
         return if (duration > day.breakMinutes) duration - day.breakMinutes else null
     }
 
-    fun estimate(day: WorkDayEntity, rule: PayRule?): Long? {
-        if (day.status == "leave" || day.status == "day_off" || day.status == "unpaid_leave") return 0
-        if (rule == null) return null
+    fun unpaid(status: String): Boolean =
+        status == "leave" || status == "day_off" || status == "unpaid_leave"
+
+    fun estimate(day: WorkDayEntity, fallback: PayRule?): Long? {
+        if (unpaid(day.status)) return 0
+        val rule = parse(day.payRuleJson) ?: fallback ?: return null
         if (rule.basis == "hourly") {
-            val minutes = if (day.status == "paid_leave") rule.paidLeaveMinutes * day.units else workedMinutes(day)?.toDouble()
+            val minutes = if (day.status == "paid_leave") {
+                rule.paidLeaveMinutes * day.units
+            } else {
+                workedMinutes(day)?.toDouble() ?: if (day.units > 0) rule.paidLeaveMinutes * day.units else null
+            }
             return minutes?.let { (rule.rateMinor * (it / 60.0)).roundToLong() }
         }
         val divisor = if (rule.basis == "monthly") rule.paidDaysInMonth else 1

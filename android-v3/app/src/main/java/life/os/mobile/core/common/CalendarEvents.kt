@@ -2,6 +2,7 @@ package life.os.mobile.core.common
 
 import life.os.mobile.core.database.GoalEntity
 import life.os.mobile.core.database.LoanEntity
+import life.os.mobile.core.database.ProjectEntity
 import life.os.mobile.core.database.SavingsGoalEntity
 import life.os.mobile.core.database.TaskEntity
 import life.os.mobile.core.database.TransactionEntity
@@ -31,6 +32,7 @@ object CalendarEvents {
         transactions: List<TransactionEntity>,
         salaryDay: Int?,
         salaryMinor: Long?,
+        projects: List<ProjectEntity> = emptyList(),
     ): List<CalendarEvent> {
         val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return emptyList()
         val events = mutableListOf<CalendarEvent>()
@@ -61,6 +63,9 @@ object CalendarEvents {
         goals.filter { it.targetDate == date }.forEach { goal ->
             events += CalendarEvent("goal:${goal.id}", date, "goal", goal.title, "${goal.progressPercent}%")
         }
+        projects.filter { it.deadline == date }.forEach { project ->
+            events += CalendarEvent("project:${project.id}", date, "project", "Project deadline · ${project.title}", project.stage)
+        }
         transactions.filter { it.date == date && it.type == "expense" && it.category.contains("Bill", ignoreCase = true) }.forEach { tx ->
             events += CalendarEvent("bill:${tx.id}", date, "bill", tx.description, Money.format(tx.amountMinor))
         }
@@ -76,9 +81,10 @@ object CalendarEvents {
         transactions: List<TransactionEntity>,
         salaryDay: Int?,
         salaryMinor: Long?,
+        projects: List<ProjectEntity> = emptyList(),
     ): Set<String> {
         return (1..month.lengthOfMonth()).map { month.atDay(it).toString() }.filter { date ->
-            eventsOn(date, tasks, loans, savings, goals, transactions, salaryDay, salaryMinor).isNotEmpty()
+            eventsOn(date, tasks, loans, savings, goals, transactions, salaryDay, salaryMinor, projects).isNotEmpty()
         }.toSet()
     }
 }

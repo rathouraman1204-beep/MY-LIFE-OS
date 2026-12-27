@@ -10,6 +10,9 @@ data class ParsedCsvRow(
     val category: String,
     val amountMinor: Long,
     val notes: String?,
+    val accountName: String? = null,
+    val toAccountName: String? = null,
+    val essentiality: String? = null,
 )
 
 data class CsvImportResult(
@@ -49,6 +52,9 @@ object CsvLedger {
         val catIdx = header.indexOf("category")
         val amtIdx = header.indexOf("amount")
         val notesIdx = header.indexOf("notes")
+        val accountIdx = header.indexOf("account")
+        val toAccountIdx = header.indexOf("toaccount")
+        val essentialIdx = header.indexOf("essentiality")
         if (dateIdx < 0 || descIdx < 0 || amtIdx < 0) {
             return CsvImportResult(emptyList(), listOf("CSV must include at least Date, Description, and Amount columns."))
         }
@@ -73,12 +79,22 @@ object CsvLedger {
                 continue
             }
             val rawType = if (typeIdx >= 0) cells.getOrNull(typeIdx).orEmpty().lowercase() else "expense"
-            val type = if (rawType == "income") "income" else "expense"
+            val type = when (rawType) {
+                "income", "transfer" -> rawType
+                else -> "expense"
+            }
             val category = (if (catIdx >= 0) cells.getOrNull(catIdx).orEmpty() else "").ifBlank {
                 if (type == "income") "Other" else "General"
             }
             val notes = if (notesIdx >= 0) cells.getOrNull(notesIdx)?.ifBlank { null } else null
-            valid += ParsedCsvRow(lineNum, rawDate, type, description, category, amountMinor, notes)
+            val accountName = if (accountIdx >= 0) cells.getOrNull(accountIdx)?.ifBlank { null } else null
+            val toAccountName = if (toAccountIdx >= 0) cells.getOrNull(toAccountIdx)?.ifBlank { null } else null
+            val essentiality = if (essentialIdx >= 0) cells.getOrNull(essentialIdx)?.ifBlank { null } else null
+            if (type == "transfer" && toAccountName.isNullOrBlank()) {
+                errors += "Line $lineNum: Transfer needs a ToAccount."
+                continue
+            }
+            valid += ParsedCsvRow(lineNum, rawDate, type, description, category, amountMinor, notes, accountName, toAccountName, essentiality)
         }
         return CsvImportResult(valid, errors)
     }

@@ -96,7 +96,7 @@ fun ChromiumNavigationBar(
     val haptics = LocalHapticFeedback.current
     val itemWidth = 78.dp
     val highlight by animateDpAsState(
-        targetValue = itemWidth * selectedIndex,
+        targetValue = itemWidth * selectedIndex.coerceAtLeast(0),
         animationSpec = if (motion.reducedMotion) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
         label = "tab",
     )
@@ -105,14 +105,16 @@ fun ChromiumNavigationBar(
             .chromiumGlass(CircleShapeAsRounded())
             .padding(6.dp),
     ) {
-        Box(
-            Modifier
-                .offset(x = highlight)
-                .width(itemWidth)
-                .height(42.dp)
-                .clip(CircleShape)
-                .background(colors.accent.copy(alpha = 0.92f)),
-        )
+        if (selectedIndex >= 0) {
+            Box(
+                Modifier
+                    .offset(x = highlight)
+                    .width(itemWidth)
+                    .height(42.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent.copy(alpha = 0.92f)),
+            )
+        }
         Row {
             labels.forEachIndexed { index, label ->
                 val selected = index == selectedIndex

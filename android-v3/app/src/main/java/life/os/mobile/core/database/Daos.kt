@@ -170,6 +170,9 @@ interface GoalDao {
     @Query("SELECT * FROM goals WHERE status = 'active' ORDER BY priority DESC")
     fun observeActive(): Flow<List<GoalEntity>>
 
+    @Query("SELECT * FROM goals ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<GoalEntity>>
+
     @Query("SELECT * FROM goals")
     suspend fun all(): List<GoalEntity>
 
@@ -202,6 +205,9 @@ interface WorkDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDays(entities: List<WorkDayEntity>)
+
+    @Query("DELETE FROM work_days WHERE id = :id")
+    suspend fun deleteDay(id: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSettings(entity: WorkSettingsEntity)
@@ -281,6 +287,9 @@ interface FinanceExtraDao {
     @Query("DELETE FROM loan_payments WHERE loanId = :loanId")
     suspend fun deletePaymentsForLoan(loanId: String)
 
+    @Query("SELECT * FROM loan_payments WHERE loanId = :loanId")
+    suspend fun paymentsForLoan(loanId: String): List<LoanPaymentEntity>
+
     @Query("SELECT * FROM loan_payments WHERE loanId = :loanId AND paymentDate = :date")
     suspend fun paymentsOn(loanId: String, date: String): List<LoanPaymentEntity>
 
@@ -292,6 +301,12 @@ interface FinanceExtraDao {
 
     @Query("SELECT * FROM savings_contributions WHERE transactionId = :transactionId LIMIT 1")
     suspend fun contributionForTransaction(transactionId: String): SavingsContributionEntity?
+
+    @Query("SELECT * FROM savings_contributions WHERE goalId = :goalId")
+    suspend fun contributionsForGoal(goalId: String): List<SavingsContributionEntity>
+
+    @Query("DELETE FROM savings_contributions WHERE goalId = :goalId")
+    suspend fun deleteContributionsForGoal(goalId: String)
 
     @Query("DELETE FROM savings_contributions WHERE id = :id")
     suspend fun deleteContribution(id: String)

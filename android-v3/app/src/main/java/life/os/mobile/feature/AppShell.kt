@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import life.os.mobile.app.LifeOsUiState
 import life.os.mobile.app.LifeOsViewModel
 import life.os.mobile.core.common.LifeOsTime
+import life.os.mobile.core.designsystem.chromiumGlass
 import life.os.mobile.core.designsystem.ChromiumButton
 import life.os.mobile.core.designsystem.ChromiumDrawer
 import life.os.mobile.core.designsystem.ChromiumFloatingActionButton
@@ -99,7 +100,14 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
 
     fun go(target: String) {
         viewModel.rememberRoute(target)
-        nav.navigate(target) { launchSingleTop = true }
+        val root = target == RootTab.Today.route || target == RootTab.Money.route || target == RootTab.Jarvis.route
+        nav.navigate(target) {
+            launchSingleTop = true
+            if (root) {
+                popUpTo(RootTab.Today.route) { saveState = true }
+                restoreState = true
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize().background(colors.canvasBrush).haze(haze)) {
@@ -185,7 +193,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                     ) {
                         ChromiumNavigationBar(
                             labels = RootTab.entries.map { it.label },
-                            selectedIndex = RootTab.entries.indexOfFirst { it.route == route }.coerceAtLeast(0),
+                            selectedIndex = RootTab.entries.indexOfFirst { it.route == route },
                             onSelect = { go(RootTab.entries[it].route) },
                             modifier = Modifier.weight(1f),
                         )
@@ -330,7 +338,7 @@ private fun QuickSidePanel(
     var extra by remember(action) { mutableStateOf("") }
     var third by remember(action) { mutableStateOf(savings.firstOrNull()?.id.orEmpty()) }
     Column(
-        Modifier.fillMaxHeight().width(312.dp).background(colors.surface).statusBarsPadding().navigationBarsPadding().padding(20.dp),
+        Modifier.fillMaxHeight().width(312.dp).chromiumGlass(RoundedCornerShape(0.dp)).statusBarsPadding().navigationBarsPadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Quick add", color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)

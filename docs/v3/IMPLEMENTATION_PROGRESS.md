@@ -68,7 +68,7 @@ Honest unfinished service screens:
 - Cloud sync still reports not connected
 
 Debug APK after this build: `android-v3/releases/LIFE-OS-V3-debug.apk`  
-Package `life.os.mobile.v3` · `3.0.0-dev.7` · 19,124,781 bytes
+Package `life.os.mobile.v3` · `3.0.0-dev.9` · 18,828,196 bytes
 
 ---
 
@@ -80,18 +80,18 @@ Package `life.os.mobile.v3` · `3.0.0-dev.7` · 19,124,781 bytes
 | Production SHA | `v3` and `origin/main` = `397dc5e` |
 | Hybrid `android/` and `src/` | unchanged |
 | `./gradlew assembleDebug testDebugUnitTest` | BUILD SUCCESSFUL |
-| Unit tests | 10 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `CsvLedgerTest`, `HabitMathTest`, `PlannerMathTest` (2), `WorkPayTest` (2) |
-| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.7` |
-| Phone UI after `3.0.0-dev.7` | **Not re-tested on device in this pass** |
-| Product recovery pass | Light/dark only, calendar month/week/day, salary payment day, savings withdrawal. No new public APK was published because device/emulator QA is still unavailable |
+| Unit tests | 16 tests, 0 failures, including salary month reuse, V2/V3 work statuses, CSV transfers, calendar project deadlines, and cash-flow math |
+| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.9`, versionCode 9 |
+| Android test APK | compiled. Instrumented tests were not executed |
+| Phone UI after `3.0.0-dev.9` | **Not tested on a device in this pass** |
 | EMI payment writes a linked expense | Implemented in repository. Not exercised on a phone in this pass |
-| Savings contribution writes one ledger entry and updates the goal | Implemented. Transfer when the goal has a different linked account; otherwise one savings expense |
-| Salary expected/received | Implemented as income transactions with `incomeSource = salary` |
+| Savings contribution and withdrawal | Implemented as transfers through a savings holding account. Not exercised on a phone in this pass |
+| Salary expected/received | One managed salary row per month. Receiving updates the expected row and dates it on the payment day. Not exercised on a phone |
 | `adb devices` on the build machine | daemon started; no attached phone |
-| Device install | **Reported by phone QA on 2026-12-25:** `LIFE-OS-V3-debug.apk` installed on device |
-| Real V2 JSON backup import on device | **Reported by phone QA on 2026-12-25:** a real V2 JSON backup imported. Transactions, EMI records, and amounts imported and rendered properly |
-| Full UI tap-through of every screen | **Not reported** |
-| Emulator | **Not run.** `/dev/kvm` is not available on this machine |
+| Device install | **Reported by phone QA on 2026-12-25** for an earlier APK |
+| Real V2 JSON backup import on device | **Reported by phone QA on 2026-12-25** for an earlier APK |
+| Full UI tap-through of every screen | **Not done** |
+| Emulator | **Not run.** No `/dev/kvm`, no virtualization flags, no emulator package, no attached device |
 
 ---
 

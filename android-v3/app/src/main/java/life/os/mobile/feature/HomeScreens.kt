@@ -253,6 +253,7 @@ fun MoneyHubScreen(state: LifeOsUiState, go: (String) -> Unit) {
                 "Savings" to Routes.Savings,
                 "Analytics" to Routes.Analytics,
                 "What-if" to Routes.Simulator,
+                "Salary & work" to Routes.Work,
             ).chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                     row.forEach { (label, route) ->

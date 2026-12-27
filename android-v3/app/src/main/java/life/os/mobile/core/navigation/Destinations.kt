@@ -69,6 +69,8 @@ val DrawerItems = listOf(
     DrawerDestination(Routes.Notifications, "Notifications", "System"),
     DrawerDestination(Routes.Backups, "Backups", "System"),
     DrawerDestination(Routes.Sync, "Cloud sync", "System"),
+    DrawerDestination(Routes.Protection, "Digital Protection", "System"),
+    DrawerDestination(Routes.Phone, "Phone services", "System"),
     DrawerDestination(Routes.Settings, "Settings", "System"),
 )
 
@@ -76,9 +78,9 @@ fun titleForRoute(route: String, todayLabel: String): String = when (route) {
     RootTab.Money.route -> "Money"
     RootTab.Jarvis.route -> "JARVIS"
     Routes.Settings -> "Settings"
-    Routes.Work -> "Work"
+    Routes.Work -> "Salary & work"
     Routes.Focus -> "Focus"
-    Routes.Learning -> "Learning"
+    Routes.Learning -> "Learning Centre"
     Routes.Goals -> "Goals"
     Routes.Projects -> "Projects"
     Routes.Coding -> "Coding"

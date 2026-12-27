@@ -23,6 +23,9 @@ data class MonthlyCashFlow(
     val expectedIncomeMinor: Long,
     val expenseMinor: Long,
     val surplusMinor: Long,
+    val essentialMinor: Long = 0,
+    val discretionaryMinor: Long = 0,
+    val savingsRatePercent: Double = 0.0,
 )
 
 data class BudgetStatus(
@@ -89,6 +92,8 @@ object FinanceMath {
         var income = 0L
         var expected = 0L
         var expense = 0L
+        var essential = 0L
+        var discretionary = 0L
         for (tx in transactions) {
             if (!tx.date.startsWith(month)) continue
             when (tx.type) {
@@ -97,10 +102,32 @@ object FinanceMath {
                 } else {
                     income += tx.amountMinor
                 }
-                "expense" -> expense += tx.amountMinor
+                "expense" -> {
+                    expense += tx.amountMinor
+                    if (tx.essentiality == "essential") essential += tx.amountMinor else discretionary += tx.amountMinor
+                }
             }
         }
-        return MonthlyCashFlow(income, expected, expense, income - expense)
+        val rate = if (income > 0) ((income - expense) * 1000.0 / income).roundToInt() / 10.0 else 0.0
+        return MonthlyCashFlow(income, expected, expense, income - expense, essential, discretionary, rate)
+    }
+
+    fun whatIfSurplus(
+        incomeMinor: Long,
+        essentialMinor: Long,
+        discretionaryMinor: Long,
+        emiMinor: Long,
+        incomeDeltaMinor: Long,
+        essentialDeltaPercent: Int,
+        discretionaryDeltaPercent: Int,
+        extraEmiMinor: Long,
+    ): Pair<Long, Long> {
+        val baseline = incomeMinor - (essentialMinor + discretionaryMinor + emiMinor)
+        val simIncome = max(0L, incomeMinor + incomeDeltaMinor)
+        val simEssential = max(0L, (essentialMinor * (100 + essentialDeltaPercent) / 100.0).roundToLong())
+        val simDiscretionary = max(0L, (discretionaryMinor * (100 + discretionaryDeltaPercent) / 100.0).roundToLong())
+        val simulated = simIncome - (simEssential + simDiscretionary + emiMinor + max(0L, extraEmiMinor))
+        return baseline to simulated
     }
 
     fun budgetStatuses(

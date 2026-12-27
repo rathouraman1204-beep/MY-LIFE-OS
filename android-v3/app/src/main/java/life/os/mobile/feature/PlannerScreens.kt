@@ -123,10 +123,10 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var selected by remember { mutableStateOf(state.today) }
     val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
     val marked = life.os.mobile.core.common.CalendarEvents.datesWithEvents(
-        month, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor,
+        month, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor, state.projects,
     )
     val events = life.os.mobile.core.common.CalendarEvents.eventsOn(
-        selected, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor,
+        selected, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor, state.projects,
     )
     val first = month.atDay(1)
     val blanks = (first.dayOfWeek.value + 6) % 7
@@ -203,7 +203,7 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             items((0..6).toList()) { offset ->
                 val iso = weekStart.plusDays(offset.toLong()).toString()
                 val dayEvents = life.os.mobile.core.common.CalendarEvents.eventsOn(
-                    iso, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor,
+                    iso, state.tasks, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor, state.projects,
                 )
                 ChromiumCard(onClick = { selected = iso; mode = "day" }) {
                     Text(iso, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
