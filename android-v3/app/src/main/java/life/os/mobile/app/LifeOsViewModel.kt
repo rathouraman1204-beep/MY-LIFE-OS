@@ -80,6 +80,7 @@ data class LifeOsUiState(
     val today: String = "",
     val error: String? = null,
     val importMessage: String? = null,
+    val jarvisThinking: Boolean = false,
 )
 
 private data class CoreSnapshot(
@@ -124,6 +125,7 @@ class LifeOsViewModel @Inject constructor(
 ) : ViewModel() {
     private val conversationId = "default"
     private val importMessage = MutableStateFlow<String?>(null)
+    private val jarvisThinking = MutableStateFlow(false)
     private val bootError = MutableStateFlow<String?>(null)
 
     private val core = combine(
@@ -197,17 +199,20 @@ class LifeOsViewModel @Inject constructor(
         combine(repository.outboxCount, repository.allHabits, repository.workSettings, devicePreferences.flow, importMessage) { outbox, allHabits, workSettings, device, imported ->
             Triple(outbox, allHabits, Triple(workSettings, device, imported))
         },
-        combine(bootError, repository.loanPayments, repository.allAccounts) { error, payments, allAccounts -> Triple(error, payments, allAccounts) },
+        combine(bootError, repository.loanPayments, repository.allAccounts, jarvisThinking) { error, payments, allAccounts, thinking ->
+            Triple(error, payments, Triple(allAccounts, thinking, Unit))
+        },
     ) { snapshot, extras, boot ->
         snapshot.copy(
             outboxCount = extras.first,
             allHabits = extras.second,
-            allAccounts = boot.third,
+            allAccounts = boot.third.first,
             workSettings = extras.third.first,
             device = extras.third.second,
             importMessage = extras.third.third,
             loanPayments = boot.second,
             error = boot.first,
+            jarvisThinking = boot.third.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LifeOsUiState())
 
@@ -627,21 +632,33 @@ class LifeOsViewModel @Inject constructor(
         val question = text.trim()
         if (question.isEmpty()) return@launch
         repository.addJarvisMessage(conversationId, "user", question)
-        repository.addJarvisMessage(conversationId, "assistant", localJarvisAnswer(question))
+        jarvisThinking.value = true
+        val gateway = if (state.value.device.jarvisPreview) {
+            life.os.mobile.jarvis.PreviewJarvisGateway()
+        } else {
+            life.os.mobile.jarvis.DisconnectedJarvisGateway()
+        }
+        val reply = gateway.reply(question)
+        repository.addJarvisMessage(conversationId, "assistant", reply.content)
+        jarvisThinking.value = false
     }
 
     fun newJarvisConversation() = viewModelScope.launch {
         repository.clearJarvis(conversationId)
-        repository.addJarvisMessage(conversationId, "assistant", localBriefing())
+    }
+
+    fun setJarvisPreview(enabled: Boolean) = viewModelScope.launch {
+        devicePreferences.setJarvisPreview(enabled)
     }
 
     fun importBackup(raw: String) = viewModelScope.launch {
         runCatching { importer.importJson(raw) }
             .onSuccess { report ->
                 repository.refreshWidget()
+                val audit = life.os.mobile.core.data.MigrationAudit.inspect(raw)
                 val detail = report.imported.entries.joinToString(", ") { "${it.key} ${it.value}" }
                 val live = repository.snapshotForSearch()
-                importMessage.value = "Imported ${report.imported.values.sum()} backup rows. Rejected ${report.rejected}. $detail. Live counts: accounts ${live.accounts.size}, transactions ${live.transactions.size}, tasks ${live.tasks.size}."
+                importMessage.value = "Imported ${report.imported.values.sum()} backup rows. Rejected ${report.rejected}. $detail. ${audit.summary()} Live counts: accounts ${live.accounts.size}, transactions ${live.transactions.size}, tasks ${live.tasks.size}."
             }
             .onFailure { importMessage.value = it.message ?: "Import failed." }
     }
@@ -659,7 +676,7 @@ class LifeOsViewModel @Inject constructor(
         val spent = state.value.transactions.filter { it.date == today && it.type == "expense" }.sumOf { it.amountMinor }
         val currency = state.value.prefs?.currency ?: "INR"
         val habitsDone = state.value.habitLogs.count { it.date == today && it.status == "completed" }
-        return "Local briefing for $today: $open open tasks, ${Money.format(spent, currency)} spent, $habitsDone of ${state.value.habits.size} habits done. Cloud JARVIS is not connected in this V3 build."
+        return "Today: $open open tasks, ${Money.format(spent, currency)} spent, $habitsDone of ${state.value.habits.size} habits done."
     }
 
     private fun localJarvisAnswer(question: String): String {

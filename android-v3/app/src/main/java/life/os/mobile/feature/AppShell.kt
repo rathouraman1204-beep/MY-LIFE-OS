@@ -220,7 +220,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                 ) {
                     composable(RootTab.Today.route) { TodayScreen(state, viewModel, ::go) }
                     composable(RootTab.Money.route) { MoneyHubScreen(state, ::go) }
-                    composable(RootTab.Jarvis.route) { JarvisScreen(state, viewModel) }
+                    composable(RootTab.Jarvis.route) { life.os.mobile.feature.JarvisScreen(state, viewModel) }
                     composable(Routes.Planner) { PlannerScreen(state, viewModel) }
                     composable(Routes.Calendar) { CalendarScreen(state, viewModel, ::go) }
                     composable(Routes.Habits) { HabitsScreen(state, viewModel) }
@@ -367,7 +367,7 @@ private fun QuickSidePanel(
                 )
             }
             actions.forEach { (label, value) -> ChromiumButton(label, { onAction(value) }, Modifier.fillMaxWidth(), filled = false) }
-            Text("Attach document is not available yet. Files are not stored in this V3 build.", color = colors.textMuted, fontSize = 12.sp)
+            Text("File attachments are chosen on the JARVIS screen. They are not sent anywhere while AI is disconnected.", color = colors.textMuted, fontSize = 12.sp)
             if (route != RootTab.Money.route && route != RootTab.Jarvis.route) {
                 ChromiumButton("Start focus", onStartFocus, Modifier.fillMaxWidth())
             }

@@ -38,12 +38,12 @@ import life.os.mobile.core.designsystem.LocalChromium
 @Composable
 fun SyncScreen(state: LifeOsUiState) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Local queue only until owner login exists.")
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Local data stays on this phone while cloud access is unavailable.")
         ChromiumCard {
             Text("Cloud sync", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            ChromiumStatusIndicator("Not connected", "warn")
-            Text("Supabase owner login and cloud sync are not connected in this V3 build.", color = LocalChromium.current.textSecondary)
-            Text("${state.outboxCount} local changes are queued for a later sync.", color = LocalChromium.current.accent)
+            ChromiumStatusIndicator("Waiting for owner credentials", "warn")
+            Text("The existing backend can sync after an owner login and a publishable key are supplied outside this repository. Those credentials are not present in this build, so nothing is uploaded.", color = LocalChromium.current.textSecondary)
+            Text("${state.outboxCount} local changes are queued and remain on this phone.", color = LocalChromium.current.accent)
         }
         ChromiumCard {
             Text("What is ready", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
@@ -55,10 +55,12 @@ fun SyncScreen(state: LifeOsUiState) {
 @Composable
 fun HonestServiceScreen(title: String, detail: String) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader(title, "Status of the earlier Android service.")
         ChromiumCard {
             Text(title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            ChromiumStatusIndicator("Not reconnected", "warn")
+            ChromiumStatusIndicator("Not restored in this V3 package", "warn")
             Text(detail, color = LocalChromium.current.textSecondary)
+            Text("The current LIFE OS app can keep running these services until a device-tested native port is approved.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
         }
     }
 }

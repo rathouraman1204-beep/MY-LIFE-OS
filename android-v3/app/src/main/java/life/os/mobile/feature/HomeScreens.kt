@@ -187,22 +187,6 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
     }
 }
 
-@Composable
-fun JarvisScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    var draft by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        ChromiumPageHeader("JARVIS", "Local answers from this phone. Cloud chat is not connected.")
-        ChromiumButton("New conversation", { viewModel.newJarvisConversation() }, Modifier.fillMaxWidth(), filled = false)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(state.jarvis, key = { it.id }) { ChromiumChatBubble(it.content, it.role == "user") }
-        }
-        ChromiumTextField(draft, { draft = it }, "Ask about spending, tasks, habits, goals, work, or focus")
-        Spacer(Modifier.height(8.dp))
-        ChromiumButton("Send", { viewModel.sendJarvis(draft); draft = "" }, Modifier.fillMaxWidth())
-    }
-}
-
 private data class SearchHit(val category: String, val title: String, val route: String)
 
 @Composable

@@ -23,7 +23,7 @@ Screen, navigation, and on-device persistence QA were **not** performed here.
 
 | Suite | Result |
 | --- | --- |
-| `./gradlew testDebugUnitTest` | 19 tests, 0 failures, 0 errors |
+| `./gradlew testDebugUnitTest` | 22 tests, 0 failures, 0 errors, including JARVIS disconnect/preview and backup audit |
 | Money, finance math, CSV, habits, planner, work pay, salary month reuse | Passed |
 | Calendar salary-day clamp and project deadlines | Passed |
 | Integrated salary, EMI, savings, task, calendar, cash-flow, and transfer balances | Passed |
@@ -47,6 +47,10 @@ Screen, navigation, and on-device persistence QA were **not** performed here.
 Dashboard, calendar, salary and work, EMI, savings, transactions, accounts, budgets, life goals linked to savings, tasks, study timer and manual sessions, habits, journal, notifications, settings, and JSON backup import/export.
 
 Salary, EMI, savings transfers, tasks, and deadlines feed the calendar, dashboard, reminders, and reviews from the same Room records.
+
+## Not claimed
+
+This commit is not a final delivery. Device QA, owner cloud credentials, release signing, and in-place Dexie access are still missing. JARVIS AI is intentionally deferred.
 
 ## Remaining limitations
 

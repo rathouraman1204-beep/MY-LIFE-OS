@@ -726,6 +726,8 @@ class LifeOsRepository @Inject constructor(
         db.study().upsertTimer(
             current.copy(status = "running", startedAtMs = System.currentTimeMillis(), phase = "focus"),
         )
+        life.os.mobile.core.work.FocusNotice.show(context, "Focus timer running")
+        refreshWidget()
     }
 
     suspend fun pauseTimer() {
@@ -733,6 +735,8 @@ class LifeOsRepository @Inject constructor(
         val started = current.startedAtMs ?: System.currentTimeMillis()
         val elapsed = current.pausedAccumulatedMs + (System.currentTimeMillis() - started)
         db.study().upsertTimer(current.copy(status = "paused", startedAtMs = null, pausedAccumulatedMs = elapsed))
+        life.os.mobile.core.work.FocusNotice.show(context, "Focus timer paused")
+        refreshWidget()
     }
 
     suspend fun stopTimer(date: String) {
@@ -766,6 +770,8 @@ class LifeOsRepository @Inject constructor(
         db.study().upsertTimer(
             current.copy(status = "idle", startedAtMs = null, pausedAccumulatedMs = 0, phase = "focus"),
         )
+        life.os.mobile.core.work.FocusNotice.clear(context)
+        refreshWidget()
     }
 
     suspend fun setTimerSubject(subjectId: String?) {
@@ -828,6 +834,7 @@ class LifeOsRepository @Inject constructor(
         val today = LifeOsTime.todayIso(timezone)
         val open = db.tasks().all().filter { it.date == today && it.status != "done" }
         val spent = db.transactions().all().filter { it.date == today && it.type == "expense" }.sumOf { it.amountMinor }
+        WidgetSnapshot.writeTimer(context, db.study().getTimer()?.status ?: "idle")
         WidgetSnapshot.write(
             context = context,
             date = today,
