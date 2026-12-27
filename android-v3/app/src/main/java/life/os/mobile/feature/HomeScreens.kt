@@ -46,7 +46,7 @@ import life.os.mobile.core.designsystem.LocalChromium
 import life.os.mobile.core.navigation.DrawerItems
 import life.os.mobile.core.navigation.Routes
 
-private val TodayCards = listOf("briefing", "tasks", "money", "habits", "study", "focus", "schedule", "goals", "protection")
+private val TodayCards = listOf("briefing", "tasks", "money", "salary", "savings", "habits", "study", "focus", "schedule", "goals")
 
 @Composable
 fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -> Unit) {
@@ -65,13 +65,22 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
     val budgetLeft = budgets.sumOf { it.remainingMinor }
     val emiDue = state.loans.filter { loan ->
         val analysis = FinanceMath.analyzeLoan(loan)
-        !analysis.paidOff && loan.paymentDay == state.today.takeLast(2).toIntOrNull()
+        val due = life.os.mobile.core.common.CalendarEvents.salaryDate(java.time.YearMonth.parse(state.today.take(7)), loan.paymentDay).toString()
+        !analysis.paidOff && due == state.today
+    }
+    val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
+    val salaryToday = life.os.mobile.core.common.ReminderDigest.forDate(
+        state.today, state.tasks, state.loans, state.savings, state.transactions, rule?.paymentDay, rule?.rateMinor,
+    ).filter { it.kind == "salary" || it.kind == "emi" || it.kind == "savings" }
+    val weekSpend = (6 downTo 0).map { offset ->
+        val day = life.os.mobile.core.common.PlannerMath.addDays(state.today, -offset.toLong())
+        day.takeLast(2) to state.transactions.filter { it.date == day && it.type == "expense" }.sumOf { it.amountMinor }
     }
     var editingDashboard by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
-            Text("${LifeOsTime.greeting(prefs.timezone)}, ${prefs.profileName}.", color = colors.textPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-            Text(LifeOsTime.clock(prefs.timezone), color = colors.textSecondary)
+            Text("${LifeOsTime.greeting(prefs.timezone)}, ${prefs.profileName}.", color = colors.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            Text(LifeOsTime.clock(prefs.timezone), color = colors.textSecondary, fontSize = 15.sp)
         }
         item {
             ChromiumButton(if (editingDashboard) "Done arranging" else "Arrange dashboard", { editingDashboard = !editingDashboard }, Modifier.fillMaxWidth(), filled = false)
@@ -108,10 +117,32 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
                 ChromiumKpi("Budget left", if (budgets.isEmpty()) "No budget" else Money.format(budgetLeft, prefs.currency), "${budgets.size} limits", Modifier.weight(1f))
             }
         }
+        if ("money" !in hidden) item {
+            ChromiumCard {
+                Text("Last 7 days spending", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                life.os.mobile.core.designsystem.ChromiumBarChart(weekSpend)
+            }
+        }
+        if ("salary" !in hidden) item {
+            ChromiumCard(onClick = { go(Routes.Work) }) {
+                Text("Salary and dues", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                if (salaryToday.isEmpty()) Text("No salary, EMI, or savings deadline today.", color = colors.textMuted, fontSize = 13.sp)
+                salaryToday.forEach { Text("${it.title} · ${it.detail}", color = colors.textSecondary, fontSize = 15.sp) }
+            }
+        }
+        if ("savings" !in hidden) item {
+            ChromiumCard(onClick = { go(Routes.Savings) }) {
+                Text("Savings", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                if (state.savings.isEmpty()) Text("No savings goals yet.", color = colors.textMuted, fontSize = 13.sp)
+                state.savings.take(3).forEach { goal ->
+                    Text("${goal.name} · ${FinanceMath.savingsProgress(goal)}%", color = colors.textSecondary, fontSize = 15.sp)
+                }
+            }
+        }
         if ("money" !in hidden && emiDue.isNotEmpty()) item {
             ChromiumCard(onClick = { go(Routes.Emi) }) {
-                Text("EMI due today", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                emiDue.forEach { Text("${it.name} · ${Money.format(it.emiMinor, prefs.currency)}", color = colors.warning) }
+                Text("EMI due today", color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                emiDue.forEach { Text("${it.name} · ${Money.format(it.emiMinor, prefs.currency)}", color = colors.warning, fontSize = 15.sp) }
             }
         }
         if ("habits" !in hidden) item {
@@ -142,13 +173,6 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
                 Text("Goals", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                 if (state.goals.isEmpty()) Text("No active goals.", color = colors.textMuted)
                 state.goals.take(4).forEach { Text("${it.title} · ${it.progressPercent}%", color = colors.textSecondary) }
-            }
-        }
-        if ("protection" !in hidden) item {
-            ChromiumCard(onClick = { go(Routes.Protection) }) {
-                Text("Protection", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                ChromiumStatusIndicator("Not connected in V3", "warn")
-                Text("The current Life OS protection services stay in the installed V2 app.", color = colors.textMuted, fontSize = 12.sp)
             }
         }
         if ("habits" !in hidden) item {

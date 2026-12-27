@@ -50,6 +50,10 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var start by remember { mutableStateOf("") }
     var end by remember { mutableStateOf("") }
     var recurrence by remember { mutableStateOf("none") }
+    var category by remember { mutableStateOf("Personal") }
+    var priority by remember { mutableStateOf("medium") }
+    var notes by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
     val dayTasks = state.tasks.filter { it.date == selected }
@@ -84,6 +88,11 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     if (adding) {
         ChromiumDialog("Add block", onDismiss = { adding = false }) {
             ChromiumTextField(title, { title = it }, "Task or block title")
+            ChromiumTextField(category, { category = it }, "Category")
+            ChromiumTextField(notes, { notes = it }, "Notes", singleLine = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("low", "medium", "high").forEach { ChromiumButton(it, { priority = it }, Modifier.weight(1f), filled = priority == it) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChromiumTextField(start, { start = it }, "Start HH:mm", Modifier.weight(1f))
                 ChromiumTextField(end, { end = it }, "End HH:mm", Modifier.weight(1f))
@@ -91,9 +100,18 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("none", "daily", "weekly").forEach { ChromiumButton(it, { recurrence = it }, Modifier.weight(1f), filled = recurrence == it) }
             }
+            formError?.let { Text(it, color = colors.danger, fontSize = 13.sp) }
             ChromiumButton("Save", {
-                viewModel.addTask(title, selected, start.ifBlank { null }, end.ifBlank { null }, recurrence)
-                title = ""; start = ""; end = ""; adding = false
+                val rules = life.os.mobile.core.common.InputRules
+                formError = when {
+                    !rules.required(title) -> "Enter a title."
+                    !rules.clock(start) || !rules.clock(end) -> "Use HH:mm for start and end."
+                    else -> null
+                }
+                if (formError == null) {
+                    viewModel.addTask(title, selected, start.ifBlank { null }, end.ifBlank { null }, recurrence, category, priority, notes.ifBlank { null })
+                    title = ""; start = ""; end = ""; notes = ""; adding = false
+                }
             }, Modifier.fillMaxWidth())
         }
     }
@@ -116,7 +134,7 @@ fun PlannerScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 }
 
 @Composable
-fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -> Unit) {
     val colors = LocalChromium.current
     var mode by remember { mutableStateOf("month") }
     var month by remember { mutableStateOf(YearMonth.parse(state.today.take(7))) }
@@ -217,8 +235,19 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 Text(selected, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 if (events.isEmpty()) Text("No events on this date.", color = colors.textMuted, fontSize = 14.sp)
                 events.forEach { event ->
-                    Text(event.title, color = colors.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                    Text(event.detail, color = colors.textSecondary, fontSize = 13.sp)
+                    val route = when (event.kind) {
+                        "task" -> life.os.mobile.core.navigation.Routes.Planner
+                        "emi" -> life.os.mobile.core.navigation.Routes.Emi
+                        "salary" -> life.os.mobile.core.navigation.Routes.Work
+                        "savings" -> life.os.mobile.core.navigation.Routes.Savings
+                        "goal" -> life.os.mobile.core.navigation.Routes.Goals
+                        "project" -> life.os.mobile.core.navigation.Routes.Projects
+                        else -> life.os.mobile.core.navigation.Routes.Transactions
+                    }
+                    ChromiumCard(onClick = { go(route) }) {
+                        Text(event.title, color = colors.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                        Text(event.detail, color = colors.textSecondary, fontSize = 13.sp)
+                    }
                 }
             }
         }
@@ -244,6 +273,14 @@ fun ReviewScreen(state: LifeOsUiState, weekly: Boolean) {
         }
         item { ChromiumCard { Text("Tasks", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("${tasks.count { it.status == "done" }} done · ${tasks.count { it.status != "done" }} open", color = colors.textSecondary) } }
         item { ChromiumCard { Text("Money", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("Income ${Money.format(income, currency)} · Spent ${Money.format(spent, currency)}", color = colors.textSecondary) } }
+        item {
+            val saved = state.contributions.filter { it.date in start..end && it.amountMinor > 0 }.sumOf { it.amountMinor }
+            val emiPaid = state.loanPayments.count { it.paymentDate in start..end }
+            ChromiumCard {
+                Text("Savings and EMI", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                Text("Contributed ${Money.format(saved, currency)} · $emiPaid EMI payment(s)", color = colors.textSecondary)
+            }
+        }
         item { ChromiumCard { Text("Study", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("$study minutes logged", color = colors.textSecondary) } }
         item { ChromiumCard { Text("Habits", color = colors.textPrimary, fontWeight = FontWeight.SemiBold); Text("$habits completions", color = colors.textSecondary) } }
     }

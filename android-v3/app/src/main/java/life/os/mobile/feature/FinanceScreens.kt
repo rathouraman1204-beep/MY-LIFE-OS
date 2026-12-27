@@ -660,6 +660,16 @@ fun AnalyticsScreen(state: LifeOsUiState) {
             }
         }
         item { ChromiumKpi("Essential / discretionary", "${Money.format(flow.essentialMinor, currency)} / ${Money.format(flow.discretionaryMinor, currency)}", "This month") }
+        item {
+            val week = (6 downTo 0).map { offset ->
+                val day = life.os.mobile.core.common.PlannerMath.addDays(state.today, -offset.toLong())
+                day.takeLast(2) to state.transactions.filter { it.date == day && it.type == "expense" }.sumOf { it.amountMinor }
+            }
+            ChromiumCard {
+                Text("Last 7 days", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                life.os.mobile.core.designsystem.ChromiumBarChart(week)
+            }
+        }
         if (totals.isEmpty()) item { ChromiumEmptyState("No spending this month", "Add expenses to see category totals.") }
         items(totals) { (category, amount) ->
             ChromiumCard {

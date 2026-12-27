@@ -116,6 +116,12 @@ interface HabitDao {
     @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND date = :date")
     suspend fun deleteLog(habitId: String, date: String)
 
+    @Query("DELETE FROM habits WHERE id = :id")
+    suspend fun deleteHabit(id: String)
+
+    @Query("DELETE FROM habit_logs WHERE habitId = :habitId")
+    suspend fun deleteLogsForHabit(habitId: String)
+
     @Query("SELECT * FROM habits")
     fun observeAllHabits(): Flow<List<HabitEntity>>
 }
@@ -145,6 +151,9 @@ interface StudyDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTimer(entity: ActiveTimerEntity)
+
+    @Query("DELETE FROM study_sessions WHERE id = :id")
+    suspend fun deleteSession(id: String)
 }
 
 @Dao

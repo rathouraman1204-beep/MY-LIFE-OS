@@ -222,7 +222,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                     composable(RootTab.Money.route) { MoneyHubScreen(state, ::go) }
                     composable(RootTab.Jarvis.route) { JarvisScreen(state, viewModel) }
                     composable(Routes.Planner) { PlannerScreen(state, viewModel) }
-                    composable(Routes.Calendar) { CalendarScreen(state, viewModel) }
+                    composable(Routes.Calendar) { CalendarScreen(state, viewModel, ::go) }
                     composable(Routes.Habits) { HabitsScreen(state, viewModel) }
                     composable(Routes.Journal) { JournalScreen(state, viewModel) }
                     composable(Routes.Search) { SearchScreen(state, viewModel, ::go) }

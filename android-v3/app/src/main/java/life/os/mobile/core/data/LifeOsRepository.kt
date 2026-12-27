@@ -440,6 +440,12 @@ class LifeOsRepository @Inject constructor(
         refreshWidget()
     }
 
+    suspend fun deleteHabit(id: String) {
+        db.habits().deleteLogsForHabit(id)
+        db.habits().deleteHabit(id)
+        queue("habits", id, "delete")
+    }
+
     suspend fun addHabit(name: String, frequency: String = "daily") {
         val now = LifeOsTime.nowIso()
         val entity = HabitEntity(newId(), name.trim(), "Personal", frequency, 7, null, null, null, false, false, now, now)
@@ -589,19 +595,25 @@ class LifeOsRepository @Inject constructor(
         refreshWidget()
     }
 
-    suspend fun addGoal(title: String) {
+    suspend fun addGoal(
+        title: String,
+        horizon: String = "yearly",
+        targetDate: String? = null,
+        linkedSavingsGoalId: String? = null,
+        category: String = "Personal",
+    ) {
         val now = LifeOsTime.nowIso()
         val entity = GoalEntity(
             id = newId(),
             title = title.trim(),
-            horizon = "year",
-            category = "Personal",
+            horizon = horizon.ifBlank { "yearly" },
+            category = category.ifBlank { "Personal" },
             priority = "medium",
-            targetDate = null,
+            targetDate = targetDate?.ifBlank { null },
             status = "active",
             progressPercent = 0,
             milestonesJson = "[]",
-            linkedSavingsGoalId = null,
+            linkedSavingsGoalId = linkedSavingsGoalId,
             linkedSubjectId = null,
             notes = null,
             isDemo = false,
@@ -754,6 +766,35 @@ class LifeOsRepository @Inject constructor(
         db.study().upsertTimer(
             current.copy(status = "idle", startedAtMs = null, pausedAccumulatedMs = 0, phase = "focus"),
         )
+    }
+
+    suspend fun setTimerSubject(subjectId: String?) {
+        val current = db.study().getTimer() ?: return
+        db.study().upsertTimer(current.copy(subjectId = subjectId))
+    }
+
+    suspend fun logStudySession(subjectId: String, minutes: Int, date: String, notes: String?) {
+        if (minutes <= 0) return
+        val now = LifeOsTime.nowIso()
+        db.study().upsertSession(
+            StudySessionEntity(
+                id = newId(),
+                subjectId = subjectId.ifBlank { "general" },
+                topicId = null,
+                mode = "manual",
+                startedAt = "${date}T00:00:00Z",
+                endedAt = now,
+                durationMinutes = minutes,
+                notes = notes?.ifBlank { null },
+                isDemo = false,
+                createdAt = now,
+            ),
+        )
+    }
+
+    suspend fun deleteStudySession(id: String) {
+        db.study().deleteSession(id)
+        queue("studySessions", id, "delete")
     }
 
     suspend fun addJarvisMessage(conversationId: String, role: String, content: String) {

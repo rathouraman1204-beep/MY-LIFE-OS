@@ -60,6 +60,26 @@ fun ChromiumCard(
 }
 
 @Composable
+fun ChromiumBarChart(values: List<Pair<String, Long>>, modifier: Modifier = Modifier) {
+    val colors = LocalChromium.current
+    val max = (values.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+    Row(modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+        values.forEach { (label, value) ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height((8 + (64 * value / max)).toInt().dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (value == 0L) colors.elevated else colors.accent.copy(alpha = 0.85f)),
+                )
+                Text(label, color = colors.textMuted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
 fun ChromiumPageHeader(title: String, subtitle: String? = null, action: String? = null, onAction: (() -> Unit)? = null) {
     val colors = LocalChromium.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

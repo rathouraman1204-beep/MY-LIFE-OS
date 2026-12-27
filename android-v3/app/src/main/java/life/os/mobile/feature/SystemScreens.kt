@@ -69,7 +69,7 @@ fun NotificationsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChromiumCard {
             Text("Notifications", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            Text("When this is on, LIFE OS V3 can remind you about today’s open tasks. Android may ask for notification permission.", color = LocalChromium.current.textSecondary)
+            Text("When this is on, LIFE OS V3 reminds you about today’s open tasks, EMI due dates, salary day, and savings deadlines.", color = LocalChromium.current.textSecondary)
             ChromiumButton(
                 if (state.prefs?.notificationsEnabled == true) "Notifications on" else "Notifications off",
                 {
@@ -81,6 +81,17 @@ fun NotificationsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 },
                 Modifier.fillMaxWidth(),
             )
+        }
+        val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
+        val reminders = life.os.mobile.core.common.ReminderDigest.forDate(
+            state.today, state.tasks, state.loans, state.savings, state.transactions, rule?.paymentDay, rule?.rateMinor,
+        )
+        ChromiumCard {
+            Text("Today", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            if (reminders.isEmpty()) Text("Nothing is due today.", color = LocalChromium.current.textMuted)
+            reminders.forEach { reminder ->
+                Text("${reminder.title} · ${reminder.detail}", color = LocalChromium.current.textSecondary)
+            }
         }
     }
 }
@@ -94,6 +105,8 @@ fun BackupsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(state.prefs?.profileName.orEmpty()) }
+    var tagline by remember { mutableStateOf(state.prefs?.tagline.orEmpty()) }
+    var studyTarget by remember { mutableStateOf((state.prefs?.dailyStudyTargetMinutes ?: 120).toString()) }
     var currency by remember { mutableStateOf(state.prefs?.currency ?: "INR") }
     var timezone by remember { mutableStateOf(state.prefs?.timezone ?: "Asia/Kolkata") }
     var confirmWipe by remember { mutableStateOf(false) }
@@ -103,9 +116,11 @@ fun SettingsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         life.os.mobile.core.designsystem.ChromiumPageHeader("Settings", "Profile, appearance, categories, and backups.")
         Text("Profile", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
         ChromiumTextField(name, { name = it }, "Name")
+        ChromiumTextField(tagline, { tagline = it }, "Tagline")
         ChromiumTextField(currency, { currency = it }, "Currency")
         ChromiumTextField(timezone, { timezone = it }, "Timezone")
-        ChromiumButton("Save profile", { viewModel.updateProfile(name, currency, timezone) }, Modifier.fillMaxWidth())
+        ChromiumTextField(studyTarget, { studyTarget = it }, "Daily study target minutes")
+        ChromiumButton("Save profile", { viewModel.updateProfile(name, currency, timezone, studyTarget, tagline) }, Modifier.fillMaxWidth())
         Text("Appearance", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("dark" to "Dark", "light" to "Light").forEach { (id, label) ->

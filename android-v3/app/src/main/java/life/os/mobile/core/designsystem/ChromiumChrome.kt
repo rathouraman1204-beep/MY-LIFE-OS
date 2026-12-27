@@ -63,10 +63,15 @@ fun Modifier.chromiumGlass(
     val colors = LocalChromium.current
     val motion = LocalChromiumMotion.current
     val haze = LocalHazeState.current
-    val alpha = if (colors.dark) 0.82f else 0.92f
+    val alpha = when {
+        motion.glassLevel == 0 -> 1f
+        colors.dark -> 0.92f
+        else -> 0.96f
+    }
     val blur = when {
         motion.reducedMotion || motion.glassLevel == 0 -> 0.dp
-        else -> 14.dp
+        motion.glassLevel == 1 -> 8.dp
+        else -> 12.dp
     }
     val glass = this
         .clip(shape)

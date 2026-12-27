@@ -233,17 +233,27 @@ class LifeOsViewModel @Inject constructor(
         }
     }
 
-    fun addTask(title: String, date: String? = null, start: String? = null, end: String? = null, recurrence: String = "none") = viewModelScope.launch {
+    fun addTask(
+        title: String,
+        date: String? = null,
+        start: String? = null,
+        end: String? = null,
+        recurrence: String = "none",
+        category: String = "Personal",
+        priority: String = "medium",
+        notes: String? = null,
+    ) = viewModelScope.launch {
         val day = date ?: state.value.today.ifBlank { LifeOsTime.todayIso("Asia/Kolkata") }
-        if (title.isBlank()) return@launch
-        repository.addTask(title, day, startTime = start, endTime = end, recurrence = recurrence)
+        if (title.isBlank() || !life.os.mobile.core.common.InputRules.isoDate(day)) return@launch
+        if (!life.os.mobile.core.common.InputRules.clock(start.orEmpty()) || !life.os.mobile.core.common.InputRules.clock(end.orEmpty())) return@launch
+        repository.addTask(title, day, category, start, end, recurrence, notes, priority)
         val copies = when (recurrence) {
             "daily" -> (1..13).map { life.os.mobile.core.common.PlannerMath.addDays(day, it.toLong()) }
             "weekly" -> (1..8).map { life.os.mobile.core.common.PlannerMath.addDays(day, it * 7L) }
             else -> emptyList()
         }
         copies.forEach { next ->
-            repository.addTask(title, next, startTime = start, endTime = end, recurrence = recurrence)
+            repository.addTask(title, next, category, start, end, recurrence, notes, priority)
         }
     }
 
@@ -251,7 +261,8 @@ class LifeOsViewModel @Inject constructor(
     fun deleteTask(id: String) = viewModelScope.launch { repository.deleteTask(id) }
     fun toggleTask(task: TaskEntity) = viewModelScope.launch { repository.toggleTask(task) }
 
-    fun addHabit(name: String) = viewModelScope.launch { if (name.isNotBlank()) repository.addHabit(name) }
+    fun addHabit(name: String, frequency: String = "daily") = viewModelScope.launch { if (name.isNotBlank()) repository.addHabit(name, frequency) }
+    fun deleteHabit(id: String) = viewModelScope.launch { repository.deleteHabit(id) }
     fun saveHabit(habit: HabitEntity) = viewModelScope.launch { repository.saveHabit(habit) }
     fun skipHabit(habit: HabitEntity) = viewModelScope.launch {
         repository.skipHabit(habit, state.value.today.ifBlank { LifeOsTime.todayIso("Asia/Kolkata") })
@@ -261,18 +272,20 @@ class LifeOsViewModel @Inject constructor(
         repository.toggleHabit(habit, state.value.today.ifBlank { LifeOsTime.todayIso("Asia/Kolkata") }, completed)
     }
 
-    fun addJournal(content: String, mood: String? = null, tags: String = "") = viewModelScope.launch {
-        if (content.isNotBlank()) {
+    fun addJournal(content: String, mood: String? = null, tags: String = "", title: String? = null, date: String = state.value.today) = viewModelScope.launch {
+        if (content.isNotBlank() && life.os.mobile.core.common.InputRules.isoDate(date)) {
             val tagsJson = tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
                 .joinToString(prefix = "[", postfix = "]") { "\"$it\"" }
-            repository.addJournal(content, state.value.today, mood = mood, tagsJson = if (tags.isBlank()) "[]" else tagsJson)
+            repository.addJournal(content, date, title = title?.ifBlank { null }, mood = mood, tagsJson = if (tags.isBlank()) "[]" else tagsJson)
         }
     }
 
     fun saveJournal(entry: JournalEntryEntity) = viewModelScope.launch { repository.saveJournal(entry) }
     fun deleteJournal(id: String) = viewModelScope.launch { repository.deleteJournal(id) }
 
-    fun addGoal(title: String) = viewModelScope.launch { if (title.isNotBlank()) repository.addGoal(title) }
+    fun addGoal(title: String, horizon: String = "yearly", targetDate: String = "", linkedSavingsGoalId: String? = null) = viewModelScope.launch {
+        if (title.isNotBlank()) repository.addGoal(title, horizon, targetDate.ifBlank { null }, linkedSavingsGoalId)
+    }
     fun saveGoal(goal: GoalEntity) = viewModelScope.launch { repository.saveGoal(goal) }
     fun deleteGoal(id: String) = viewModelScope.launch { repository.deleteGoal(id) }
 
@@ -353,6 +366,11 @@ class LifeOsViewModel @Inject constructor(
     fun startFocus() = viewModelScope.launch { repository.startTimer() }
     fun pauseFocus() = viewModelScope.launch { repository.pauseTimer() }
     fun stopFocus() = viewModelScope.launch { repository.stopTimer(state.value.today) }
+    fun setFocusSubject(subjectId: String?) = viewModelScope.launch { repository.setTimerSubject(subjectId) }
+    fun logStudy(subjectId: String, minutes: String, notes: String) = viewModelScope.launch {
+        repository.logStudySession(subjectId, minutes.toIntOrNull() ?: 0, state.value.today, notes)
+    }
+    fun deleteStudySession(id: String) = viewModelScope.launch { repository.deleteStudySession(id) }
 
     fun addMoney(type: String, amount: String, category: String, description: String, toAccountId: String? = null) = viewModelScope.launch {
         val minor = Money.parseToMinor(amount)
@@ -490,21 +508,21 @@ class LifeOsViewModel @Inject constructor(
 
     fun setAppearance(theme: String? = null, style: String? = null) = viewModelScope.launch {
         repository.updatePreferences {
-            val nextStyle = style ?: it.visualStyle
-            val spec = LifeOsThemes.spec(nextStyle)
             it.copy(
-                theme = theme ?: if (style != null && spec.mode != "system") spec.mode else it.theme,
-                visualStyle = nextStyle,
+                theme = if (theme == "light") "light" else if (theme == "dark") "dark" else it.theme,
+                visualStyle = "classic",
             )
         }
     }
 
-    fun updateProfile(name: String? = null, currency: String? = null, timezone: String? = null) = viewModelScope.launch {
+    fun updateProfile(name: String? = null, currency: String? = null, timezone: String? = null, studyTarget: String? = null, tagline: String? = null) = viewModelScope.launch {
         repository.updatePreferences {
             it.copy(
                 profileName = name?.ifBlank { it.profileName } ?: it.profileName,
                 currency = currency?.ifBlank { it.currency } ?: it.currency,
                 timezone = timezone?.ifBlank { it.timezone } ?: it.timezone,
+                dailyStudyTargetMinutes = studyTarget?.toIntOrNull()?.coerceAtLeast(0) ?: it.dailyStudyTargetMinutes,
+                tagline = tagline?.ifBlank { it.tagline } ?: it.tagline,
             )
         }
     }

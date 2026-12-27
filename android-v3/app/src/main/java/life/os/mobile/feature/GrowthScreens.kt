@@ -46,6 +46,7 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
+    var frequency by remember { mutableStateOf("daily") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
         item { life.os.mobile.core.designsystem.ChromiumPageHeader("Habits", "Streaks, rest days, and a 14-day history.", "Add") { adding = true } }
         if (state.habits.isEmpty()) item { ChromiumEmptyState("No habits yet", "Add a habit to start a streak.", "Add") { adding = true } }
@@ -59,6 +60,7 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     ChromiumButton("Skip / rest", { viewModel.skipHabit(habit) }, Modifier.weight(1f), filled = false)
                     ChromiumButton("Edit", { editingId = habit.id; name = habit.name }, Modifier.weight(1f), filled = false)
                     ChromiumButton("Archive", { viewModel.saveHabit(habit.copy(archived = true)) }, Modifier.weight(1f), filled = false)
+                    ChromiumButton("Delete", { viewModel.deleteHabit(habit.id) }, Modifier.weight(1f), filled = false)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
                     repeat(14) { offset ->
@@ -83,7 +85,12 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     if (adding) {
         ChromiumDialog("Add habit", onDismiss = { adding = false }) {
             ChromiumTextField(name, { name = it }, "Name")
-            ChromiumButton("Save", { viewModel.addHabit(name); name = ""; adding = false }, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("daily", "weekly").forEach { value ->
+                    ChromiumButton(value, { frequency = value }, Modifier.weight(1f), filled = frequency == value)
+                }
+            }
+            ChromiumButton("Save", { viewModel.addHabit(name, frequency); name = ""; adding = false }, Modifier.fillMaxWidth())
         }
     }
     val editing = state.allHabits.find { it.id == editingId }
@@ -104,6 +111,8 @@ fun HabitsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 @Composable
 fun JournalScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var note by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(state.today) }
     var mood by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -117,14 +126,23 @@ fun JournalScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         life.os.mobile.core.designsystem.ChromiumPageHeader("Journal", "Private notes with mood, tags, and markdown export.")
         ChromiumTextField(query, { query = it }, "Search journal")
-        ChromiumTextField(note, { note = it }, "Quick note", singleLine = false)
+        ChromiumTextField(title, { title = it }, "Title")
+        ChromiumTextField(date, { date = it }, "Date YYYY-MM-DD")
+        ChromiumTextField(note, { note = it }, "Entry", singleLine = false)
         ChromiumTextField(mood, { mood = it }, "Mood")
         ChromiumTextField(tags, { tags = it }, "Tags, comma separated")
-        ChromiumButton("Save note", { viewModel.addJournal(note, mood.ifBlank { null }, tags); note = ""; mood = ""; tags = "" }, Modifier.fillMaxWidth())
+        ChromiumButton("Save note", { viewModel.addJournal(note, mood.ifBlank { null }, tags, title, date); note = ""; title = ""; mood = ""; tags = "" }, Modifier.fillMaxWidth())
         ChromiumButton("Export markdown", { exportPicker.launch("life-os-journal.md") }, Modifier.fillMaxWidth(), filled = false)
         rows.forEach { entry ->
-            ChromiumCard(onClick = { editingId = entry.id; note = entry.content }) {
+            ChromiumCard(onClick = {
+                editingId = entry.id
+                note = entry.content
+                title = entry.title.orEmpty()
+                date = entry.date
+                mood = entry.mood.orEmpty()
+            }) {
                 Text(entry.date, color = LocalChromium.current.textMuted, fontSize = 12.sp)
+                if (!entry.title.isNullOrBlank()) Text(entry.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 if (!entry.mood.isNullOrBlank()) Text(entry.mood, color = LocalChromium.current.accent, fontSize = 12.sp)
                 Text(entry.content, color = LocalChromium.current.textPrimary)
             }
@@ -133,8 +151,16 @@ fun JournalScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val editing = state.journal.find { it.id == editingId }
     if (editing != null) {
         ChromiumDialog("Edit entry", onDismiss = { editingId = null }) {
+            ChromiumTextField(title, { title = it }, "Title")
+            ChromiumTextField(date, { date = it }, "Date YYYY-MM-DD")
+            ChromiumTextField(mood, { mood = it }, "Mood")
             ChromiumTextField(note, { note = it }, "Content", singleLine = false)
-            ChromiumButton("Save", { viewModel.saveJournal(editing.copy(content = note)); editingId = null }, Modifier.fillMaxWidth())
+            ChromiumButton("Save", {
+                if (life.os.mobile.core.common.InputRules.isoDate(date)) {
+                    viewModel.saveJournal(editing.copy(title = title.ifBlank { null }, date = date, mood = mood.ifBlank { null }, content = note))
+                    editingId = null
+                }
+            }, Modifier.fillMaxWidth())
             ChromiumButton("Delete", { viewModel.deleteJournal(editing.id); editingId = null }, Modifier.fillMaxWidth(), filled = false)
         }
     }
@@ -273,15 +299,26 @@ fun FocusScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             Text("%02d:%02d".format(minutes, seconds), color = LocalChromium.current.textPrimary, fontSize = 42.sp, fontWeight = FontWeight.Bold)
             Text("${timer?.mode ?: "pomodoro"} · ${timer?.status ?: "idle"}", color = LocalChromium.current.accent)
         }
+        Text("Subject", color = LocalChromium.current.textMuted, fontSize = 13.sp)
+        state.subjects.forEach { subject ->
+            ChromiumButton(subject.name, { viewModel.setFocusSubject(subject.id) }, Modifier.fillMaxWidth(), filled = timer?.subjectId == subject.id)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChromiumButton("Start", { viewModel.startFocus() }, Modifier.weight(1f))
             ChromiumButton("Pause", { viewModel.pauseFocus() }, Modifier.weight(1f), filled = false)
             ChromiumButton("Stop", { viewModel.stopFocus() }, Modifier.weight(1f), filled = false)
         }
-        state.studySessions.take(8).forEach { session ->
+        var manualMinutes by remember { mutableStateOf("") }
+        ChromiumTextField(manualMinutes, { manualMinutes = it }, "Log minutes manually")
+        ChromiumButton("Save study session", {
+            viewModel.logStudy(timer?.subjectId ?: state.subjects.firstOrNull()?.id ?: "general", manualMinutes, "")
+            manualMinutes = ""
+        }, Modifier.fillMaxWidth(), filled = false)
+        state.studySessions.take(12).forEach { session ->
             ChromiumCard {
                 Text("${session.durationMinutes} min · ${session.mode}", color = LocalChromium.current.textPrimary)
                 Text(session.startedAt, color = LocalChromium.current.textMuted, fontSize = 12.sp)
+                ChromiumButton("Delete session", { viewModel.deleteStudySession(session.id) }, Modifier.fillMaxWidth(), filled = false)
             }
         }
         Text("Lock-screen timer controls from the current Android service are not reconnected yet.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
@@ -347,32 +384,49 @@ fun GoalsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var title by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf("0") }
+    var horizon by remember { mutableStateOf("yearly") }
+    var targetDate by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("active") }
+    var linkedSavings by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Goals", "Active goals and progress.", "Add") { title = ""; editingId = "new" } }
+        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Goals", "Life goals, dates, and linked savings.", "Add") { title = ""; editingId = "new" } }
         if (state.goals.isEmpty()) item { ChromiumEmptyState("No goals yet", "Add a goal or import a backup.") }
         items(state.goals, key = { it.id }) { goal ->
+            val linked = state.savings.find { it.id == goal.linkedSavingsGoalId }
             ChromiumCard {
                 Text(goal.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text("${goal.status} · ${goal.horizon} · ${goal.progressPercent}%${goal.targetDate?.let { " · $it" }.orEmpty()}", color = LocalChromium.current.textSecondary)
-                ChromiumButton("Edit", { editingId = goal.id; title = goal.title; progress = goal.progressPercent.toString() }, Modifier.fillMaxWidth(), filled = false)
+                if (linked != null) Text("Savings · ${linked.name} · ${life.os.mobile.core.common.FinanceMath.savingsProgress(linked)}%", color = LocalChromium.current.accent, fontSize = 13.sp)
+                ChromiumButton("Edit", {
+                    editingId = goal.id
+                    title = goal.title
+                    progress = goal.progressPercent.toString()
+                    horizon = goal.horizon
+                    targetDate = goal.targetDate.orEmpty()
+                    status = goal.status
+                    linkedSavings = goal.linkedSavingsGoalId
+                }, Modifier.fillMaxWidth(), filled = false)
                 ChromiumButton("Delete", { viewModel.deleteGoal(goal.id) }, Modifier.fillMaxWidth(), filled = false)
             }
         }
     }
-    if (editingId == "new") {
-        ChromiumDialog("Add goal", onDismiss = { editingId = null }) {
+    if (editingId == "new" || state.goals.any { it.id == editingId }) {
+        val editing = state.goals.find { it.id == editingId }
+        ChromiumDialog(if (editing == null) "Add goal" else "Edit goal", onDismiss = { editingId = null }) {
             ChromiumTextField(title, { title = it }, "Title")
-            ChromiumButton("Save", { viewModel.addGoal(title); title = ""; editingId = null }, Modifier.fillMaxWidth())
-        }
-    }
-    val editing = state.goals.find { it.id == editingId }
-    if (editing != null) {
-        ChromiumDialog("Edit goal", onDismiss = { editingId = null }) {
-            ChromiumTextField(title, { title = it }, "Title")
-            ChromiumTextField(progress, { progress = it }, "Progress %")
+            ChromiumTextField(horizon, { horizon = it }, "Horizon")
+            ChromiumTextField(targetDate, { targetDate = it }, "Target date YYYY-MM-DD")
+            if (editing != null) {
+                ChromiumTextField(progress, { progress = it }, "Progress %")
+                ChromiumTextField(status, { status = it }, "Status")
+            }
+            state.savings.forEach { goal ->
+                ChromiumButton(goal.name, { linkedSavings = goal.id }, Modifier.fillMaxWidth(), filled = linkedSavings == goal.id)
+            }
             ChromiumButton("Save", {
-                viewModel.saveGoal(editing.copy(title = title, progressPercent = progress.toIntOrNull() ?: editing.progressPercent))
-                editingId = null
+                if (editing == null) viewModel.addGoal(title, horizon, targetDate, linkedSavings)
+                else viewModel.saveGoal(editing.copy(title = title, horizon = horizon, targetDate = targetDate.ifBlank { null }, status = status, progressPercent = progress.toIntOrNull() ?: editing.progressPercent, linkedSavingsGoalId = linkedSavings))
+                title = ""; editingId = null
             }, Modifier.fillMaxWidth())
         }
     }

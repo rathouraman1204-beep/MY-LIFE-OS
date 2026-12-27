@@ -27,8 +27,18 @@ class ReminderWorker @AssistedInject constructor(
         val prefs = db.preferences().get() ?: return Result.success()
         if (!prefs.notificationsEnabled) return Result.success()
         val today = LifeOsTime.todayIso(prefs.timezone)
-        val open = db.tasks().all().count { it.date == today && it.status != "done" }
-        if (open == 0) return Result.success()
+        val rule = life.os.mobile.core.common.WorkPay.parse(db.work().getSettings()?.payRuleJson)
+        val text = life.os.mobile.core.common.ReminderDigest.notificationText(
+            life.os.mobile.core.common.ReminderDigest.forDate(
+                today,
+                db.tasks().all(),
+                db.financeExtra().allLoans(),
+                db.financeExtra().allSavings(),
+                db.transactions().all(),
+                rule?.paymentDay,
+                rule?.rateMinor,
+            ),
+        ) ?: return Result.success()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "LIFE OS reminders", NotificationManager.IMPORTANCE_DEFAULT),
@@ -36,7 +46,7 @@ class ReminderWorker @AssistedInject constructor(
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("LIFE OS")
-            .setContentText("$open open task${if (open == 1) "" else "s"} for today")
+            .setContentText(text)
             .setAutoCancel(true)
             .build()
         manager.notify(42, notification)
