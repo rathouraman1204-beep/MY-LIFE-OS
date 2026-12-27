@@ -15,7 +15,11 @@ object FocusNotice {
 
     fun show(context: Context, text: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Focus timer", NotificationManager.IMPORTANCE_LOW))
+        val channel = NotificationChannel(CHANNEL, "Focus timer", NotificationManager.IMPORTANCE_DEFAULT)
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        channel.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        manager.createNotificationChannel(channel)
         val launch = PendingIntent.getActivity(
             context,
             0,
@@ -27,6 +31,7 @@ object FocusNotice {
             .setContentTitle("LIFE OS focus")
             .setContentText(text)
             .setOngoing(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(launch)
             .build()
         manager.notify(ID, notification)

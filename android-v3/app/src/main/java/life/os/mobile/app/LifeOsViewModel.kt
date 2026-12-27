@@ -121,6 +121,7 @@ class LifeOsViewModel @Inject constructor(
     private val importer: BackupImporter,
     private val exporter: BackupExporter,
     private val devicePreferences: DevicePreferences,
+    private val cloudSession: life.os.mobile.core.cloud.CloudSession,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val conversationId = "default"
@@ -649,6 +650,22 @@ class LifeOsViewModel @Inject constructor(
 
     fun setJarvisPreview(enabled: Boolean) = viewModelScope.launch {
         devicePreferences.setJarvisPreview(enabled)
+    }
+
+    fun cloudStatus() = cloudSession.status()
+
+    fun saveCloudConfig(url: String, anonKey: String) = viewModelScope.launch {
+        cloudSession.saveConfig(url, anonKey)
+        importMessage.value = cloudSession.status().detail
+    }
+
+    fun signInOwner(email: String, password: String) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        importMessage.value = cloudSession.signIn(email, password)
+    }
+
+    fun signOutOwner() = viewModelScope.launch {
+        cloudSession.signOut()
+        importMessage.value = "Signed out. Local records were kept."
     }
 
     fun importBackup(raw: String) = viewModelScope.launch {

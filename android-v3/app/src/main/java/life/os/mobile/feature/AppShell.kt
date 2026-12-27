@@ -97,6 +97,13 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
     var collapsed by remember { mutableStateOf(setOf<String>()) }
     val plusRotation by animateFloatAsState(if (panelOpen) 45f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "plus")
     val reduced = state.device.reducedMotion || state.prefs?.reducedMotion == true
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val pending = life.os.mobile.MainActivity.pendingRoute
+        if (!pending.isNullOrBlank()) {
+            life.os.mobile.MainActivity.pendingRoute = null
+            nav.navigate(pending) { launchSingleTop = true }
+        }
+    }
 
     fun go(target: String) {
         viewModel.rememberRoute(target)
@@ -233,7 +240,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                     composable(Routes.Goals) { GoalsScreen(state, viewModel) }
                     composable(Routes.Projects) { ProjectsScreen(state, viewModel) }
                     composable(Routes.Coding) { CodingScreen(state, viewModel) }
-                    composable(Routes.Sync) { SyncScreen(state) }
+                    composable(Routes.Sync) { SyncScreen(state, viewModel) }
                     composable(Routes.Transactions) { TransactionsScreen(state, viewModel) }
                     composable(Routes.Accounts) { AccountsScreen(state, viewModel) }
                     composable(Routes.Budgets) { BudgetsScreen(state, viewModel) }
@@ -244,8 +251,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
                     composable(Routes.WeeklyReview) { ReviewScreen(state, weekly = true) }
                     composable(Routes.MonthlyReview) { ReviewScreen(state, weekly = false) }
                     composable(Routes.Insights) { InsightsScreen(state) }
-                    composable(Routes.Protection) { HonestServiceScreen("Digital Protection", "Accessibility protection, Reels/Shorts blocking, Snapchat checks, and website filters from the current Android app are not reconnected in this V3 build. Permissions are not requested or re-enabled from here.") }
-                    composable(Routes.Phone) { HonestServiceScreen("Phone services", "Lock-screen timer, recurring reminders, place alerts, JARVIS assist, and the protected browser are still owned by the current Life OS app. This V3 build does not start those services.") }
+                    composable(Routes.Protection) { ProtectionScreen() }
+                    composable(Routes.Phone) { PhoneServicesScreen() }
                     composable(Routes.Notifications) { NotificationsScreen(state, viewModel) }
                     composable(Routes.Backups) { BackupsScreen(state, viewModel) }
                 }

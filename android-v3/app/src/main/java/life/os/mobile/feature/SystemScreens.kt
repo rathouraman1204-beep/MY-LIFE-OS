@@ -36,19 +36,29 @@ import life.os.mobile.core.designsystem.LifeOsThemes
 import life.os.mobile.core.designsystem.LocalChromium
 
 @Composable
-fun SyncScreen(state: LifeOsUiState) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Local data stays on this phone while cloud access is unavailable.")
+fun SyncScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    var url by remember { mutableStateOf("") }
+    var anon by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val status = viewModel.cloudStatus()
+    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Cloud sync", "Owner login is prepared. Sync stays off until it is verified.")
         ChromiumCard {
             Text("Cloud sync", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            ChromiumStatusIndicator("Waiting for owner credentials", "warn")
-            Text("The existing backend can sync after an owner login and a publishable key are supplied outside this repository. Those credentials are not present in this build, so nothing is uploaded.", color = LocalChromium.current.textSecondary)
-            Text("${state.outboxCount} local changes are queued and remain on this phone.", color = LocalChromium.current.accent)
+            ChromiumStatusIndicator(if (status.signedIn) "Signed in, sync unverified" else "Not verified", "warn")
+            Text(status.detail, color = LocalChromium.current.textSecondary)
+            status.email?.let { Text(it, color = LocalChromium.current.accent) }
+            Text("${state.outboxCount} local changes stay on this phone. Nothing is uploaded from this build.", color = LocalChromium.current.accent)
         }
-        ChromiumCard {
-            Text("What is ready", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-            Text("Local writes are saved in Room and recorded in a sync outbox. WorkManager only checks that local queue. Nothing is uploaded.", color = LocalChromium.current.textSecondary)
-        }
+        ChromiumTextField(url, { url = it }, "Supabase URL")
+        ChromiumTextField(anon, { anon = it }, "Publishable key")
+        ChromiumButton("Save cloud configuration", { viewModel.saveCloudConfig(url, anon); anon = "" }, Modifier.fillMaxWidth())
+        ChromiumTextField(email, { email = it }, "Owner email")
+        ChromiumTextField(password, { password = it }, "Owner password")
+        ChromiumButton("Sign in", { viewModel.signInOwner(email, password); password = "" }, Modifier.fillMaxWidth())
+        ChromiumButton("Sign out", { viewModel.signOutOwner() }, Modifier.fillMaxWidth(), filled = false)
+        Text("The publishable key and session are stored in the Android Keystore on this phone. They are not written into Git.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
     }
 }
 

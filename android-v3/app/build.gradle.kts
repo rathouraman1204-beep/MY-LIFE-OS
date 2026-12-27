@@ -19,6 +19,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val releaseStore = System.getenv("LIFEOS_RELEASE_STORE_FILE")
+    signingConfigs {
+        create("release") {
+            if (!releaseStore.isNullOrBlank()) {
+                storeFile = file(releaseStore)
+                storePassword = System.getenv("LIFEOS_RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("LIFEOS_RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("LIFEOS_RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -26,6 +38,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (!releaseStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
     }
 
