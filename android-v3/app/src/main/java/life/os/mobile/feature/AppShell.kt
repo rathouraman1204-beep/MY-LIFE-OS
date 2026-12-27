@@ -111,8 +111,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) 
         nav.navigate(target) {
             launchSingleTop = true
             if (root) {
-                popUpTo(RootTab.Today.route) { saveState = true }
-                restoreState = true
+                popUpTo(RootTab.Today.route) { inclusive = false }
+                launchSingleTop = true
             }
         }
     }

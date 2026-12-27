@@ -1,6 +1,5 @@
 package life.os.mobile.core.designsystem
 
-import android.os.Build
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -33,7 +32,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -44,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeChild
 
 data class ChromiumMotion(
     val reducedMotion: Boolean = false,
@@ -63,29 +60,12 @@ fun Modifier.chromiumGlass(
     val colors = LocalChromium.current
     val motion = LocalChromiumMotion.current
     val haze = LocalHazeState.current
-    val alpha = when {
-        motion.glassLevel == 0 -> 1f
-        colors.dark -> 0.92f
-        else -> 0.96f
-    }
-    val blur = when {
-        motion.reducedMotion || motion.glassLevel == 0 -> 0.dp
-        motion.glassLevel == 1 -> 8.dp
-        else -> 12.dp
-    }
+    // Keep text on an opaque surface. Blurring this modifier also blurs the labels inside the card.
+    val alpha = if (motion.glassLevel == 0 || !colors.dark) 1f else 0.94f
     val glass = this
         .clip(shape)
-        .then(
-            if (haze != null && motion.glassLevel > 0 && !motion.reducedMotion) {
-                Modifier.hazeChild(state = haze, shape = shape)
-            } else if (blur > 0.dp && Build.VERSION.SDK_INT >= 31) {
-                Modifier.blur(if (strong) blur + 4.dp else blur)
-            } else {
-                Modifier
-            },
-        )
         .background(colors.surface.copy(alpha = alpha), shape)
-        .border(1.dp, Color.White.copy(alpha = if (colors.dark) 0.16f else 0.42f), shape)
+        .border(1.dp, if (colors.dark) Color.White.copy(alpha = 0.16f) else colors.border, shape)
     return glass
 }
 

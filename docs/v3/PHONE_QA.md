@@ -4,7 +4,7 @@ Use this on a real phone. This build environment cannot run the app.
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.0.0` · versionCode `11`  
+Version: `3.0.0` · versionCode `12`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
 ## Install and data

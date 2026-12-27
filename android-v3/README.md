@@ -6,7 +6,7 @@ This is the native Kotlin / Jetpack Compose app. It installs beside the current 
 
 - Package: `life.os.mobile.v3`
 - Current source version: `3.0.0`
-- Current versionCode: `11`
+- Current versionCode: `12`
 - Light and dark modes only
 - JARVIS is a disconnected or preview interface. It does not call a model and does not claim access to LIFE OS records as AI.
 
