@@ -1,6 +1,6 @@
 # LIFE OS V3.0 testing report
 
-**Source commit:** recorded after the final push  
+**Source commit:** `2520adb3c4c783c32e384b4a55861028f6909a92`  
 **Branch:** `development/lifeos-v3-native`  
 **Package:** `life.os.mobile.v3`  
 **Version:** `3.0.0` · versionCode `10`
