@@ -142,25 +142,63 @@ fun JournalScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
 @Composable
 fun WorkScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val today = state.workDays.find { it.id == state.today }
-    var pay by remember { mutableStateOf(state.workSettings?.payRuleJson.orEmpty()) }
+    val currency = state.prefs?.currency ?: "INR"
+    val rule = life.os.mobile.core.common.WorkPay.parse(state.workSettings?.payRuleJson)
+    var salary by remember { mutableStateOf(rule?.rateMinor?.let { (it / 100.0).toString() }.orEmpty()) }
+    var paidDays by remember { mutableStateOf((rule?.paidDaysInMonth ?: 30).toString()) }
+    var received by remember { mutableStateOf("") }
+    var expected by remember { mutableStateOf(rule?.rateMinor?.let { (it / 100.0).toString() }.orEmpty()) }
+    val month = state.today.take(7)
+    val monthDays = state.workDays.filter { it.id.startsWith(month) }
+    val estimated = monthDays.mapNotNull { life.os.mobile.core.common.WorkPay.estimate(it, rule) }.sum()
+    val salaryRows = state.transactions.filter { it.type == "income" && it.incomeSource == "salary" }
+    val receivedMonth = salaryRows.filter { it.date.startsWith(month) && it.incomeStatus != "expected" }.sumOf { it.amountMinor }
+    val expectedMonth = salaryRows.filter { it.date.startsWith(month) && it.incomeStatus == "expected" }.sumOf { it.expectedAmountMinor ?: it.amountMinor }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        life.os.mobile.core.designsystem.ChromiumPageHeader("Work", "Mark attendance and keep a simple pay rule.")
+        life.os.mobile.core.designsystem.ChromiumPageHeader("Salary & work", "Attendance, expected pay, received salary, and history.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            life.os.mobile.core.designsystem.ChromiumKpi("Expected", life.os.mobile.core.common.Money.format(if (expectedMonth > 0) expectedMonth else estimated, currency), "This month", Modifier.weight(1f))
+            life.os.mobile.core.designsystem.ChromiumKpi("Received", life.os.mobile.core.common.Money.format(receivedMonth, currency), "Salary income", Modifier.weight(1f))
+        }
         ChromiumCard {
             Text("Today", color = LocalChromium.current.textMuted)
             Text(today?.status ?: "Not marked", color = LocalChromium.current.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("${state.workDays.count { it.status == "present" || it.status == "worked" }} present days recorded", color = LocalChromium.current.textSecondary)
+            val todayPay = today?.let { life.os.mobile.core.common.WorkPay.estimate(it, rule) }
+            Text(todayPay?.let { "Estimated day pay ${life.os.mobile.core.common.Money.format(it, currency)}" } ?: "Save a salary rule to price this day.", color = LocalChromium.current.textSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChromiumButton("Present", { viewModel.markWork("present") }, Modifier.weight(1f))
             ChromiumButton("Half", { viewModel.markWork("half") }, Modifier.weight(1f), filled = false)
             ChromiumButton("Leave", { viewModel.markWork("leave") }, Modifier.weight(1f), filled = false)
         }
-        ChromiumTextField(pay, { pay = it }, "Pay rule JSON", singleLine = false)
-        ChromiumButton("Save pay rule", { viewModel.saveWorkSettings(pay) }, Modifier.fillMaxWidth(), filled = false)
-        state.workDays.take(14).forEach { day ->
+        ChromiumCard {
+            Text("Pay rule", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            ChromiumTextField(salary, { salary = it }, "Monthly salary")
+            ChromiumTextField(paidDays, { paidDays = it }, "Paid days in month")
+            ChromiumButton("Save salary rule", { viewModel.savePayRule("monthly", salary, paidDays) }, Modifier.fillMaxWidth())
+        }
+        ChromiumCard {
+            Text("Record salary", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+            ChromiumTextField(expected, { expected = it }, "Expected amount")
+            ChromiumTextField(received, { received = it }, "Received amount")
+            ChromiumButton("Mark expected", { viewModel.recordSalary(expected, false, expected) }, Modifier.fillMaxWidth(), filled = false)
+            ChromiumButton("Mark received", { viewModel.recordSalary(received.ifBlank { expected }, true, expected) }, Modifier.fillMaxWidth())
+        }
+        Text("Salary history", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        if (salaryRows.isEmpty()) Text("No salary income recorded yet.", color = LocalChromium.current.textMuted)
+        salaryRows.take(12).forEach { row ->
+            ChromiumCard {
+                Text(row.description, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+                Text("${row.date} · ${row.incomeStatus ?: "received"}", color = LocalChromium.current.textMuted, fontSize = 12.sp)
+                Text(life.os.mobile.core.common.Money.format(row.amountMinor, currency), color = LocalChromium.current.success, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("Attendance", color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
+        monthDays.take(31).forEach { day ->
+            val pay = life.os.mobile.core.common.WorkPay.estimate(day, rule)
             ChromiumCard {
                 Text(day.id, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${day.status} · ${day.units} day", color = LocalChromium.current.textSecondary)
+                Text("${day.status} · ${day.units} day${pay?.let { " · ${life.os.mobile.core.common.Money.format(it, currency)}" } ?: ""}", color = LocalChromium.current.textSecondary)
             }
         }
         Text("GPS attendance and place prompts from the current app are not reconnected yet.", color = LocalChromium.current.textMuted, fontSize = 12.sp)

@@ -278,6 +278,24 @@ interface FinanceExtraDao {
     @Query("DELETE FROM loans WHERE id = :id")
     suspend fun deleteLoan(id: String)
 
+    @Query("DELETE FROM loan_payments WHERE loanId = :loanId")
+    suspend fun deletePaymentsForLoan(loanId: String)
+
+    @Query("SELECT * FROM loan_payments WHERE loanId = :loanId AND paymentDate = :date")
+    suspend fun paymentsOn(loanId: String, date: String): List<LoanPaymentEntity>
+
+    @Query("SELECT * FROM loan_payments WHERE transactionId = :transactionId LIMIT 1")
+    suspend fun paymentForTransaction(transactionId: String): LoanPaymentEntity?
+
+    @Query("DELETE FROM loan_payments WHERE id = :id")
+    suspend fun deletePayment(id: String)
+
+    @Query("SELECT * FROM savings_contributions WHERE transactionId = :transactionId LIMIT 1")
+    suspend fun contributionForTransaction(transactionId: String): SavingsContributionEntity?
+
+    @Query("DELETE FROM savings_contributions WHERE id = :id")
+    suspend fun deleteContribution(id: String)
+
     @Query("DELETE FROM savings_goals WHERE id = :id")
     suspend fun deleteSaving(id: String)
 

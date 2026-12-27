@@ -121,7 +121,7 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val blanks = (first.dayOfWeek.value + 6) % 7
     val days = month.lengthOfMonth()
     val dayTasks = state.tasks.filter { it.date == selected }
-    val dueLoans = state.loans.filter { selected.endsWith("-%02d".format(it.paymentDay)) || selected.takeLast(2) == "%02d".format(it.paymentDay) }
+    val dueLoans = state.loans.filter { it.paymentDay == selected.takeLast(2).toIntOrNull() && !FinanceMath.analyzeLoan(it).paidOff }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item { life.os.mobile.core.designsystem.ChromiumPageHeader("Calendar", "Tasks, EMI due days, and goals for the selected date.") }
         item {
@@ -155,6 +155,13 @@ fun CalendarScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 if (dayTasks.isEmpty()) Text("No tasks on this day.", color = colors.textMuted)
                 dayTasks.forEach { Text("${it.startTime ?: "Anytime"} · ${it.title}", color = colors.textSecondary) }
                 dueLoans.forEach { Text("EMI due · ${it.name}", color = colors.warning) }
+                state.transactions.filter { it.date == selected && it.incomeSource == "salary" }.forEach {
+                    Text("Salary · ${it.incomeStatus ?: "received"} · ${it.description}", color = colors.success)
+                }
+                state.loanPayments.filter { it.paymentDate == selected }.forEach { payment ->
+                    val loan = state.loans.find { it.id == payment.loanId }
+                    Text("EMI paid · ${loan?.name ?: "Loan"}", color = colors.success)
+                }
                 state.goals.filter { it.targetDate == selected }.forEach { Text("Goal · ${it.title}", color = colors.accent) }
             }
         }

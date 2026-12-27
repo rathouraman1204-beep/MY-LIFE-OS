@@ -102,7 +102,11 @@ class LifeOsRepository @Inject constructor(
         toAccountId: String? = null,
         notes: String? = null,
         importHash: String? = null,
-    ) {
+        incomeSource: String? = null,
+        incomeStatus: String? = null,
+        expectedAmountMinor: Long? = null,
+        essentiality: String? = null,
+    ): String {
         val now = LifeOsTime.nowIso()
         val entity = TransactionEntity(
             id = newId(),
@@ -111,16 +115,16 @@ class LifeOsRepository @Inject constructor(
             accountId = accountId,
             toAccountId = toAccountId,
             category = category,
-            incomeSource = if (type == "income") "other" else null,
-            essentiality = if (type == "expense") "discretionary" else null,
+            incomeSource = if (type == "income") incomeSource ?: "other" else null,
+            essentiality = if (type == "expense") essentiality ?: "discretionary" else null,
             date = date,
             occurredAt = now,
             description = description.ifBlank { category },
             notes = notes,
             isRecurring = false,
             recurrenceRule = "none",
-            incomeStatus = if (type == "income") "received" else null,
-            expectedAmountMinor = null,
+            incomeStatus = if (type == "income") incomeStatus ?: "received" else null,
+            expectedAmountMinor = expectedAmountMinor,
             importHash = importHash,
             isDemo = false,
             createdAt = now,
@@ -129,6 +133,7 @@ class LifeOsRepository @Inject constructor(
         db.transactions().upsert(entity)
         queue("transactions", entity.id, "upsert")
         refreshWidget()
+        return entity.id
     }
 
     suspend fun saveTransaction(entity: TransactionEntity) {
@@ -138,6 +143,26 @@ class LifeOsRepository @Inject constructor(
     }
 
     suspend fun deleteTransaction(id: String) {
+        val payment = db.financeExtra().paymentForTransaction(id)
+        if (payment != null) {
+            val loan = db.financeExtra().getLoan(payment.loanId)
+            if (loan != null) {
+                db.financeExtra().upsertLoan(loan.copy(paidInstallments = (loan.paidInstallments - 1).coerceAtLeast(0), updatedAt = LifeOsTime.nowIso()))
+                queue("loans", loan.id, "upsert")
+            }
+            db.financeExtra().deletePayment(payment.id)
+            queue("loanPayments", payment.id, "delete")
+        }
+        val contribution = db.financeExtra().contributionForTransaction(id)
+        if (contribution != null) {
+            val goal = db.financeExtra().getSaving(contribution.goalId)
+            if (goal != null) {
+                db.financeExtra().upsertSaving(goal.copy(currentSavedMinor = (goal.currentSavedMinor - contribution.amountMinor).coerceAtLeast(0), updatedAt = LifeOsTime.nowIso()))
+                queue("savingsGoals", goal.id, "upsert")
+            }
+            db.financeExtra().deleteContribution(contribution.id)
+            queue("savingsContributions", contribution.id, "delete")
+        }
         db.transactions().delete(id)
         queue("transactions", id, "delete")
         refreshWidget()
@@ -199,8 +224,21 @@ class LifeOsRepository @Inject constructor(
     }
 
     suspend fun recordLoanPayment(loan: LoanEntity, date: String) {
+        if (loan.totalInstallments != null && loan.paidInstallments >= loan.totalInstallments) return
+        if (db.financeExtra().paymentsOn(loan.id, date).isNotEmpty()) return
+        val accountId = loan.linkedAccountId ?: db.accounts().all().firstOrNull { !it.isArchived }?.id ?: return
         val now = LifeOsTime.nowIso()
-        val payment = LoanPaymentEntity(newId(), loan.id, loan.emiMinor, date, null, null, false, now)
+        val transactionId = addTransaction(
+            type = "expense",
+            amountMinor = loan.emiMinor,
+            accountId = accountId,
+            category = "EMI & Debt",
+            description = "EMI · ${loan.name}",
+            date = date,
+            notes = "loan:${loan.id}",
+            essentiality = "essential",
+        )
+        val payment = LoanPaymentEntity(newId(), loan.id, loan.emiMinor, date, transactionId, "Installment #${loan.paidInstallments + 1}", false, now)
         db.financeExtra().upsertPayment(payment)
         db.financeExtra().upsertLoan(loan.copy(paidInstallments = loan.paidInstallments + 1, updatedAt = now))
         queue("loanPayments", payment.id, "upsert")
@@ -208,18 +246,64 @@ class LifeOsRepository @Inject constructor(
     }
 
     suspend fun deleteLoan(id: String) {
+        db.financeExtra().deletePaymentsForLoan(id)
         db.financeExtra().deleteLoan(id)
         queue("loans", id, "delete")
     }
 
     suspend fun contributeToSavings(goalId: String, amountMinor: Long, date: String) {
         val goal = db.financeExtra().getSaving(goalId) ?: return
+        val accounts = db.accounts().all().filter { !it.isArchived }
+        val source = accounts.firstOrNull { it.id != goal.linkedAccountId } ?: accounts.firstOrNull() ?: return
         val now = LifeOsTime.nowIso()
-        val contribution = SavingsContributionEntity(newId(), goalId, amountMinor, date, null, null, false, now)
+        val transactionId = if (goal.linkedAccountId != null && goal.linkedAccountId != source.id) {
+            addTransaction(
+                type = "transfer",
+                amountMinor = amountMinor,
+                accountId = source.id,
+                category = "Savings",
+                description = "Savings · ${goal.name}",
+                date = date,
+                toAccountId = goal.linkedAccountId,
+                notes = "savings:${goal.id}",
+            )
+        } else {
+            addTransaction(
+                type = "expense",
+                amountMinor = amountMinor,
+                accountId = source.id,
+                category = "Savings",
+                description = "Savings · ${goal.name}",
+                date = date,
+                notes = "savings:${goal.id}",
+                essentiality = "essential",
+            )
+        }
+        val contribution = SavingsContributionEntity(newId(), goalId, amountMinor, date, null, transactionId, false, now)
         db.financeExtra().upsertContribution(contribution)
         db.financeExtra().upsertSaving(goal.copy(currentSavedMinor = goal.currentSavedMinor + amountMinor, updatedAt = now))
         queue("savingsContributions", contribution.id, "upsert")
         queue("savingsGoals", goalId, "upsert")
+    }
+
+    suspend fun recordSalary(
+        amountMinor: Long,
+        date: String,
+        received: Boolean,
+        expectedMinor: Long?,
+        accountId: String,
+    ) {
+        addTransaction(
+            type = "income",
+            amountMinor = if (received) amountMinor else (expectedMinor ?: amountMinor),
+            accountId = accountId,
+            category = "Salary",
+            description = if (received) "Salary received" else "Salary expected",
+            date = date,
+            incomeSource = "salary",
+            incomeStatus = if (received) "received" else "expected",
+            expectedAmountMinor = expectedMinor ?: amountMinor,
+        )
     }
 
     suspend fun deleteSavings(id: String) {

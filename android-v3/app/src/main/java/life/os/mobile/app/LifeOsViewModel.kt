@@ -303,6 +303,31 @@ class LifeOsViewModel @Inject constructor(
         repository.saveWorkSettings(WorkSettingsEntity(payRuleJson = payRuleJson, annualPaidLeaveDays = state.value.workSettings?.annualPaidLeaveDays, updatedAt = LifeOsTime.nowIso()))
     }
 
+    fun savePayRule(basis: String, salary: String, paidDays: String) = viewModelScope.launch {
+        val rule = life.os.mobile.core.common.PayRule(
+            basis = basis.ifBlank { "monthly" },
+            rateMinor = Money.parseToMinor(salary),
+            paidDaysInMonth = paidDays.toIntOrNull()?.coerceAtLeast(1) ?: 30,
+            paidLeaveMinutes = 480,
+        )
+        if (rule.rateMinor <= 0) return@launch
+        repository.saveWorkSettings(
+            WorkSettingsEntity(
+                payRuleJson = life.os.mobile.core.common.WorkPay.encode(rule),
+                annualPaidLeaveDays = state.value.workSettings?.annualPaidLeaveDays,
+                updatedAt = LifeOsTime.nowIso(),
+            ),
+        )
+    }
+
+    fun recordSalary(amount: String, received: Boolean, expected: String) = viewModelScope.launch {
+        val accountId = state.value.accounts.firstOrNull()?.id ?: return@launch
+        val amountMinor = Money.parseToMinor(amount)
+        val expectedMinor = expected.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
+        if (amountMinor <= 0 && (expectedMinor ?: 0) <= 0) return@launch
+        repository.recordSalary(amountMinor, state.value.today, received, expectedMinor, accountId)
+    }
+
     fun startFocus() = viewModelScope.launch { repository.startTimer() }
     fun pauseFocus() = viewModelScope.launch { repository.pauseTimer() }
     fun stopFocus() = viewModelScope.launch { repository.stopTimer(state.value.today) }

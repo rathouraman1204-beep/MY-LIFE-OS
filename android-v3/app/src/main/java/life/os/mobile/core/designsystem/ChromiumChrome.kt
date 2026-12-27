@@ -132,12 +132,14 @@ fun ChromiumNavigationBar(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        label,
-                        color = if (selected) colors.accentForeground else colors.textSecondary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = (13 * motion.textScale).sp,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            label,
+                            color = if (selected) colors.accentForeground else colors.textSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = (12 * motion.textScale).sp,
+                        )
+                    }
                 }
             }
         }

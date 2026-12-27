@@ -1,6 +1,6 @@
 # LIFE OS V3.0 — Implementation Progress
 
-**Updated:** 2026-12-26  
+**Updated:** 2026-12-27  
 **Branch:** `development/lifeos-v3-native`  
 **Production branches:** untouched (`v3` and `origin/main` remain at `397dc5e`)
 
@@ -22,7 +22,7 @@ The current hybrid app in `android/` and `src/` is unchanged.
 
 ## What was built in this batch
 
-Native project: `android-v3/` · `3.0.0-dev.6` · versionCode `6` · `life.os.mobile.v3`
+Native project: `android-v3/` · `3.0.0-dev.7` · versionCode `7` · `life.os.mobile.v3`
 
 Foundation:
 
@@ -67,8 +67,8 @@ Honest unfinished service screens:
 - Notifications can post a local reminder for today’s open tasks. This is not the V2 reminder service
 - Cloud sync still reports not connected
 
-Debug APK after this build: `android-v3/out/LIFE-OS-V3-debug.apk`  
-Package `life.os.mobile.v3` · `3.0.0-dev.6` · 18,746,049 bytes
+Debug APK after this build: `android-v3/releases/LIFE-OS-V3-debug.apk`  
+Package `life.os.mobile.v3` · `3.0.0-dev.7` · 19,124,781 bytes
 
 ---
 
@@ -80,9 +80,12 @@ Package `life.os.mobile.v3` · `3.0.0-dev.6` · 18,746,049 bytes
 | Production SHA | `v3` and `origin/main` = `397dc5e` |
 | Hybrid `android/` and `src/` | unchanged |
 | `./gradlew assembleDebug testDebugUnitTest` | BUILD SUCCESSFUL |
-| Unit tests | 8 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `CsvLedgerTest`, `HabitMathTest`, `PlannerMathTest` (2) |
-| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.6` |
-| Phone UI after `3.0.0-dev.6` | **Not re-tested on device in this pass** |
+| Unit tests | 10 tests, 0 failures: `MoneyTest`, `FinanceMathTest` (3), `CsvLedgerTest`, `HabitMathTest`, `PlannerMathTest` (2), `WorkPayTest` (2) |
+| Debug APK | built, package `life.os.mobile.v3`, versionName `3.0.0-dev.7` |
+| Phone UI after `3.0.0-dev.7` | **Not re-tested on device in this pass** |
+| EMI payment writes a linked expense | Implemented in repository. Not exercised on a phone in this pass |
+| Savings contribution writes one ledger entry and updates the goal | Implemented. Transfer when the goal has a different linked account; otherwise one savings expense |
+| Salary expected/received | Implemented as income transactions with `incomeSource = salary` |
 | `adb devices` on the build machine | daemon started; no attached phone |
 | Device install | **Reported by phone QA on 2026-12-25:** `LIFE-OS-V3-debug.apk` installed on device |
 | Real V2 JSON backup import on device | **Reported by phone QA on 2026-12-25:** a real V2 JSON backup imported. Transactions, EMI records, and amounts imported and rendered properly |
@@ -128,6 +131,7 @@ Package `life.os.mobile.v3` · `3.0.0-dev.6` · 18,746,049 bytes
 | 2026-12-25 | WorkManager may inspect the local outbox and must not upload until sync exists |
 | 2026-12-25 | Protection and phone-service screens stay honest: no permission prompts and no fake connected state |
 | 2026-12-25 | After successful phone import of a real V2 backup, keep Room entities, DAOs, repositories, and JSON import logic intact |
+| 2026-12-27 | Finance interconnection required repository write-path changes. JSON import logic was left unchanged. Existing imported records were not rewritten |
 
 ---
 

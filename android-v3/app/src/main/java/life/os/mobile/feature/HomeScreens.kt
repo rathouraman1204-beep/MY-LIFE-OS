@@ -33,6 +33,7 @@ import life.os.mobile.core.common.Money
 import life.os.mobile.core.designsystem.ChromiumButton
 import life.os.mobile.core.designsystem.ChromiumCard
 import life.os.mobile.core.designsystem.ChromiumChip
+import life.os.mobile.core.designsystem.ChromiumKpi
 import life.os.mobile.core.designsystem.ChromiumPageHeader
 import life.os.mobile.core.designsystem.ChromiumChatBubble
 import life.os.mobile.core.designsystem.ChromiumEmptyState
@@ -57,6 +58,15 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
     val doneHabits = state.habitLogs.count { it.date == state.today && it.status == "completed" }
     val studyMinutes = state.studySessions.filter { it.startedAt.startsWith(state.today) }.sumOf { it.durationMinutes }
     val upcoming = state.tasks.filter { it.date == state.today && !it.startTime.isNullOrBlank() }.sortedBy { it.startTime }
+    val balances = FinanceMath.accountBalances(state.accounts, state.transactions)
+    val available = balances.sumOf { it.balanceMinor }
+    val monthFlow = FinanceMath.monthlyCashFlow(state.transactions, state.today.take(7))
+    val budgets = FinanceMath.budgetStatuses(state.budgets, state.transactions, state.today.take(7), state.today)
+    val budgetLeft = budgets.sumOf { it.remainingMinor }
+    val emiDue = state.loans.filter { loan ->
+        val analysis = FinanceMath.analyzeLoan(loan)
+        !analysis.paidOff && loan.paymentDay == state.today.takeLast(2).toIntOrNull()
+    }
     var editingDashboard by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
@@ -86,17 +96,26 @@ fun TodayScreen(state: LifeOsUiState, viewModel: LifeOsViewModel, go: (String) -
                 todayTasks.forEach { ChromiumTaskRow(it.title, it.status == "done", { viewModel.toggleTask(it) }, it.category) }
             }
         }
-        if ("money" !in hidden || "habits" !in hidden) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if ("money" !in hidden) ChromiumCard(Modifier.weight(1f)) {
-                    Text("Spent today", color = colors.textMuted, fontSize = 12.sp)
-                    Text(Money.format(spent, prefs.currency), color = colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                }
-                if ("habits" !in hidden) ChromiumCard(Modifier.weight(1f)) {
-                    Text("Habits", color = colors.textMuted, fontSize = 12.sp)
-                    Text("$doneHabits / ${state.habits.size}", color = colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                }
+        if ("money" !in hidden) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChromiumKpi("Available", Money.format(available, prefs.currency), "All accounts", Modifier.weight(1f))
+                ChromiumKpi("Spent today", Money.format(spent, prefs.currency), "Month ${Money.format(monthFlow.expenseMinor, prefs.currency)}", Modifier.weight(1f))
             }
+        }
+        if ("money" !in hidden) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChromiumKpi("Month income", Money.format(monthFlow.incomeMinor, prefs.currency), "Surplus ${Money.format(monthFlow.surplusMinor, prefs.currency)}", Modifier.weight(1f))
+                ChromiumKpi("Budget left", if (budgets.isEmpty()) "No budget" else Money.format(budgetLeft, prefs.currency), "${budgets.size} limits", Modifier.weight(1f))
+            }
+        }
+        if ("money" !in hidden && emiDue.isNotEmpty()) item {
+            ChromiumCard(onClick = { go(Routes.Emi) }) {
+                Text("EMI due today", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                emiDue.forEach { Text("${it.name} · ${Money.format(it.emiMinor, prefs.currency)}", color = colors.warning) }
+            }
+        }
+        if ("habits" !in hidden) item {
+            ChromiumKpi("Habits", "$doneHabits / ${state.habits.size}", "Completed today")
         }
         if ("study" !in hidden) item {
             ChromiumCard(onClick = { go(Routes.Focus) }) {
@@ -239,7 +258,7 @@ fun MoneyHubScreen(state: LifeOsUiState, go: (String) -> Unit) {
                     row.forEach { (label, route) ->
                         ChromiumCard(Modifier.weight(1f), onClick = { go(route) }) {
                             Text(label, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("Open", color = colors.textMuted, fontSize = 12.sp)
+                            Text("View details", color = colors.textMuted, fontSize = 12.sp)
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
