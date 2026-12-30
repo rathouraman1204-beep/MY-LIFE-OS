@@ -42,6 +42,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     val prefs = state.prefs ?: return
     val hidden = state.device.hiddenTodayCards
     var customizing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val tasks = sortTasks(state.tasks.filter { it.date == state.today })
     val overdue = state.tasks.count { it.date < state.today && it.date >= PlannerMath.addDays(state.today, -7) && it.status != "done" }
     val balance = remember(state.accounts, state.transactions) { DailyLogic.totalBalance(state.accounts, state.transactions) }
@@ -86,7 +87,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                     if (tasks.isEmpty()) ListRow("Nothing planned today", "Add a task to see it here.", Icons.Outlined.CheckCircle, onClick = { actions.add(QuickAdd.Task) })
                     tasks.take(5).forEachIndexed { i, t ->
                         if (i > 0) Hairline()
-                        ChromiumTaskRow(t.title, t.status == "done", { vm.toggleTask(t) }, taskMeta(t))
+                        ChromiumTaskRow(t.title, t.status == "done", { vm.toggleTask(t) }, taskMeta(t), { editing = t.id })
                     }
                     if (tasks.size > 5 || overdue > 0) {
                         Hairline()
@@ -120,15 +121,12 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             }
         }
         if ("dues" !in hidden) {
-            val rule = state.payRule()
-            val upcoming = (0L..7L).flatMap { d ->
-                CalendarEvents.eventsOn(PlannerMath.addDays(state.today, d), emptyList(), state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor, state.projects)
-            }.filter { e -> e.kind != "emi" || state.loans.find { e.id.startsWith("emi:${it.id}:") }?.let { DailyLogic.nextDue(it, state.loanPayments, state.today) == e.date } == true }
+            val upcoming = (0L..7L).flatMap { d -> state.eventsOn(PlannerMath.addDays(state.today, d), emptyList()) }.filter { e -> e.kind != "emi" || state.loans.find { e.id.startsWith("emi:${it.id}:") }?.let { DailyLogic.nextDue(it, state.loanPayments, state.today) == e.date } == true }
             if (upcoming.isNotEmpty()) item {
                 Column {
                     SectionHeader("Coming up", "Calendar") { actions.go(Routes.Calendar) }
                     Rows(upcoming.take(4)) { e ->
-                        ListRow(e.title, "${Labels.relative(e.date, state.today)} · ${Labels.of(e.detail)}", iconForKind(e.kind), onClick = { actions.go(routeForKind(e.kind)) })
+                        ListRow(e.title, "${Labels.relative(e.date, state.today)} · ${e.detail}", iconForKind(e.kind), onClick = { actions.go(routeForKind(e.kind)) })
                     }
                 }
             }
@@ -183,6 +181,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         }
         item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LinkButton("Customize Today", { customizing = true }) } }
     }
+    state.tasks.find { it.id == editing }?.let { TaskSheet(state, vm, it) { editing = null } }
     if (customizing) AppSheet("Customize Today", { customizing = false }) {
         Body("Choose which sections appear on your home screen.")
         ListCard { TodaySections.forEach { (id, label) -> SwitchRow(label, null, id !in hidden) { vm.toggleTodayCard(id) } } }

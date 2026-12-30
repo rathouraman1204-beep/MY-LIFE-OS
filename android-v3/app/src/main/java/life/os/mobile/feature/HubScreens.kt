@@ -39,9 +39,9 @@ fun PlanHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     val habitsDone = state.habits.count { state.habitStatus(it.id) == "completed" }
     val (ws, we) = PlannerMath.weekBounds(state.today)
     val week = state.tasks.filter { it.date in ws..we }
-    val rule = state.payRule()
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val next = (0L..14L).asSequence().flatMap { d ->
-        CalendarEvents.eventsOn(PlannerMath.addDays(state.today, d), state.tasks.filter { it.status != "done" && it.date > state.today }, state.loans, state.savings, state.goals, state.transactions, rule?.paymentDay, rule?.rateMinor, state.projects)
+        state.eventsOn(PlannerMath.addDays(state.today, d), state.tasks.filter { it.status != "done" && it.date > state.today })
     }.firstOrNull()
     ScreenList {
         item {
@@ -51,7 +51,7 @@ fun PlanHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                     if (open.isEmpty()) ListRow(if (tasks.isEmpty()) "Your day is open" else "All done for today", "Tap to add a task.", Icons.Outlined.CheckCircle, c.success, { actions.add(QuickAdd.Task) })
                     open.take(3).forEachIndexed { i, t ->
                         if (i > 0) Hairline()
-                        ChromiumTaskRow(t.title, false, { vm.toggleTask(t) }, taskMeta(t))
+                        ChromiumTaskRow(t.title, false, { vm.toggleTask(t) }, taskMeta(t), { editing = t.id })
                     }
                 }
             }
@@ -83,6 +83,7 @@ fun PlanHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             }
         }
     }
+    state.tasks.find { it.id == editing }?.let { TaskSheet(state, vm, it) { editing = null } }
 }
 
 @Composable

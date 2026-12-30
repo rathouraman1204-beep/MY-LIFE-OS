@@ -289,13 +289,41 @@ class LifeOsViewModel @Inject constructor(
         }
     }
 
-    fun saveTask(task: TaskEntity) = viewModelScope.launch { repository.saveTask(task) }
-    fun deleteTask(id: String) = viewModelScope.launch { repository.deleteTask(id) }
+    fun createTask(task: TaskEntity) = write {
+        val offsets = when (task.recurrence) {
+            "daily" -> (1..13).map { it.toLong() }
+            "weekly" -> (1..8).map { it * 7L }
+            else -> emptyList()
+        }
+        repository.saveTask(task)
+        offsets.forEach { n ->
+            val d = life.os.mobile.core.common.PlannerMath.addDays(task.date, n)
+            repository.saveTask(task.copy(id = life.os.mobile.core.common.newId(), date = d, dueDate = d))
+        }
+        notify(if (offsets.isEmpty()) "Task added" else "${offsets.size + 1} repeating tasks added")
+    }
+
+    fun saveTask(task: TaskEntity, done: String? = "Task saved") = write(done) { repository.saveTask(task) }
+    fun moveTasks(tasks: List<TaskEntity>, date: String) = write("Moved ${life.os.mobile.core.common.Labels.count(tasks.size, "task")}") {
+        tasks.forEach { repository.saveTask(it.copy(date = date, dueDate = if (it.dueDate == it.date) date else it.dueDate)) }
+    }
+    fun deleteTask(id: String) = write {
+        val old = state.value.tasks.find { it.id == id }
+        repository.deleteTask(id)
+        notify("Task deleted", old?.let { t -> { write { repository.saveTask(t) } } })
+    }
     fun toggleTask(task: TaskEntity) = viewModelScope.launch { repository.toggleTask(task) }
 
     fun addHabit(name: String, frequency: String = "daily") = viewModelScope.launch { if (name.isNotBlank()) repository.addHabit(name, frequency) }
-    fun deleteHabit(id: String) = viewModelScope.launch { repository.deleteHabit(id) }
-    fun saveHabit(habit: HabitEntity) = viewModelScope.launch { repository.saveHabit(habit) }
+    fun deleteHabit(id: String) = write("Habit deleted") { repository.deleteHabit(id) }
+    fun saveHabit(habit: HabitEntity, done: String = "Habit saved") = write(done) { repository.saveHabit(habit) }
+    fun setHabitLog(habit: HabitEntity, date: String, status: String?) = write {
+        when (status) {
+            "completed" -> repository.toggleHabit(habit, date, false)
+            "skipped" -> repository.skipHabit(habit, date)
+            else -> repository.toggleHabit(habit, date, true)
+        }
+    }
     fun skipHabit(habit: HabitEntity) = viewModelScope.launch {
         repository.skipHabit(habit, state.value.today.ifBlank { LifeOsTime.todayIso("Asia/Kolkata") })
     }
@@ -312,8 +340,8 @@ class LifeOsViewModel @Inject constructor(
         }
     }
 
-    fun saveJournal(entry: JournalEntryEntity) = viewModelScope.launch { repository.saveJournal(entry) }
-    fun deleteJournal(id: String) = viewModelScope.launch { repository.deleteJournal(id) }
+    fun saveJournal(entry: JournalEntryEntity) = write("Entry saved") { repository.saveJournal(entry) }
+    fun deleteJournal(id: String) = write("Entry deleted") { repository.deleteJournal(id) }
 
     fun addGoal(title: String, horizon: String = "yearly", targetDate: String = "", linkedSavingsGoalId: String? = null) = viewModelScope.launch {
         if (title.isNotBlank()) repository.addGoal(title, horizon, targetDate.ifBlank { null }, linkedSavingsGoalId)
@@ -732,6 +760,8 @@ class LifeOsViewModel @Inject constructor(
             appendLine("## ${entry.date}${entry.title?.let { " · $it" } ?: ""}")
             entry.mood?.let { appendLine("Mood: $it") }
             appendLine(entry.content)
+            val thanks = life.os.mobile.core.common.JsonLists.strings(entry.gratitudeJson)
+            if (thanks.isNotEmpty()) { appendLine(); appendLine("Grateful for:"); thanks.forEach { appendLine("- $it") } }
         }
     }
 

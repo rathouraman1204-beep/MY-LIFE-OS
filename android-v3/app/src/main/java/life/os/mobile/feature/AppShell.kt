@@ -175,8 +175,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(RootTab.Growth.route) { GrowthHubScreen(state, viewModel) }
                 composable(Routes.Work) { WorkScreen(state, viewModel) }
                 composable(Routes.Jarvis) { JarvisScreen(state, viewModel) }
-                composable(Routes.Planner) { PlannerScreen(state, viewModel) }
-                composable(Routes.Calendar) { CalendarScreen(state, viewModel, actions.go) }
+                composable(Routes.Planner) { PlannerScreen(state, viewModel, plannerDate) }
+                composable(Routes.Calendar) { CalendarScreen(state, viewModel) }
                 composable(Routes.Habits) { HabitsScreen(state, viewModel) }
                 composable(Routes.Journal) { JournalScreen(state, viewModel) }
                 composable(Routes.Search) { SearchScreen(state, viewModel) }
@@ -227,18 +227,9 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             QuickAdd.Expense -> QuickExpenseSheet(state, viewModel, close)
             QuickAdd.Income -> TransactionSheet(state, viewModel, null, "income", onClose = close)
             QuickAdd.Transfer -> TransactionSheet(state, viewModel, null, "transfer", onClose = close)
-            QuickAdd.Task -> SimpleAddSheet("Add task", "What needs doing?", close) { viewModel.addTask(it); viewModel.notify("Task added") }
-            QuickAdd.Habit -> SimpleAddSheet("Add habit", "Habit name", close) { viewModel.addHabit(it); viewModel.notify("Habit added") }
-            QuickAdd.Journal -> SimpleAddSheet("New journal entry", "What's on your mind?", close, lines = 4) { viewModel.addJournal(it); viewModel.notify("Entry saved") }
+            QuickAdd.Task -> TaskSheet(state, viewModel, null, onClose = close)
+            QuickAdd.Habit -> HabitSheet(state, viewModel, null, close)
+            QuickAdd.Journal -> JournalSheet(state, viewModel, null, close)
         }
-    }
-}
-
-@Composable
-private fun SimpleAddSheet(title: String, label: String, onClose: () -> Unit, lines: Int = 1, onSave: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    AppSheet(title, onClose) {
-        ChromiumTextField(text, { text = it }, label, singleLine = lines == 1, minLines = lines)
-        PrimaryButton("Save", text.isNotBlank()) { onSave(text.trim()); onClose() }
     }
 }
