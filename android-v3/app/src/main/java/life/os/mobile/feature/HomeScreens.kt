@@ -1,95 +1,111 @@
 package life.os.mobile.feature
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import life.os.mobile.app.LifeOsUiState
-import life.os.mobile.app.LifeOsViewModel
-import life.os.mobile.core.common.FinanceMath
-import life.os.mobile.core.common.LifeOsTime
-import life.os.mobile.core.common.Money
-import life.os.mobile.core.designsystem.ChromiumButton
-import life.os.mobile.core.designsystem.ChromiumCard
-import life.os.mobile.core.designsystem.ChromiumChip
-import life.os.mobile.core.designsystem.ChromiumKpi
-import life.os.mobile.core.designsystem.ChromiumPageHeader
-import life.os.mobile.core.designsystem.ChromiumChatBubble
-import life.os.mobile.core.designsystem.ChromiumEmptyState
-import life.os.mobile.core.designsystem.ChromiumProgressIndicator
-import life.os.mobile.core.designsystem.ChromiumSearchBar
-import life.os.mobile.core.designsystem.ChromiumStatusIndicator
-import life.os.mobile.core.designsystem.ChromiumTaskRow
-import life.os.mobile.core.designsystem.ChromiumTextField
-import life.os.mobile.core.designsystem.LocalChromium
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import life.os.mobile.app.*
+import life.os.mobile.core.common.*
+import life.os.mobile.core.database.*
+import life.os.mobile.core.designsystem.*
 import life.os.mobile.core.navigation.*
+
 @Composable
-fun MoneyHubScreen(state: LifeOsUiState, go: (String) -> Unit) {
-    val colors = LocalChromium.current
-    val currency = state.prefs?.currency ?: "INR"
-    val month = state.today.take(7)
-    val flow = FinanceMath.monthlyCashFlow(state.transactions, month)
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-        item { ChromiumPageHeader("Money", "This month’s cash flow from the local ledger.") }
+fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
+    val c = LocalChromium.current
+    val actions = LocalActions.current
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val balances = remember(state.accounts, state.transactions) { FinanceMath.accountBalances(state.accounts, state.transactions) }
+    val flow = remember(state.transactions, state.month) { FinanceMath.monthlyCashFlow(state.transactions, state.month) }
+    val statuses = FinanceMath.budgetStatuses(state.budgets, state.transactions, state.month, state.today)
+    val budget = DailyLogic.budgetSummary(statuses)
+    val dues = state.loans.mapNotNull { l -> DailyLogic.nextDue(l, state.loanPayments, state.today)?.let { l to it } }.sortedBy { it.second }
+    val saved = state.savings.sumOf { it.currentSavedMinor }
+    val target = state.savings.sumOf { it.targetAmountMinor }
+
+    ScreenList {
         item {
-            ChromiumCard {
-                Text("Spent this month", color = colors.textMuted)
-                Text(Money.format(flow.expenseMinor, currency), color = colors.textPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text("Income ${Money.format(flow.incomeMinor, currency)} · Surplus ${Money.format(flow.surplusMinor, currency)}", color = colors.success)
-            }
-        }
-        item {
-            listOf(
-                "Overview" to Routes.Overview,
-                "Quick expense" to Routes.QuickExpense,
-                "Transactions" to Routes.Transactions,
-                "Accounts" to Routes.Accounts,
-                "Budgets" to Routes.Budgets,
-                "EMI & Debt" to Routes.Emi,
-                "Savings" to Routes.Savings,
-                "Analytics" to Routes.Analytics,
-                "What-if" to Routes.Simulator,
-                "Salary & work" to Routes.Work,
-            ).chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                    row.forEach { (label, route) ->
-                        ChromiumCard(Modifier.weight(1f), onClick = { go(route) }) {
-                            Text(label, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("View details", color = colors.textMuted, fontSize = 12.sp)
-                        }
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+            HeroCard {
+                HeroHeader("Total balance", state.money(balances.sumOf { it.balanceMinor }))
+                HeroStats("Income in ${Labels.monthName(state.month)}" to state.money(flow.incomeMinor), "Spent in ${Labels.monthName(state.month)}" to state.money(flow.expenseMinor))
+                if (flow.expectedIncomeMinor > 0) Text("${state.money(flow.expectedIncomeMinor)} more income expected", color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroButton("Expense", Icons.Outlined.Add, Modifier.weight(1.1f)) { actions.add(QuickAdd.Expense) }
+                    HeroButton("Income", Icons.Outlined.SouthWest, Modifier.weight(1f), primary = false) { actions.add(QuickAdd.Income) }
                 }
             }
         }
-        if (state.transactions.isEmpty()) item { ChromiumEmptyState("No transactions yet", "Tap + to add an expense or income.") }
-        items(state.transactions.take(8), key = { it.id }) { tx ->
-            ChromiumCard(onClick = { go(Routes.Transactions) }) {
-                Text(tx.description, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${tx.type} · ${tx.category} · ${tx.date}", color = colors.textMuted, fontSize = 12.sp)
-                Text(Money.format(if (tx.type == "expense") -tx.amountMinor else tx.amountMinor, currency), color = if (tx.type == "expense") colors.danger else colors.success)
+        item {
+            Section("Accounts", "Manage", { actions.go(Routes.Accounts) }) {
+                if (balances.isEmpty()) ListCard {
+                    ListRow("Add your first account", "Cash, bank, or card", Icons.Outlined.AccountBalanceWallet, onClick = { actions.go(Routes.Accounts) }, chevron = true)
+                } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(balances, key = { it.account.id }) { b ->
+                        ChromiumCard(Modifier.width(156.dp), onClick = { actions.openTransactions(b.account.id) }, padding = 14.dp, spacing = 6.dp) {
+                            Icon(accountIcon(b.account.type), null, tint = c.accent, modifier = Modifier.size(22.dp))
+                            Caption(b.account.name, maxLines = 1)
+                            FitText(state.money(b.balanceMinor), MaterialTheme.typography.titleMedium, if (b.balanceMinor < 0) c.danger else c.textPrimary)
+                        }
+                    }
+                    item {
+                        ChromiumCard(Modifier.width(120.dp), onClick = { actions.add(QuickAdd.Transfer) }, padding = 14.dp, spacing = 6.dp) {
+                            Icon(Icons.Outlined.SwapHoriz, null, tint = c.info, modifier = Modifier.size(22.dp))
+                            Caption("Move money", maxLines = 1)
+                            Amount("Transfer", color = c.info)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Section("Recent transactions", if (state.transactions.isEmpty()) null else "See all", { actions.go(Routes.Transactions) }) {
+                if (state.transactions.isEmpty()) ListCard {
+                    ListRow("No transactions yet", "Add an expense or import a backup in Settings.", Icons.AutoMirrored.Outlined.ReceiptLong, onClick = { actions.go(Routes.Transactions) }, chevron = true)
+                } else Rows(state.transactions.take(4)) { tx -> TransactionRow(state, tx) { editing = tx.id } }
+            }
+        }
+        item {
+            Section("Plan your money") {
+                ListCard {
+                    ListRow("Budgets", when {
+                        budget == null -> "Set a monthly spending limit"
+                        budget.remainingMinor < 0 -> "${state.money(-budget.remainingMinor)} over budget"
+                        else -> "${state.money(budget.remainingMinor)} left of ${state.money(budget.limitMinor)}"
+                    }, Icons.Outlined.PieChart, if ((budget?.remainingMinor ?: 0) < 0) c.danger else c.accent, { actions.go(Routes.Budgets) }, chevron = true)
+                    Hairline()
+                    ListRow("Loans & EMI", dues.firstOrNull()?.let { (l, d) -> "${l.name}: ${state.money(l.emiMinor)} due ${Labels.shortDate(d)}" }
+                        ?: if (state.loans.isEmpty()) "Track loans and EMI payments" else "All loans paid off",
+                        Icons.Outlined.CreditCard, c.warning, { actions.go(Routes.Emi) }, chevron = true)
+                    Hairline()
+                    ListRow("Savings", if (state.savings.isEmpty()) "Save toward a goal" else "${state.money(saved)} saved of ${state.money(target)}",
+                        Icons.Outlined.Savings, c.success, { actions.go(Routes.Savings) }, chevron = true)
+                    Hairline()
+                    ListRow("Spending insights", "Where your money goes each month", Icons.Outlined.BarChart, c.info, { actions.go(Routes.Analytics) }, chevron = true)
+                    Hairline()
+                    ListRow("What-if planner", "See how changes affect your future balance", Icons.Outlined.Tune, onClick = { actions.go(Routes.Simulator) }, chevron = true)
+                }
             }
         }
     }
+    state.transactions.find { it.id == editing }?.let { tx -> TransactionSheet(state, vm, tx) { editing = null } }
 }

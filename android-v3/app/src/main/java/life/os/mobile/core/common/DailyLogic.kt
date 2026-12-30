@@ -110,6 +110,12 @@ object DailyLogic {
         return Regex("^\\d{1,11}(\\.\\d{0,2})?$|^\\.\\d{1,2}$").matches(cleaned) && Money.parseToMinor(cleaned) > 0
     }
 
+    /** Blank, zero, or a positive amount. */
+    fun validOptionalAmount(input: String): Boolean =
+        input.isBlank() || validAmount(input) || Regex("^0+(\\.0{0,2})?$").matches(input.trim())
+
+    fun validSignedAmount(input: String): Boolean = validOptionalAmount(input.trim().removePrefix("-"))
+
     fun currencySymbol(currency: String) = when (currency.uppercase()) {
         "INR" -> "₹"; "USD" -> "$"; "EUR" -> "€"; "GBP" -> "£"; "JPY" -> "¥"; else -> currency.uppercase()
     }

@@ -170,7 +170,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
             ) {
                 composable(RootTab.Today.route) { TodayScreen(state, viewModel) }
-                composable(RootTab.Money.route) { MoneyHubScreen(state, actions.go) }
+                composable(RootTab.Money.route) { MoneyHubScreen(state, viewModel) }
                 composable(RootTab.Plan.route) { PlanHubScreen(state, viewModel) }
                 composable(RootTab.Growth.route) { GrowthHubScreen(state, viewModel) }
                 composable(Routes.Work) { WorkScreen(state, viewModel) }
@@ -187,7 +187,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.Projects) { ProjectsScreen(state, viewModel) }
                 composable(Routes.Coding) { CodingScreen(state, viewModel) }
                 composable(Routes.Sync) { SyncScreen(state, viewModel) }
-                composable(Routes.Transactions) { TransactionsScreen(state, viewModel) }
+                composable(Routes.Transactions) { TransactionsScreen(state, viewModel, txAccount) }
                 composable(Routes.Accounts) { AccountsScreen(state, viewModel) }
                 composable(Routes.Budgets) { BudgetsScreen(state, viewModel) }
                 composable(Routes.Emi) { EmiScreen(state, viewModel) }
@@ -225,8 +225,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         when (quick) {
             null -> Unit
             QuickAdd.Expense -> QuickExpenseSheet(state, viewModel, close)
-            QuickAdd.Income -> SimpleMoneySheet(state, viewModel, "income", close)
-            QuickAdd.Transfer -> SimpleMoneySheet(state, viewModel, "transfer", close)
+            QuickAdd.Income -> TransactionSheet(state, viewModel, null, "income", onClose = close)
+            QuickAdd.Transfer -> TransactionSheet(state, viewModel, null, "transfer", onClose = close)
             QuickAdd.Task -> SimpleAddSheet("Add task", "What needs doing?", close) { viewModel.addTask(it); viewModel.notify("Task added") }
             QuickAdd.Habit -> SimpleAddSheet("Add habit", "Habit name", close) { viewModel.addHabit(it); viewModel.notify("Habit added") }
             QuickAdd.Journal -> SimpleAddSheet("New journal entry", "What's on your mind?", close, lines = 4) { viewModel.addJournal(it); viewModel.notify("Entry saved") }
@@ -240,25 +240,5 @@ private fun SimpleAddSheet(title: String, label: String, onClose: () -> Unit, li
     AppSheet(title, onClose) {
         ChromiumTextField(text, { text = it }, label, singleLine = lines == 1, minLines = lines)
         PrimaryButton("Save", text.isNotBlank()) { onSave(text.trim()); onClose() }
-    }
-}
-
-@Composable
-private fun SimpleMoneySheet(state: LifeOsUiState, vm: LifeOsViewModel, type: String, onClose: () -> Unit) {
-    var amount by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
-    var from by rememberSaveable { mutableStateOf(DailyLogic.defaultAccount(state.accounts, state.device.lastAccountId)) }
-    var to by rememberSaveable { mutableStateOf(state.accounts.firstOrNull { it.id != from }?.id.orEmpty()) }
-    AppSheet(if (type == "income") "Add income" else "Transfer", onClose) {
-        AmountField(amount, { amount = it }, state.currency)
-        ChromiumTextField(note, { note = it }, "Description (optional)")
-        AccountPicker(if (type == "income") "To account" else "From", state.accounts, from) { from = it; if (to == it) to = "" }
-        if (type == "transfer") AccountPicker("To", state.accounts.filter { it.id != from }, to) { to = it }
-        PrimaryButton("Save", DailyLogic.validAmount(amount) && from.isNotBlank() && (type == "income" || to.isNotBlank())) {
-            if (type == "income") vm.addMoneyFromAccount("income", amount, from, "Income", note.ifBlank { "Income" })
-            else vm.transfer(from, to, amount, state.today, note)
-            vm.notify(if (type == "income") "Income saved" else "Transfer saved")
-            onClose()
-        }
     }
 }

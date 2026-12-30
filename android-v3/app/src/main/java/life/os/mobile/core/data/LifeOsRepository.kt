@@ -271,12 +271,12 @@ class LifeOsRepository @Inject constructor(
         return created
     }
 
-    suspend fun contributeToSavings(goalId: String, amountMinor: Long, date: String) {
+    suspend fun contributeToSavings(goalId: String, amountMinor: Long, date: String, fromAccountId: String? = null) {
         if (amountMinor <= 0) return
         var goal = db.financeExtra().getSaving(goalId) ?: return
         val holding = savingsHoldingAccount(goal) ?: return
-        val accounts = db.accounts().all().filter { !it.isArchived }
-        val source = accounts.firstOrNull { it.id != holding.id } ?: return
+        val accounts = db.accounts().all().filter { !it.isArchived && it.id != holding.id }
+        val source = (if (fromAccountId == null) accounts.firstOrNull() else accounts.find { it.id == fromAccountId }) ?: return
         val now = LifeOsTime.nowIso()
         if (goal.linkedAccountId != holding.id) {
             goal = goal.copy(linkedAccountId = holding.id, updatedAt = now)
@@ -300,12 +300,12 @@ class LifeOsRepository @Inject constructor(
         queue("savingsGoals", goalId, "upsert")
     }
 
-    suspend fun withdrawFromSavings(goalId: String, amountMinor: Long, date: String) {
+    suspend fun withdrawFromSavings(goalId: String, amountMinor: Long, date: String, toAccountId: String? = null) {
         val goal = db.financeExtra().getSaving(goalId) ?: return
         if (amountMinor <= 0 || amountMinor > goal.currentSavedMinor) return
         val holding = savingsHoldingAccount(goal) ?: return
-        val accounts = db.accounts().all().filter { !it.isArchived }
-        val destination = accounts.firstOrNull { it.id != holding.id } ?: return
+        val accounts = db.accounts().all().filter { !it.isArchived && it.id != holding.id }
+        val destination = (if (toAccountId == null) accounts.firstOrNull() else accounts.find { it.id == toAccountId }) ?: return
         val now = LifeOsTime.nowIso()
         val transactionId = addTransaction(
             type = "transfer",

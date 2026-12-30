@@ -338,8 +338,8 @@ class LifeOsViewModel @Inject constructor(
         if (goalId.isNotBlank() && minor > 0) repository.withdrawFromSavings(goalId, minor, state.value.today)
     }
 
-    fun deleteSavings(id: String) = viewModelScope.launch { repository.deleteSavings(id) }
-    fun saveSavings(goal: SavingsGoalEntity) = viewModelScope.launch { repository.saveSavings(goal) }
+    fun deleteSavings(id: String) = write("Savings goal deleted") { repository.deleteSavings(id) }
+    fun saveSavings(goal: SavingsGoalEntity) = write("Savings goal saved") { repository.saveSavings(goal) }
 
     fun addSubject(name: String) = viewModelScope.launch { if (name.isNotBlank()) repository.addSubject(name) }
     fun saveSubject(subject: SubjectEntity) = viewModelScope.launch { repository.saveSubject(subject) }
@@ -436,6 +436,40 @@ class LifeOsViewModel @Inject constructor(
         notify("$text expense saved") { write("Expense removed") { repository.deleteTransaction(id) } }
     }
 
+    fun storeTransaction(tx: TransactionEntity, isNew: Boolean) = write {
+        val known = life.os.mobile.core.common.JsonLists.strings(state.value.prefs?.customExpenseCategoriesJson)
+            .ifEmpty { life.os.mobile.core.common.Defaults.expenseCategories }
+        if (isNew && tx.type == "expense" && tx.category !in known) {
+            repository.updatePreferences { it.copy(customExpenseCategoriesJson = life.os.mobile.core.common.JsonLists.encode(known + tx.category)) }
+        }
+        if (isNew) {
+            val id = repository.addTransaction(
+                tx.type, tx.amountMinor, tx.accountId, tx.category, tx.description, tx.date, tx.toAccountId, tx.notes,
+                incomeSource = tx.incomeSource, incomeStatus = tx.incomeStatus,
+                expectedAmountMinor = tx.expectedAmountMinor, essentiality = tx.essentiality,
+            )
+            if (id.isNotBlank()) notify("${life.os.mobile.core.common.Labels.of(tx.type)} saved") { write("Removed") { repository.deleteTransaction(id) } }
+        } else {
+            repository.saveTransaction(tx)
+            notify("Changes saved")
+        }
+    }
+
+    fun moveSavings(goalId: String, amountMinor: Long, date: String, accountId: String, withdraw: Boolean) =
+        write(if (withdraw) "Withdrawal saved" else "Added to savings") {
+            if (withdraw) repository.withdrawFromSavings(goalId, amountMinor, date, accountId)
+            else repository.contributeToSavings(goalId, amountMinor, date, accountId)
+        }
+
+    fun payEmi(loan: LoanEntity, date: String, accountId: String) = write("EMI payment recorded") {
+        val current = state.value.loans.find { it.id == loan.id } ?: return@write
+        repository.recordLoanPayment(current.copy(linkedAccountId = accountId), date)
+    }
+
+    fun copyBudgets(from: String, to: String) = write("Budgets copied") {
+        state.value.budgets.filter { it.month == from }.forEach { repository.saveBudget(to, it.category, it.limitMinor) }
+    }
+
     fun captureExpenseText(text: String) = viewModelScope.launch {
         val currency = state.value.prefs?.currency ?: "INR"
         val draft = ExpenseText.read(text, currency) ?: return@launch
@@ -454,8 +488,8 @@ class LifeOsViewModel @Inject constructor(
         if (minor > 0) repository.addTransaction(type, minor, accountId, category, description, state.value.today)
     }
 
-    fun saveTransaction(tx: TransactionEntity) = viewModelScope.launch { repository.saveTransaction(tx) }
-    fun deleteTransaction(id: String) = viewModelScope.launch { repository.deleteTransaction(id) }
+    fun saveTransaction(tx: TransactionEntity) = write("Changes saved") { repository.saveTransaction(tx) }
+    fun deleteTransaction(id: String) = write("Transaction deleted") { repository.deleteTransaction(id) }
 
     fun addAccount(name: String, type: String, opening: String, institution: String = "") = viewModelScope.launch {
         if (name.isBlank()) return@launch
@@ -468,14 +502,17 @@ class LifeOsViewModel @Inject constructor(
         repository.addTransaction("transfer", minor, fromId, "Transfer", description.ifBlank { "Transfer" }, date.ifBlank { state.value.today }, toId)
     }
 
-    fun saveAccount(account: AccountEntity) = viewModelScope.launch { repository.saveAccount(account) }
+    fun saveAccount(account: AccountEntity, done: String = "Account saved") = write(done) { repository.saveAccount(account) }
 
-    fun saveBudget(category: String, limit: String, month: String = state.value.today.take(7)) = viewModelScope.launch {
+    fun saveBudget(category: String, limit: String, month: String = state.value.today.take(7)) = write {
         val minor = Money.parseToMinor(limit)
-        if (minor > 0 && month.length == 7) repository.saveBudget(month, category, minor)
+        if (minor > 0 && month.length == 7) {
+            repository.saveBudget(month, category, minor)
+            notify("Budget saved")
+        }
     }
 
-    fun deleteBudget(id: String) = viewModelScope.launch { repository.deleteBudget(id) }
+    fun deleteBudget(id: String) = write("Budget deleted") { repository.deleteBudget(id) }
 
     fun addLoan(name: String, emi: String, principal: String, rate: String, tenure: String) = viewModelScope.launch {
         saveLoanDetails(
@@ -544,9 +581,9 @@ class LifeOsViewModel @Inject constructor(
         repository.saveLoan(entity)
     }
 
-    fun saveLoan(loan: LoanEntity) = viewModelScope.launch { repository.saveLoan(loan) }
+    fun saveLoan(loan: LoanEntity) = write("Loan saved") { repository.saveLoan(loan) }
     fun recordLoanPayment(loan: LoanEntity) = viewModelScope.launch { repository.recordLoanPayment(loan, state.value.today) }
-    fun deleteLoan(id: String) = viewModelScope.launch { repository.deleteLoan(id) }
+    fun deleteLoan(id: String) = write("Loan deleted") { repository.deleteLoan(id) }
 
     fun setAppearance(theme: String? = null, style: String? = null) = viewModelScope.launch {
         repository.updatePreferences {
@@ -587,22 +624,24 @@ class LifeOsViewModel @Inject constructor(
     fun wipeData() = viewModelScope.launch { repository.wipeLocalData() }
 
     fun exportTransactionsCsv(): String {
-        val names = state.value.accounts.associate { it.id to it.name }
+        val names = state.value.allAccounts.associate { it.id to it.name }
         return CsvLedger.export(state.value.transactions, names)
     }
 
-    fun importTransactionsCsv(raw: String) = viewModelScope.launch {
+    fun importTransactionsCsv(raw: String, fallbackAccountId: String? = null) = write {
         val parsed = CsvLedger.parse(raw)
         val accounts = state.value.accounts
         if (accounts.isEmpty()) {
-            importMessage.value = "Add an account before importing CSV."
-            return@launch
+            notify("Add an account before importing CSV.")
+            return@write
         }
-        val existing = state.value.transactions.mapNotNull { it.importHash }.toMutableSet()
+        // Also match rows already in the ledger, so re-importing an export adds nothing.
+        val existing = (state.value.transactions.mapNotNull { it.importHash } +
+            state.value.transactions.map { CsvLedger.importHash(it.date, it.amountMinor, it.accountId, it.description) }).toMutableSet()
         var imported = 0
         var skipped = 0
         for (row in parsed.validRows) {
-            val accountId = accounts.find { it.name.equals(row.accountName, true) }?.id ?: accounts.first().id
+            val accountId = accounts.find { it.name.equals(row.accountName, true) }?.id ?: fallbackAccountId ?: accounts.first().id
             val toAccountId = row.toAccountName?.let { name -> accounts.find { it.name.equals(name, true) }?.id }
             if (row.type == "transfer" && (toAccountId == null || toAccountId == accountId)) {
                 skipped++
@@ -627,7 +666,7 @@ class LifeOsViewModel @Inject constructor(
             )
             imported++
         }
-        importMessage.value = "CSV imported $imported rows. Skipped $skipped duplicates. ${parsed.errors.size} row errors."
+        notify("Imported $imported. Skipped $skipped duplicate or unmatched rows." + if (parsed.errors.isEmpty()) "" else " ${parsed.errors.size} rows had errors.")
     }
 
     fun updateCategories(expense: String, task: String) = viewModelScope.launch {
