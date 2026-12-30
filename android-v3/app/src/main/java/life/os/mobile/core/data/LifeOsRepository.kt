@@ -741,17 +741,20 @@ class LifeOsRepository @Inject constructor(
         refreshWidget()
     }
 
-    suspend fun stopTimer(date: String) {
+    suspend fun stopTimer(date: String, save: Boolean = true) {
         val current = db.study().getTimer() ?: return
+        if (current.status == "idle") return
         val started = current.startedAtMs
-        val elapsed = current.pausedAccumulatedMs + if (current.status == "running" && started != null) {
+        val raw = current.pausedAccumulatedMs + if (current.status == "running" && started != null) {
             System.currentTimeMillis() - started
         } else {
             0L
         }
+        // A countdown never logs more than its target, even if the app was closed when it ended.
+        val elapsed = if (current.mode == "pomodoro" && current.targetDurationMs > 0) raw.coerceAtMost(current.targetDurationMs) else raw
         val minutes = (elapsed / 60000L).toInt().coerceAtLeast(0)
-        if (minutes > 0) {
-            val ended = java.time.Instant.now()
+        if (save && minutes > 0) {
+            val ended = java.time.Instant.now().minusMillis((raw - elapsed).coerceAtLeast(0))
             val now = ended.toString()
             val startedAt = ended.minusMillis(elapsed).toString()
             db.study().upsertSession(
@@ -774,6 +777,19 @@ class LifeOsRepository @Inject constructor(
         )
         life.os.mobile.core.work.FocusNotice.clear(context)
         refreshWidget()
+    }
+
+    suspend fun configureTimer(mode: String, focusMinutes: Int) {
+        val current = db.study().getTimer() ?: return
+        if (current.status != "idle") return
+        db.study().upsertTimer(current.copy(mode = mode, focusMinutes = focusMinutes, targetDurationMs = focusMinutes * 60_000L))
+    }
+
+    suspend fun deleteSubject(id: String) {
+        db.growthExtra().allNodes().filter { it.subjectId == id }.forEach { deleteLearningNode(it.id) }
+        db.growthExtra().deleteSubject(id)
+        queue("subjects", id, "delete")
+        if (db.study().getTimer()?.subjectId == id) setTimerSubject(null)
     }
 
     suspend fun setTimerSubject(subjectId: String?) {

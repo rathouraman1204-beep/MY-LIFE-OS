@@ -346,8 +346,8 @@ class LifeOsViewModel @Inject constructor(
     fun addGoal(title: String, horizon: String = "yearly", targetDate: String = "", linkedSavingsGoalId: String? = null) = viewModelScope.launch {
         if (title.isNotBlank()) repository.addGoal(title, horizon, targetDate.ifBlank { null }, linkedSavingsGoalId)
     }
-    fun saveGoal(goal: GoalEntity) = viewModelScope.launch { repository.saveGoal(goal) }
-    fun deleteGoal(id: String) = viewModelScope.launch { repository.deleteGoal(id) }
+    fun saveGoal(goal: GoalEntity, done: String? = "Goal saved") = write(done) { repository.saveGoal(goal) }
+    fun deleteGoal(id: String, done: String? = "Goal deleted") = write(done) { repository.deleteGoal(id) }
 
     fun addSavings(name: String, target: String, monthly: String = "", targetDate: String = "", category: String = "General", saved: String = "") = viewModelScope.launch {
         val minor = Money.parseToMinor(target)
@@ -370,19 +370,19 @@ class LifeOsViewModel @Inject constructor(
     fun saveSavings(goal: SavingsGoalEntity) = write("Savings goal saved") { repository.saveSavings(goal) }
 
     fun addSubject(name: String) = viewModelScope.launch { if (name.isNotBlank()) repository.addSubject(name) }
-    fun saveSubject(subject: SubjectEntity) = viewModelScope.launch { repository.saveSubject(subject) }
+    fun saveSubject(subject: SubjectEntity, done: String? = "Subject saved") = write(done) { repository.saveSubject(subject) }
     fun addLearningNode(subjectId: String, title: String, parentId: String? = null, level: String = "topic") = viewModelScope.launch {
         if (title.isNotBlank()) repository.addLearningNode(subjectId, title, parentId, level)
     }
 
     fun addProject(title: String) = viewModelScope.launch { if (title.isNotBlank()) repository.addProject(title) }
-    fun saveProject(project: ProjectEntity) = viewModelScope.launch { repository.saveProject(project) }
-    fun deleteProject(id: String) = viewModelScope.launch { repository.deleteProject(id) }
+    fun saveProject(project: ProjectEntity, done: String? = "Project saved") = write(done) { repository.saveProject(project) }
+    fun deleteProject(id: String, done: String? = "Project deleted") = write(done) { repository.deleteProject(id) }
     fun addCoding(title: String) = viewModelScope.launch { if (title.isNotBlank()) repository.addCoding(title) }
-    fun saveCoding(item: CodingItemEntity) = viewModelScope.launch { repository.saveCoding(item) }
-    fun deleteCoding(id: String) = viewModelScope.launch { repository.deleteCoding(id) }
-    fun saveLearningNode(node: life.os.mobile.core.database.LearningNodeEntity) = viewModelScope.launch { repository.saveLearningNode(node) }
-    fun deleteLearningNode(id: String) = viewModelScope.launch { repository.deleteLearningNode(id) }
+    fun saveCoding(item: CodingItemEntity, done: String? = "Saved") = write(done) { repository.saveCoding(item) }
+    fun deleteCoding(id: String, done: String? = "Deleted") = write(done) { repository.deleteCoding(id) }
+    fun saveLearningNode(node: life.os.mobile.core.database.LearningNodeEntity, done: String? = "Topic saved") = write(done) { repository.saveLearningNode(node) }
+    fun deleteLearningNode(id: String, done: String? = "Topic deleted") = write(done) { repository.deleteLearningNode(id) }
 
     /** One-tap attendance that keeps any times and notes already on that day. */
     fun markWork(status: String, date: String = state.value.today) = write {
@@ -454,14 +454,27 @@ class LifeOsViewModel @Inject constructor(
         repository.recordSalary(amountMinor, state.value.today, received, expectedMinor, account, paymentDay)
     }
 
-    fun startFocus() = viewModelScope.launch { repository.startTimer() }
-    fun pauseFocus() = viewModelScope.launch { repository.pauseTimer() }
-    fun stopFocus() = viewModelScope.launch { repository.stopTimer(state.value.today) }
-    fun setFocusSubject(subjectId: String?) = viewModelScope.launch { repository.setTimerSubject(subjectId) }
-    fun logStudy(subjectId: String, minutes: String, notes: String) = viewModelScope.launch {
-        repository.logStudySession(subjectId, minutes.toIntOrNull() ?: 0, state.value.today, notes)
+    fun startFocus() = write { repository.startTimer() }
+    fun pauseFocus() = write { repository.pauseTimer() }
+    fun stopFocus(save: Boolean = true) = write {
+        val t = state.value.timer ?: return@write
+        if (t.status == "idle") return@write
+        val raw = life.os.mobile.core.common.DailyLogic.timerElapsed(t, System.currentTimeMillis())
+        val minutes = ((if (t.mode == "pomodoro" && t.targetDurationMs > 0) raw.coerceAtMost(t.targetDurationMs) else raw) / 60000).toInt()
+        repository.stopTimer(state.value.today, save)
+        notify(when {
+            !save -> "Session discarded"
+            minutes < 1 -> "Sessions under a minute aren't saved"
+            else -> "Saved ${life.os.mobile.core.common.Labels.duration(minutes)} of focus"
+        })
     }
-    fun deleteStudySession(id: String) = viewModelScope.launch { repository.deleteStudySession(id) }
+    fun configureFocus(mode: String, minutes: Int) = write { repository.configureTimer(mode, minutes) }
+    fun setFocusSubject(subjectId: String?) = write { repository.setTimerSubject(subjectId) }
+    fun logStudy(subjectId: String, minutes: Int, date: String, notes: String) = write("Session logged") {
+        repository.logStudySession(subjectId, minutes, date, notes)
+    }
+    fun deleteSubject(id: String) = write("Subject deleted") { repository.deleteSubject(id) }
+    fun deleteStudySession(id: String, done: String? = "Session deleted") = write(done) { repository.deleteStudySession(id) }
 
     fun addMoney(type: String, amount: String, category: String, description: String, toAccountId: String? = null) = viewModelScope.launch {
         val minor = Money.parseToMinor(amount)

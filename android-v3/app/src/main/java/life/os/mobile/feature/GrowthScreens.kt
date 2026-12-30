@@ -1,276 +1,283 @@
 package life.os.mobile.feature
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import life.os.mobile.app.LifeOsUiState
-import life.os.mobile.app.LifeOsViewModel
-import life.os.mobile.core.common.HabitMath
-import life.os.mobile.core.common.PlannerMath
-import life.os.mobile.core.database.ActiveTimerEntity
-import life.os.mobile.core.designsystem.ChromiumButton
-import life.os.mobile.core.designsystem.ChromiumCard
-import life.os.mobile.core.designsystem.ChromiumDialog
-import life.os.mobile.core.designsystem.ChromiumEmptyState
-import life.os.mobile.core.designsystem.ChromiumTaskRow
-import life.os.mobile.core.designsystem.ChromiumTextField
-import life.os.mobile.core.designsystem.LocalChromium
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import life.os.mobile.app.*
+import life.os.mobile.core.common.*
+import life.os.mobile.core.database.*
+import life.os.mobile.core.designsystem.*
+import life.os.mobile.core.navigation.*
+import kotlin.math.roundToInt
 
 @Composable
-fun FocusScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    val timer = state.timer
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(timer?.status) {
-        while (timer?.status == "running") {
-            now = System.currentTimeMillis()
-            delay(500)
-        }
-    }
-    val elapsed = elapsedMs(timer, now)
-    val minutes = (elapsed / 60000).toInt()
-    val seconds = ((elapsed / 1000) % 60).toInt()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        life.os.mobile.core.designsystem.ChromiumPageHeader("Focus", "Local timer and recent study sessions.")
-        ChromiumCard {
-            Text("Focus timer", color = LocalChromium.current.textMuted)
-            Text("%02d:%02d".format(minutes, seconds), color = LocalChromium.current.textPrimary, fontSize = 42.sp, fontWeight = FontWeight.Bold)
-            Text("${timer?.mode ?: "pomodoro"} · ${timer?.status ?: "idle"}", color = LocalChromium.current.accent)
-        }
-        Text("Subject", color = LocalChromium.current.textMuted, fontSize = 13.sp)
-        state.subjects.forEach { subject ->
-            ChromiumButton(subject.name, { viewModel.setFocusSubject(subject.id) }, Modifier.fillMaxWidth(), filled = timer?.subjectId == subject.id)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChromiumButton("Start", { viewModel.startFocus() }, Modifier.weight(1f))
-            ChromiumButton("Pause", { viewModel.pauseFocus() }, Modifier.weight(1f), filled = false)
-            ChromiumButton("Stop", { viewModel.stopFocus() }, Modifier.weight(1f), filled = false)
-        }
-        var manualMinutes by remember { mutableStateOf("") }
-        ChromiumTextField(manualMinutes, { manualMinutes = it }, "Log minutes manually")
-        ChromiumButton("Save study session", {
-            viewModel.logStudy(timer?.subjectId ?: state.subjects.firstOrNull()?.id ?: "general", manualMinutes, "")
-            manualMinutes = ""
-        }, Modifier.fillMaxWidth(), filled = false)
-        state.studySessions.take(12).forEach { session ->
-            ChromiumCard {
-                Text("${session.durationMinutes} min · ${session.mode}", color = LocalChromium.current.textPrimary)
-                Text(session.startedAt, color = LocalChromium.current.textMuted, fontSize = 12.sp)
-                ChromiumButton("Delete session", { viewModel.deleteStudySession(session.id) }, Modifier.fillMaxWidth(), filled = false)
+private fun MilestoneList(items: List<Milestone>, editable: Boolean = false, onChange: (List<Milestone>) -> Unit) {
+    var draft by rememberText("")
+    Column {
+        if (editable) FieldLabel("Milestones")
+        if (items.isNotEmpty()) {
+            val rows: @Composable () -> Unit = {
+                items.forEach { m ->
+                    ChromiumTaskRow(m.title, m.done, { onChange(items.map { if (it.id == m.id) it.copy(done = !it.done) else it }) },
+                        trailing = if (editable) ({ IconAction(Icons.Outlined.Close, "Remove ${m.title}", { onChange(items - m) }) }) else null)
+                }
             }
+            if (editable) ListCard { rows() } else rows()
         }
-        Text("Lock-screen timer controls from the current Android service are not reconnected yet.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
+        if (editable) Row(verticalAlignment = Alignment.CenterVertically) {
+            ChromiumTextField(draft, { draft = it }, "New milestone", Modifier.weight(1f))
+            IconAction(Icons.Outlined.AddCircle, "Add milestone", {
+                if (draft.isNotBlank()) { onChange(items + Milestone(newId(), draft.trim(), false)); draft = "" }
+            }, LocalChromium.current.accent)
+        }
     }
 }
 
-private fun elapsedMs(timer: ActiveTimerEntity?, now: Long): Long {
-    if (timer == null) return 0
-    val running = if (timer.status == "running" && timer.startedAtMs != null) now - timer.startedAtMs else 0L
-    return timer.pausedAccumulatedMs + running
-}
+@Composable
+private fun ProgressSlider(value: Int, onChange: (Int) -> Unit) =
+    SliderField("Progress", "$value%", value.toFloat(), 0f..100f) { onChange((it / 5).roundToInt() * 5) }
 
 @Composable
-fun LearningScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    var name by remember { mutableStateOf("") }
-    var topic by remember { mutableStateOf("") }
-    var editingId by remember { mutableStateOf<String?>(null) }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Learning", "Subjects and topics from the local library.", "Add") { name = ""; editingId = "new" } }
-        if (state.subjects.isEmpty()) item { ChromiumEmptyState("No subjects yet", "Add a subject or import a LIFE OS backup.") }
-        items(state.subjects, key = { it.id }) { subject ->
+private fun ProgressLine(percent: Int, label: String? = null) {
+    val c = LocalChromium.current
+    ChromiumProgressIndicator(percent / 100f, color = if (percent >= 100) c.success else c.accent)
+    KeyValue(label ?: "Progress", "$percent%")
+}
+
+private val Horizons = listOf("short_term", "monthly", "quarterly", "yearly", "long_term")
+
+@Composable
+fun GoalsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
+    val c = LocalChromium.current
+    val actions = LocalActions.current
+    var filter by rememberText("active")
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = state.goals.filter { it.status == filter || (filter == "active" && it.status !in listOf("paused", "completed")) }
+        .sortedWith(compareBy({ listOf("high", "medium", "low").indexOf(it.priority) }, { it.targetDate ?: "9999" }))
+
+    AddScreen("New goal", if (state.goals.isEmpty()) null else ({ adding = true })) {
+        if (state.goals.isEmpty()) {
+            item { EmptyState(Icons.Outlined.Flag, "Set your first goal", "Break something meaningful into milestones and track your progress.", "Create goal") { adding = true } }
+            return@AddScreen
+        }
+        item { Segmented(listOf("active", "paused", "completed"), filter) { filter = it } }
+        if (shown.isEmpty()) item {
+            EmptyState(Icons.Outlined.Flag, "No $filter goals", if (filter == "active") "Create a new goal to get going." else "Goals you mark as $filter will appear here.",
+                if (filter == "active") "Create goal" else null) { adding = true }
+        }
+        items(shown, key = { it.id }) { g ->
+            val ms = JsonLists.milestones(g.milestonesJson)
             ChromiumCard {
-                Text(subject.name, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                val nodes = state.nodes.filter { it.subjectId == subject.id }
-                Text("${nodes.size} topics", color = LocalChromium.current.textMuted, fontSize = 12.sp)
-                nodes.forEach { node ->
-                    ChromiumCard(onClick = {
-                        val next = when (node.status) {
-                            "not_started" -> "in_progress"
-                            "in_progress" -> "completed"
-                            else -> "not_started"
-                        }
-                        viewModel.saveLearningNode(node.copy(status = next))
-                    }) {
-                        Text("${node.level} · ${node.title} · ${node.status}", color = LocalChromium.current.textPrimary)
-                        Text("Tap to change status. ${node.studyMinutesLogged} min logged.", color = LocalChromium.current.textMuted, fontSize = 12.sp)
-                        ChromiumButton("Delete topic", { viewModel.deleteLearningNode(node.id) }, Modifier.fillMaxWidth(), filled = false)
+                Box(Modifier.clickable(onClickLabel = "Edit goal") { editing = g.id }) {
+                    CardHeader(g.title, listOfNotNull(Labels.of(g.horizon), g.targetDate?.let { "Due ${Labels.date(it)}" }, if (g.priority == "high") "High priority" else null).joinToString(" · "), Icons.Outlined.Flag, c.success) {
+                        Icon(Icons.Outlined.Edit, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
                     }
                 }
-                ChromiumTextField(topic, { topic = it }, "New topic")
-                ChromiumButton("Add topic", { viewModel.addLearningNode(subject.id, topic); topic = "" }, Modifier.fillMaxWidth(), filled = false)
-                ChromiumButton("Edit subject", { editingId = subject.id; name = subject.name }, Modifier.fillMaxWidth(), filled = false)
+                ProgressLine(g.progressPercent, if (ms.isEmpty()) null else "${ms.count { it.done }} of ${ms.size} milestones")
+                MilestoneList(ms) { next ->
+                    val p = JsonLists.progress(next, g.progressPercent)
+                    vm.saveGoal(g.copy(milestonesJson = JsonLists.encodeMilestones(next), progressPercent = p, status = if (p == 100) "completed" else "active"), if (p == 100) "Goal completed" else null)
+                }
+                state.savings.find { it.id == g.linkedSavingsGoalId }?.let { s ->
+                    LinkButton("${s.name}: ${state.money(s.currentSavedMinor)} saved", { actions.go(Routes.Savings) })
+                }
+                state.subjects.find { it.id == g.linkedSubjectId }?.let { s -> LinkButton("Learning: ${s.name}", { actions.go(Routes.Learning) }) }
             }
         }
     }
-    if (editingId == "new") {
-        ChromiumDialog("Add subject", onDismiss = { editingId = null }) {
-            ChromiumTextField(name, { name = it }, "Name")
-            ChromiumButton("Save", { viewModel.addSubject(name); name = ""; editingId = null }, Modifier.fillMaxWidth())
-        }
-    }
-    val editing = state.subjects.find { it.id == editingId }
-    if (editing != null) {
-        ChromiumDialog("Edit subject", onDismiss = { editingId = null }) {
-            ChromiumTextField(name, { name = it }, "Name")
-            ChromiumButton("Save", { viewModel.saveSubject(editing.copy(name = name)); editingId = null }, Modifier.fillMaxWidth())
-        }
-    }
+    if (adding) GoalSheet(state, vm, null) { adding = false }
+    state.goals.find { it.id == editing }?.let { GoalSheet(state, vm, it) { editing = null } }
 }
 
 @Composable
-fun GoalsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    var title by remember { mutableStateOf("") }
-    var editingId by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf("0") }
-    var horizon by remember { mutableStateOf("yearly") }
-    var targetDate by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("active") }
-    var linkedSavings by remember { mutableStateOf<String?>(null) }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Goals", "Life goals, dates, and linked savings.", "Add") { title = ""; editingId = "new" } }
-        if (state.goals.isEmpty()) item { ChromiumEmptyState("No goals yet", "Add a goal or import a backup.") }
-        items(state.goals, key = { it.id }) { goal ->
-            val linked = state.savings.find { it.id == goal.linkedSavingsGoalId }
-            ChromiumCard {
-                Text(goal.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${goal.status} · ${goal.horizon} · ${goal.progressPercent}%${goal.targetDate?.let { " · $it" }.orEmpty()}", color = LocalChromium.current.textSecondary)
-                if (linked != null) Text("Savings · ${linked.name} · ${life.os.mobile.core.common.FinanceMath.savingsProgress(linked)}%", color = LocalChromium.current.accent, fontSize = 13.sp)
-                ChromiumButton("Edit", {
-                    editingId = goal.id
-                    title = goal.title
-                    progress = goal.progressPercent.toString()
-                    horizon = goal.horizon
-                    targetDate = goal.targetDate.orEmpty()
-                    status = goal.status
-                    linkedSavings = goal.linkedSavingsGoalId
-                }, Modifier.fillMaxWidth(), filled = false)
-                ChromiumButton("Delete", { viewModel.deleteGoal(goal.id) }, Modifier.fillMaxWidth(), filled = false)
+private fun GoalSheet(state: LifeOsUiState, vm: LifeOsViewModel, g: GoalEntity?, onClose: () -> Unit) {
+    var title by rememberText(g?.title.orEmpty())
+    var horizon by rememberText(g?.horizon ?: "quarterly")
+    var priority by rememberText(g?.priority ?: "medium")
+    var status by rememberText(g?.status ?: "active")
+    var date by rememberText(g?.targetDate.orEmpty())
+    var progress by rememberSaveable { mutableIntStateOf(g?.progressPercent ?: 0) }
+    var ms by rememberText(g?.milestonesJson ?: "[]")
+    var savings by rememberText(g?.linkedSavingsGoalId.orEmpty())
+    var subject by rememberText(g?.linkedSubjectId.orEmpty())
+    var notes by rememberText(g?.notes.orEmpty())
+    val items = JsonLists.milestones(ms)
+    FormSheet(if (g == null) "New goal" else "Edit goal", onClose, "Save goal", { requireAll(title.isNotBlank() to "Enter a goal.") }, {
+        val now = LifeOsTime.nowIso()
+        val p = if (status == "completed") 100 else JsonLists.progress(items, progress)
+        val base = g ?: GoalEntity(newId(), "", horizon, "Personal", priority, null, status, 0, "[]", null, null, null, false, now, now)
+        vm.saveGoal(base.copy(title = title.trim(), horizon = horizon, priority = priority, targetDate = date.orNull(), progressPercent = p,
+            status = if (p == 100) "completed" else status, milestonesJson = ms, linkedSavingsGoalId = savings.orNull(), linkedSubjectId = subject.orNull(), notes = notes.orNull()))
+    }) {
+        ChromiumTextField(title, { title = it }, "Goal")
+        Choices("Time frame", withCurrent(Horizons, g?.horizon), horizon) { horizon = it }
+        DateField("Target date (optional)", date, optional = true) { date = it }
+        MilestoneList(items, true) { ms = JsonLists.encodeMilestones(it) }
+        if (g != null) {
+            if (items.isEmpty()) ProgressSlider(progress) { progress = it; if (it < 100 && status == "completed") status = "active" }
+            Choices("Status", withCurrent(listOf("active", "paused", "completed"), g.status), status) {
+                status = it
+                if (it != "completed" && progress == 100) progress = 90
             }
         }
-    }
-    if (editingId == "new" || state.goals.any { it.id == editingId }) {
-        val editing = state.goals.find { it.id == editingId }
-        ChromiumDialog(if (editing == null) "Add goal" else "Edit goal", onDismiss = { editingId = null }) {
-            ChromiumTextField(title, { title = it }, "Title")
-            ChromiumTextField(horizon, { horizon = it }, "Horizon")
-            ChromiumTextField(targetDate, { targetDate = it }, "Target date YYYY-MM-DD")
-            if (editing != null) {
-                ChromiumTextField(progress, { progress = it }, "Progress %")
-                ChromiumTextField(status, { status = it }, "Status")
-            }
-            state.savings.forEach { goal ->
-                ChromiumButton(goal.name, { linkedSavings = goal.id }, Modifier.fillMaxWidth(), filled = linkedSavings == goal.id)
-            }
-            ChromiumButton("Save", {
-                if (editing == null) viewModel.addGoal(title, horizon, targetDate, linkedSavings)
-                else viewModel.saveGoal(editing.copy(title = title, horizon = horizon, targetDate = targetDate.ifBlank { null }, status = status, progressPercent = progress.toIntOrNull() ?: editing.progressPercent, linkedSavingsGoalId = linkedSavings))
-                title = ""; editingId = null
-            }, Modifier.fillMaxWidth())
-        }
+        FieldLabel("Priority")
+        Segmented(listOf("low", "medium", "high"), priority) { priority = it }
+        if (state.savings.isNotEmpty()) Choices("Linked savings", listOf("") + state.savings.map { it.id }, savings, { id -> state.savings.find { it.id == id }?.name ?: "None" }) { savings = it }
+        if (state.subjects.isNotEmpty()) Choices("Linked subject", listOf("") + state.subjects.map { it.id }, subject, { id -> state.subjects.find { it.id == id }?.name ?: "None" }) { subject = it }
+        NotesField(notes, { notes = it })
+        if (g != null) DeleteButton("Delete goal", "\"${g.title}\" and its milestones will be removed.") { vm.deleteGoal(g.id); onClose() }
     }
 }
 
+private val Stages = listOf("idea", "planning", "in_progress", "testing", "completed")
+
 @Composable
-fun ProjectsScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    var title by remember { mutableStateOf("") }
-    var editingId by remember { mutableStateOf<String?>(null) }
-    var stage by remember { mutableStateOf("idea") }
-    var github by remember { mutableStateOf("") }
-    var deadline by remember { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Projects", "Stages and GitHub links.", "Add") { title = ""; editingId = "new" } }
-        items(state.projects, key = { it.id }) { project ->
+fun ProjectsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
+    val c = LocalChromium.current
+    val actions = LocalActions.current
+    val uri = LocalUriHandler.current
+    var filter by rememberText("all")
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = state.projects.filter { filter == "all" || it.stage == filter }.sortedBy { if (it.stage == "completed") 9 else -Stages.indexOf(it.stage) }
+
+    AddScreen("New project", if (state.projects.isEmpty()) null else ({ adding = true })) {
+        if (state.projects.isEmpty()) {
+            item { EmptyState(Icons.Outlined.RocketLaunch, "No projects yet", "Follow a side project from idea to launch.", "Create project") { adding = true } }
+            return@AddScreen
+        }
+        if (state.projects.size > 1) item { FilterRow(listOf("all") + Stages, filter) { filter = it } }
+        if (shown.isEmpty()) item { EmptyState(Icons.Outlined.RocketLaunch, "Nothing at this stage", "No projects are in ${Labels.of(filter).lowercase()}.", "Show all") { filter = "all" } }
+        items(shown, key = { it.id }) { p ->
+            val ms = JsonLists.milestones(p.milestonesJson)
+            val stack = JsonLists.strings(p.techStackJson)
             ChromiumCard {
-                Text(project.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text(project.stage, color = LocalChromium.current.textSecondary)
-                if (!project.deadline.isNullOrBlank()) Text("Deadline ${project.deadline}", color = LocalChromium.current.textMuted, fontSize = 12.sp)
-                if (!project.githubUrl.isNullOrBlank()) Text(project.githubUrl, color = LocalChromium.current.textMuted, fontSize = 12.sp)
-                ChromiumButton("Edit", {
-                    editingId = project.id
-                    title = project.title
-                    stage = project.stage
-                    github = project.githubUrl.orEmpty()
-                    deadline = project.deadline.orEmpty()
-                }, Modifier.fillMaxWidth(), filled = false)
-                ChromiumButton("Delete", { viewModel.deleteProject(project.id) }, Modifier.fillMaxWidth(), filled = false)
+                Box(Modifier.clickable(onClickLabel = "Edit project") { editing = p.id }) {
+                    CardHeader(p.title, listOfNotNull(p.deadline?.let { "Due ${Labels.date(it)}" }, stack.joinToString(", ").ifEmpty { null }).joinToString(" · "), Icons.Outlined.RocketLaunch, c.warning) {
+                        ChromiumStatusIndicator(Labels.of(p.stage), if (p.stage == "completed") "ok" else "accent")
+                    }
+                }
+                if (ms.isNotEmpty()) {
+                    ProgressLine(JsonLists.progress(ms, 0), "${ms.count { it.done }} of ${ms.size} milestones")
+                    MilestoneList(ms) { vm.saveProject(p.copy(milestonesJson = JsonLists.encodeMilestones(it)), null) }
+                }
+                p.githubUrl?.takeIf { it.isNotBlank() }?.let { link ->
+                    LinkButton("Open repository", {
+                        runCatching { uri.openUri(if (link.startsWith("http")) link else "https://$link") }.onFailure { actions.notify("Couldn't open that link.") }
+                    })
+                }
             }
         }
     }
-    if (editingId == "new") {
-        ChromiumDialog("Add project", onDismiss = { editingId = null }) {
-            ChromiumTextField(title, { title = it }, "Title")
-            ChromiumButton("Save", { viewModel.addProject(title); title = ""; editingId = null }, Modifier.fillMaxWidth())
-        }
-    }
-    val editing = state.projects.find { it.id == editingId }
-    if (editing != null) {
-        ChromiumDialog("Edit project", onDismiss = { editingId = null }) {
-            ChromiumTextField(title, { title = it }, "Title")
-            ChromiumTextField(stage, { stage = it }, "Stage")
-            ChromiumTextField(github, { github = it }, "GitHub URL")
-            ChromiumTextField(deadline, { deadline = it }, "Deadline YYYY-MM-DD")
-            ChromiumButton("Save", {
-                viewModel.saveProject(editing.copy(title = title, stage = stage, githubUrl = github.ifBlank { null }, deadline = deadline.ifBlank { null }))
-                editingId = null
-            }, Modifier.fillMaxWidth())
-        }
-    }
+    if (adding) ProjectSheet(vm, null) { adding = false }
+    state.projects.find { it.id == editing }?.let { ProjectSheet(vm, it) { editing = null } }
 }
 
 @Composable
-fun CodingScreen(state: LifeOsUiState, viewModel: LifeOsViewModel) {
-    var title by remember { mutableStateOf("") }
-    var editingId by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf("0") }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { life.os.mobile.core.designsystem.ChromiumPageHeader("Coding", "Courses and practice progress.", "Add") { title = ""; editingId = "new" } }
-        items(state.coding, key = { it.id }) { item ->
+private fun ProjectSheet(vm: LifeOsViewModel, p: ProjectEntity?, onClose: () -> Unit) {
+    var title by rememberText(p?.title.orEmpty())
+    var stage by rememberText(p?.stage ?: "idea")
+    var deadline by rememberText(p?.deadline.orEmpty())
+    var stack by rememberText(JsonLists.strings(p?.techStackJson).joinToString(", "))
+    var link by rememberText(p?.githubUrl.orEmpty())
+    var ms by rememberText(p?.milestonesJson ?: "[]")
+    var notes by rememberText(p?.notes.orEmpty())
+    FormSheet(if (p == null) "New project" else "Edit project", onClose, "Save project", { requireAll(title.isNotBlank() to "Enter a project name.") }, {
+        val now = LifeOsTime.nowIso()
+        vm.saveProject((p ?: ProjectEntity(newId(), "", stage, null, null, "[]", "[]", null, false, now, now)).copy(
+            title = title.trim(), stage = stage, deadline = deadline.orNull(), githubUrl = link.orNull(),
+            techStackJson = JsonLists.encode(JsonLists.split(stack)), milestonesJson = ms, notes = notes.orNull()))
+    }) {
+        ChromiumTextField(title, { title = it }, "Project name")
+        Choices("Stage", withCurrent(Stages, p?.stage), stage) { stage = it }
+        DateField("Deadline (optional)", deadline, optional = true) { deadline = it }
+        MilestoneList(JsonLists.milestones(ms), true) { ms = JsonLists.encodeMilestones(it) }
+        ChromiumTextField(stack, { stack = it }, "Tools or tech", supporting = "Separate with commas")
+        ChromiumTextField(link, { link = it }, "Repository link (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        NotesField(notes, { notes = it })
+        if (p != null) DeleteButton("Delete project", "\"${p.title}\" will be removed.") { vm.deleteProject(p.id); onClose() }
+    }
+}
+
+private fun exerciseProgress(done: Int, target: Int) = (done * 100f / target).roundToInt().coerceIn(0, 100)
+
+@Composable
+fun CodingScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
+    val c = LocalChromium.current
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    AddScreen("Add", if (state.coding.isEmpty()) null else ({ adding = true })) {
+        if (state.coding.isEmpty()) item {
+            EmptyState(Icons.Outlined.Code, "Track your coding practice", "Add a course, language, skill, or set of exercises.", "Add coding item") { adding = true }
+        }
+        items(state.coding.sortedBy { it.progressPercent >= 100 }, key = { it.id }) { item ->
+            val target = item.targetExercises?.takeIf { it > 0 }
+            val done = item.exercisesCompleted ?: 0
             ChromiumCard {
-                Text(item.title, color = LocalChromium.current.textPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${item.kind} · ${item.progressPercent}%", color = LocalChromium.current.textSecondary)
-                ChromiumButton("Edit", { editingId = item.id; title = item.title; progress = item.progressPercent.toString() }, Modifier.fillMaxWidth(), filled = false)
-                ChromiumButton("Delete", { viewModel.deleteCoding(item.id) }, Modifier.fillMaxWidth(), filled = false)
+                Box(Modifier.clickable(onClickLabel = "Edit") { editing = item.id }) {
+                    CardHeader(item.title, listOfNotNull(Labels.of(item.kind), item.language).joinToString(" · "), Icons.Outlined.Code, c.info) {
+                        Icon(Icons.Outlined.Edit, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+                    }
+                }
+                ProgressLine(item.progressPercent, target?.let { "$done of $it exercises" })
+                if (item.progressPercent < 100) ChromiumButton(if (target != null) "Add 1 exercise" else "Add 5%", {
+                    vm.saveCoding(if (target != null) item.copy(exercisesCompleted = done + 1, progressPercent = exerciseProgress(done + 1, target))
+                    else item.copy(progressPercent = (item.progressPercent + 5).coerceAtMost(100)), null)
+                }, Modifier.fillMaxWidth(), filled = false, icon = Icons.Outlined.Add)
             }
         }
     }
-    if (editingId == "new") {
-        ChromiumDialog("Add coding item", onDismiss = { editingId = null }) {
-            ChromiumTextField(title, { title = it }, "Title")
-            ChromiumButton("Save", { viewModel.addCoding(title); title = ""; editingId = null }, Modifier.fillMaxWidth())
-        }
-    }
-    val editing = state.coding.find { it.id == editingId }
-    if (editing != null) {
-        ChromiumDialog("Edit coding item", onDismiss = { editingId = null }) {
-            ChromiumTextField(title, { title = it }, "Title")
-            ChromiumTextField(progress, { progress = it }, "Progress %")
-            ChromiumButton("Save", {
-                viewModel.saveCoding(editing.copy(title = title, progressPercent = progress.toIntOrNull() ?: editing.progressPercent))
-                editingId = null
-            }, Modifier.fillMaxWidth())
-        }
+    if (adding) CodingSheet(vm, null) { adding = false }
+    state.coding.find { it.id == editing }?.let { CodingSheet(vm, it) { editing = null } }
+}
+
+@Composable
+private fun CodingSheet(vm: LifeOsViewModel, item: CodingItemEntity?, onClose: () -> Unit) {
+    var title by rememberText(item?.title.orEmpty())
+    var kind by rememberText(item?.kind ?: "course")
+    var language by rememberText(item?.language.orEmpty())
+    var target by rememberText(item?.targetExercises?.takeIf { it > 0 }?.toString().orEmpty())
+    var done by rememberText(item?.exercisesCompleted?.toString().orEmpty())
+    var progress by rememberSaveable { mutableIntStateOf(item?.progressPercent ?: 0) }
+    var notes by rememberText(item?.notes.orEmpty())
+    val t = target.toIntOrNull()?.takeIf { it > 0 }
+    val d = done.toIntOrNull() ?: 0
+    FormSheet(if (item == null) "Add coding item" else "Edit coding item", onClose, "Save", {
+        requireAll(title.isNotBlank() to "Enter a title.", (t == null || d <= t) to "Completed exercises can't exceed the target.")
+    }, {
+        val now = LifeOsTime.nowIso()
+        vm.saveCoding((item ?: CodingItemEntity(newId(), kind, "", null, 0, null, null, null, false, now, now)).copy(
+            title = title.trim(), kind = kind, language = language.orNull(), notes = notes.orNull(), targetExercises = t,
+            exercisesCompleted = if (t != null) d else done.toIntOrNull(), progressPercent = if (t != null) exerciseProgress(d, t) else progress))
+    }) {
+        ChromiumTextField(title, { title = it }, "Title")
+        Choices("Type", withCurrent(listOf("course", "language", "exercise", "skill"), item?.kind), kind) { kind = it }
+        ChromiumTextField(language, { language = it }, "Language (optional)")
+        FieldPair({ m -> NumberField(done, { done = it }, "Exercises done", m) }, { m -> NumberField(target, { target = it }, "Target", m) })
+        if (t == null) ProgressSlider(progress) { progress = it } else KeyValue("Progress", "${exerciseProgress(d, t)}%")
+        NotesField(notes, { notes = it })
+        if (item != null) DeleteButton("Delete item", "\"${item.title}\" will be removed.") { vm.deleteCoding(item.id); onClose() }
     }
 }

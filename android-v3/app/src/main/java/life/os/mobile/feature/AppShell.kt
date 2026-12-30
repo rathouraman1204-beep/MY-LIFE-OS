@@ -50,6 +50,7 @@ private fun tabIcon(tab: RootTab) = when (tab) {
 fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val c = LocalChromium.current
     val nav = rememberNavController()
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: RootTab.Today.route
     val tab = rootTabFor(route)
     var menuOpen by rememberSaveable { mutableStateOf(false) }
@@ -95,6 +96,13 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         )
     }
     val imeOpen = WindowInsets.isImeVisible
+    val timer = state.timer
+    LaunchedEffect(timer) {
+        if (timer != null && timer.status == "running" && timer.mode == "pomodoro" && timer.targetDurationMs > 0) {
+            kotlinx.coroutines.delay((timer.targetDurationMs - DailyLogic.timerElapsed(timer, System.currentTimeMillis())).coerceAtLeast(0) + 200)
+            viewModel.stopFocus()
+        }
+    }
 
     CompositionLocalProvider(LocalActions provides actions) {
         Scaffold(
@@ -106,7 +114,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     Modifier.fillMaxWidth().background(c.canvas).statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (tab == null) IconAction(Icons.AutoMirrored.Outlined.ArrowBack, "Back", { nav.popBackStack() }, c.textPrimary)
+                    if (tab == null) IconAction(Icons.AutoMirrored.Outlined.ArrowBack, "Back", { if (backDispatcher != null) backDispatcher.onBackPressed() else nav.popBackStack() }, c.textPrimary)
                     else Spacer(Modifier.width(16.dp))
                     Text(
                         if (tab == RootTab.Today) "LIFE OS" else titleForRoute(route),
