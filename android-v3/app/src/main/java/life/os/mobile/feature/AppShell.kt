@@ -1,421 +1,264 @@
 package life.os.mobile.feature
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import life.os.mobile.app.*
+import life.os.mobile.core.common.*
+import life.os.mobile.core.database.*
+import life.os.mobile.core.designsystem.*
+import life.os.mobile.core.navigation.*
+
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
-import kotlinx.coroutines.launch
-import life.os.mobile.app.LifeOsUiState
-import life.os.mobile.app.LifeOsViewModel
-import life.os.mobile.core.common.LifeOsTime
-import life.os.mobile.core.designsystem.chromiumGlass
-import life.os.mobile.core.designsystem.ChromiumButton
-import life.os.mobile.core.designsystem.ChromiumDrawer
-import life.os.mobile.core.designsystem.ChromiumFloatingActionButton
-import life.os.mobile.core.designsystem.ChromiumNavigationBar
-import life.os.mobile.core.designsystem.ChromiumSearchBar
-import life.os.mobile.core.designsystem.ChromiumTextField
-import life.os.mobile.core.designsystem.ChromiumTopAppBar
-import life.os.mobile.core.designsystem.LocalChromium
-import life.os.mobile.core.navigation.DrawerItems
-import life.os.mobile.core.navigation.RootTab
-import life.os.mobile.core.navigation.Routes
-import life.os.mobile.core.navigation.titleForRoute
+import kotlinx.coroutines.flow.collectLatest
+import life.os.mobile.MainActivity
 
-private enum class QuickAction {
-    Task, Habit, Journal, Expense, Income, Jarvis, Goal, Subject, Project, Savings, Contribute, Reminder, Capture, Assistant
+private fun tabIcon(tab: RootTab) = when (tab) {
+    RootTab.Today -> Icons.Outlined.WbSunny
+    RootTab.Money -> Icons.Outlined.AccountBalanceWallet
+    RootTab.Plan -> Icons.Outlined.EventNote
+    RootTab.Growth -> Icons.Outlined.TrendingUp
+    RootTab.Work -> Icons.Outlined.WorkOutline
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel, haze: HazeState) {
-    val colors = LocalChromium.current
+fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
+    val c = LocalChromium.current
     val nav = rememberNavController()
-    val drawer = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: RootTab.Today.route
-    var panelOpen by remember { mutableStateOf(false) }
-    var panelAction by remember { mutableStateOf<QuickAction?>(null) }
-    var drawerQuery by remember { mutableStateOf("") }
-    var collapsed by remember { mutableStateOf(setOf<String>()) }
-    val plusRotation by animateFloatAsState(if (panelOpen) 45f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "plus")
-    val reduced = state.device.reducedMotion || state.prefs?.reducedMotion == true
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        val pending = life.os.mobile.MainActivity.pendingRoute
-        if (!pending.isNullOrBlank()) {
-            life.os.mobile.MainActivity.pendingRoute = null
-            nav.navigate(pending) { launchSingleTop = true }
-        }
-    }
+    val tab = rootTabFor(route)
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var quick by rememberSaveable { mutableStateOf<QuickAdd?>(null) }
+    var plannerDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var txAccount by rememberSaveable { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val reduced = LocalChromiumMotion.current.reducedMotion
 
     fun go(target: String) {
-        viewModel.rememberRoute(target)
-        val root = target == RootTab.Today.route || target == RootTab.Money.route || target == RootTab.Jarvis.route
-        nav.navigate(target) {
-            launchSingleTop = true
-            if (root) {
+        val dest = resolveRoute(target) ?: return
+        when {
+            dest == Routes.QuickExpense -> quick = QuickAdd.Expense
+            dest == RootTab.Today.route -> nav.popBackStack(RootTab.Today.route, inclusive = false)
+            rootTabFor(dest) != null -> nav.navigate(dest) {
                 popUpTo(RootTab.Today.route) { inclusive = false }
                 launchSingleTop = true
             }
+            else -> nav.navigate(dest) { launchSingleTop = true }
         }
     }
 
-    Box(Modifier.fillMaxSize().background(colors.canvasBrush).haze(haze)) {
-        ModalNavigationDrawer(
-            drawerState = drawer,
-            drawerContent = {
-                ChromiumDrawer {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text("LIFE OS", color = colors.accent, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text(state.prefs?.profileName ?: "Personal workspace", color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(14.dp))
-                        ChromiumSearchBar(drawerQuery, { drawerQuery = it }, "Filter menu")
-                        Spacer(Modifier.height(12.dp))
-                        val pinned = DrawerItems.filter { it.route in state.device.pinnedRoutes }
-                        if (pinned.isNotEmpty() && drawerQuery.isBlank()) {
-                            Text("PINNED", color = colors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            pinned.forEach { DrawerRow(it.label, route == it.route, true) {
-                                scope.launch { drawer.close() }
-                                go(it.route)
-                            } }
-                        }
-                        val recents = state.device.recentRoutes.mapNotNull { id -> DrawerItems.find { it.route == id } }
-                        if (recents.isNotEmpty() && drawerQuery.isBlank()) {
-                            Text("RECENT", color = colors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            recents.take(4).forEach { item ->
-                                DrawerRow(item.label, route == item.route, item.route in state.device.pinnedRoutes) {
-                                    scope.launch { drawer.close() }
-                                    go(item.route)
-                                }
+    val pending = MainActivity.pendingRoute
+    LaunchedEffect(pending) {
+        if (pending != null) {
+            MainActivity.pendingRoute = null
+            go(pending)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.notices.collectLatest { n ->
+            val result = snackbar.showSnackbar(n.message, if (n.undo != null) "Undo" else null, duration = if (n.undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) n.undo?.invoke()
+        }
+    }
+    val actions = remember(nav) {
+        AppActions(
+            go = { plannerDate = null; txAccount = null; go(it) },
+            add = { quick = it },
+            openPlanner = { plannerDate = it; go(Routes.Planner) },
+            openTransactions = { txAccount = it; go(Routes.Transactions) },
+            notify = { viewModel.notify(it) },
+        )
+    }
+    val imeOpen = WindowInsets.isImeVisible
+
+    CompositionLocalProvider(LocalActions provides actions) {
+        Scaffold(
+            containerColor = c.canvas,
+            contentColor = c.textPrimary,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                Row(
+                    Modifier.fillMaxWidth().background(c.canvas).statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (tab == null) IconAction(Icons.AutoMirrored.Outlined.ArrowBack, "Back", { nav.popBackStack() }, c.textPrimary)
+                    else Spacer(Modifier.width(16.dp))
+                    Text(
+                        if (tab == RootTab.Today) "LIFE OS" else titleForRoute(route),
+                        Modifier.weight(1f).padding(start = if (tab == null) 4.dp else 0.dp).semantics { heading() },
+                        style = if (tab == RootTab.Today) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        color = if (tab == RootTab.Today) c.accent else c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        letterSpacing = if (tab == RootTab.Today) 1.5.sp else 0.sp,
+                    )
+                    if (tab != null) {
+                        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open JARVIS") { actions.go(Routes.Jarvis) }, contentAlignment = Alignment.Center) {
+                            Row(
+                                Modifier.clip(CircleShape).background(c.accentSoft).padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp), tint = c.onAccentSoft)
+                                Text("JARVIS", color = c.onAccentSoft, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                             }
                         }
-                        val filtered = DrawerItems.filter { drawerQuery.isBlank() || it.label.contains(drawerQuery, true) || it.group.contains(drawerQuery, true) }
-                        filtered.groupBy { it.group }.forEach { (group, items) ->
-                            val closed = group in collapsed && drawerQuery.isBlank()
-                            Text(
-                                group.uppercase(),
-                                color = colors.textMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable {
-                                    collapsed = if (closed) collapsed - group else collapsed + group
-                                }.padding(vertical = 6.dp),
-                            )
-                            if (!closed) {
-                                items.forEach { item ->
-                                    DrawerRow(item.label, route == item.route, item.route in state.device.pinnedRoutes, onPin = { viewModel.togglePin(item.route) }) {
-                                        scope.launch { drawer.close() }
-                                        go(item.route)
-                                    }
-                                }
+                        IconAction(Icons.Outlined.Search, "Search", { actions.go(Routes.Search) })
+                        IconAction(Icons.Outlined.Settings, "Settings", { actions.go(Routes.Settings) })
+                    }
+                }
+            },
+            bottomBar = {
+                if (tab != null && !imeOpen) {
+                    Column {
+                        Hairline()
+                        NavigationBar(containerColor = c.surface, tonalElevation = 0.dp) {
+                            RootTab.entries.forEach { t ->
+                                NavigationBarItem(
+                                    selected = t == tab,
+                                    onClick = { if (t != tab) actions.go(t.route) },
+                                    icon = { Icon(tabIcon(t), null) },
+                                    label = { Text(t.label, maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("tab-${t.route}"),
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = c.onAccentSoft, selectedTextColor = c.textPrimary, indicatorColor = c.accentSoft,
+                                        unselectedIconColor = c.textMuted, unselectedTextColor = c.textMuted,
+                                    ),
+                                )
                             }
                         }
                     }
                 }
             },
-        ) {
-            Scaffold(
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
-                    ChromiumTopAppBar(
-                        title = titleForRoute(route, LifeOsTime.readableDate(state.today)),
-                        navigation = {
-                        val root = route == RootTab.Today.route || route == RootTab.Money.route || route == RootTab.Jarvis.route
-                        IconButton(onClick = {
-                            if (root) scope.launch { drawer.open() } else nav.popBackStack()
-                        }) {
-                            Icon(if (root) Icons.Outlined.Menu else Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = if (root) "Open menu" else "Back", tint = colors.textPrimary)
-                        }
-                        },
-                        actions = {
-                            IconButton(onClick = { go(Routes.Search) }) {
-                                Icon(Icons.Outlined.Search, contentDescription = "Search", tint = colors.textPrimary)
-                            }
-                        },
-                    )
-                },
-                bottomBar = {
-                    Row(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ChromiumNavigationBar(
-                            labels = RootTab.entries.map { it.label },
-                            selectedIndex = RootTab.entries.indexOfFirst { it.route == route },
-                            onSelect = { go(RootTab.entries[it].route) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        ChromiumFloatingActionButton(onClick = {
-                            panelOpen = !panelOpen
-                            if (!panelOpen) panelAction = null
-                        }) {
-                            Icon(
-                                Icons.Outlined.Add,
-                                contentDescription = if (panelOpen) "Close quick add" else "Quick add",
-                                tint = colors.textPrimary,
-                                modifier = Modifier.rotate(plusRotation).size(28.dp),
-                            )
-                        }
+            floatingActionButton = {
+                if (tab != null && tab != RootTab.Work) {
+                    FloatingActionButton({ menuOpen = true }, containerColor = c.accent, contentColor = c.accentForeground) {
+                        Icon(Icons.Outlined.Add, "Quick add")
                     }
-                },
-            ) { padding ->
-                NavHost(
-                    navController = nav,
-                    startDestination = RootTab.Today.route,
-                    modifier = Modifier.padding(padding),
-                    enterTransition = { if (reduced) fadeIn(tween(80)) else fadeIn(tween(220)) + slideInHorizontally(tween(280)) { it / 12 } },
-                    exitTransition = { fadeOut(tween(if (reduced) 60 else 160)) },
-                ) {
-                    composable(RootTab.Today.route) { TodayScreen(state, viewModel, ::go) }
-                    composable(RootTab.Money.route) { MoneyHubScreen(state, ::go) }
-                    composable(RootTab.Jarvis.route) { life.os.mobile.feature.JarvisScreen(state, viewModel) }
-                    composable(Routes.Planner) { PlannerScreen(state, viewModel) }
-                    composable(Routes.Calendar) { CalendarScreen(state, viewModel, ::go) }
-                    composable(Routes.Habits) { HabitsScreen(state, viewModel) }
-                    composable(Routes.Journal) { JournalScreen(state, viewModel) }
-                    composable(Routes.Search) { SearchScreen(state, viewModel, ::go) }
-                    composable(Routes.Settings) { SettingsScreen(state, viewModel) }
-                    composable(Routes.Work) { WorkScreen(state, viewModel) }
-                    composable(Routes.Focus) { FocusScreen(state, viewModel) }
-                    composable(Routes.Learning) { LearningScreen(state, viewModel) }
-                    composable(Routes.Goals) { GoalsScreen(state, viewModel) }
-                    composable(Routes.Projects) { ProjectsScreen(state, viewModel) }
-                    composable(Routes.Coding) { CodingScreen(state, viewModel) }
-                    composable(Routes.Sync) { SyncScreen(state, viewModel) }
-                    composable(Routes.Overview) { FinancialOverviewScreen(state, ::go) }
-                    composable(Routes.QuickExpense) { QuickExpenseScreen(state, viewModel, ::go) }
-                    composable(Routes.Transactions) { TransactionsScreen(state, viewModel) }
-                    composable(Routes.Accounts) { AccountsScreen(state, viewModel) }
-                    composable(Routes.Budgets) { BudgetsScreen(state, viewModel) }
-                    composable(Routes.Emi) { EmiScreen(state, viewModel) }
-                    composable(Routes.Savings) { SavingsScreen(state, viewModel) }
-                    composable(Routes.Analytics) { AnalyticsScreen(state) }
-                    composable(Routes.Simulator) { SimulatorScreen(state) }
-                    composable(Routes.WeeklyReview) { ReviewScreen(state, weekly = true) }
-                    composable(Routes.MonthlyReview) { ReviewScreen(state, weekly = false) }
-                    composable(Routes.Insights) { InsightsScreen(state) }
-                    composable(Routes.Protection) { ProtectionScreen() }
-                    composable(Routes.Phone) { PhoneServicesScreen() }
-                    composable(Routes.Notifications) { NotificationsScreen(state, viewModel) }
-                    composable(Routes.Backups) { BackupsScreen(state, viewModel) }
                 }
+            },
+        ) { padding ->
+            val fade = if (reduced) 0 else 180
+            NavHost(
+                nav, RootTab.Today.route,
+                Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+                enterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) },
+                exitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
+                popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) },
+                popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
+            ) {
+                composable(RootTab.Today.route) { TodayScreen(state, viewModel) }
+                composable(RootTab.Money.route) { MoneyHubScreen(state, actions.go) }
+                composable(RootTab.Plan.route) { PlanHubScreen(state, viewModel) }
+                composable(RootTab.Growth.route) { GrowthHubScreen(state, viewModel) }
+                composable(Routes.Work) { WorkScreen(state, viewModel) }
+                composable(Routes.Jarvis) { JarvisScreen(state, viewModel) }
+                composable(Routes.Planner) { PlannerScreen(state, viewModel) }
+                composable(Routes.Calendar) { CalendarScreen(state, viewModel, actions.go) }
+                composable(Routes.Habits) { HabitsScreen(state, viewModel) }
+                composable(Routes.Journal) { JournalScreen(state, viewModel) }
+                composable(Routes.Search) { SearchScreen(state, viewModel) }
+                composable(Routes.Settings) { SettingsScreen(state, viewModel) }
+                composable(Routes.Focus) { FocusScreen(state, viewModel) }
+                composable(Routes.Learning) { LearningScreen(state, viewModel) }
+                composable(Routes.Goals) { GoalsScreen(state, viewModel) }
+                composable(Routes.Projects) { ProjectsScreen(state, viewModel) }
+                composable(Routes.Coding) { CodingScreen(state, viewModel) }
+                composable(Routes.Sync) { SyncScreen(state, viewModel) }
+                composable(Routes.Transactions) { TransactionsScreen(state, viewModel) }
+                composable(Routes.Accounts) { AccountsScreen(state, viewModel) }
+                composable(Routes.Budgets) { BudgetsScreen(state, viewModel) }
+                composable(Routes.Emi) { EmiScreen(state, viewModel) }
+                composable(Routes.Savings) { SavingsScreen(state, viewModel) }
+                composable(Routes.Analytics) { AnalyticsScreen(state) }
+                composable(Routes.Simulator) { SimulatorScreen(state) }
+                composable(Routes.WeeklyReview) { ReviewScreen(state, weekly = true) }
+                composable(Routes.MonthlyReview) { ReviewScreen(state, weekly = false) }
+                composable(Routes.Insights) { InsightsScreen(state) }
+                composable(Routes.Protection) { ProtectionScreen() }
+                composable(Routes.Phone) { PhoneServicesScreen() }
+                composable(Routes.Unavailable) { PhoneServicesScreen() }
+                composable(Routes.Notifications) { NotificationsScreen(state, viewModel) }
+                composable(Routes.Backups) { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { BackupsScreen(state, viewModel) } }
             }
         }
 
-        AnimatedVisibility(visible = panelOpen, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).clickable {
-                panelOpen = false
-                panelAction = null
-            })
+        if (menuOpen) AppSheet("Quick add", { menuOpen = false }) {
+            fun pick(q: QuickAdd) { menuOpen = false; quick = q }
+            ListCard {
+                ListRow("Expense", "Log something you paid for", Icons.Outlined.Payments, onClick = { pick(QuickAdd.Expense) })
+                Hairline()
+                ListRow("Income", "Record money you received", Icons.Outlined.SouthWest, c.success, { pick(QuickAdd.Income) })
+                Hairline()
+                ListRow("Transfer", "Move money between accounts", Icons.Outlined.SwapHoriz, c.info, { pick(QuickAdd.Transfer) })
+                Hairline()
+                ListRow("Task", "Add to today's plan", Icons.Outlined.CheckCircle, onClick = { pick(QuickAdd.Task) })
+                Hairline()
+                ListRow("Journal entry", "Write a quick note", Icons.Outlined.EditNote, c.success, { pick(QuickAdd.Journal) })
+                Hairline()
+                ListRow("Attendance", "Mark today's work status", Icons.Outlined.WorkOutline, c.warning, { menuOpen = false; actions.go(Routes.Work) })
+            }
         }
-        AnimatedVisibility(
-            visible = panelOpen,
-            modifier = Modifier.align(Alignment.CenterEnd),
-            enter = slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
-            exit = slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it } + fadeOut(),
-        ) {
-            QuickSidePanel(
-                route = route,
-                action = panelAction,
-                savings = state.savings,
-                onAction = { panelAction = it },
-                onClose = { panelOpen = false; panelAction = null },
-                onStartFocus = {
-                    viewModel.startFocus()
-                    panelOpen = false
-                    panelAction = null
-                    go(Routes.Focus)
-                },
-                onSave = { action, text, extra, third ->
-                    when (action) {
-                        QuickAction.Task -> viewModel.addTask(text)
-                        QuickAction.Habit -> viewModel.addHabit(text)
-                        QuickAction.Journal -> viewModel.addJournal(text)
-                        QuickAction.Expense -> viewModel.addMoney("expense", extra, "General", text.ifBlank { "Expense" })
-                        QuickAction.Income -> viewModel.addMoney("income", extra, "General", text.ifBlank { "Income" })
-                        QuickAction.Jarvis, QuickAction.Assistant -> viewModel.sendJarvis(text)
-                        QuickAction.Goal -> viewModel.addGoal(text)
-                        QuickAction.Subject -> viewModel.addSubject(text)
-                        QuickAction.Project -> viewModel.addProject(text)
-                        QuickAction.Savings -> viewModel.addSavings(text, extra)
-                        QuickAction.Contribute -> viewModel.contributeSavings(third.ifBlank { state.savings.firstOrNull()?.id.orEmpty() }, extra)
-                        QuickAction.Reminder -> viewModel.addTask(text, start = extra.ifBlank { null }, end = third.ifBlank { null })
-                        QuickAction.Capture -> viewModel.captureExpenseText(text)
-                    }
-                    panelOpen = false
-                    panelAction = null
-                },
-            )
+        val close = { quick = null }
+        when (quick) {
+            null -> Unit
+            QuickAdd.Expense -> QuickExpenseSheet(state, viewModel, close)
+            QuickAdd.Income -> SimpleMoneySheet(state, viewModel, "income", close)
+            QuickAdd.Transfer -> SimpleMoneySheet(state, viewModel, "transfer", close)
+            QuickAdd.Task -> SimpleAddSheet("Add task", "What needs doing?", close) { viewModel.addTask(it); viewModel.notify("Task added") }
+            QuickAdd.Habit -> SimpleAddSheet("Add habit", "Habit name", close) { viewModel.addHabit(it); viewModel.notify("Habit added") }
+            QuickAdd.Journal -> SimpleAddSheet("New journal entry", "What's on your mind?", close, lines = 4) { viewModel.addJournal(it); viewModel.notify("Entry saved") }
         }
     }
 }
 
 @Composable
-private fun DrawerRow(label: String, selected: Boolean, pinned: Boolean, onPin: (() -> Unit)? = null, onClick: () -> Unit) {
-    val colors = LocalChromium.current
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            color = if (selected) colors.accentForeground else colors.textPrimary,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (selected) colors.accent else Color.Transparent)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        if (onPin != null) {
-            Text(if (pinned) "Pinned" else "Pin", color = colors.textMuted, fontSize = 11.sp, modifier = Modifier.clickable(onClick = onPin).padding(8.dp))
-        }
+private fun SimpleAddSheet(title: String, label: String, onClose: () -> Unit, lines: Int = 1, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    AppSheet(title, onClose) {
+        ChromiumTextField(text, { text = it }, label, singleLine = lines == 1, minLines = lines)
+        PrimaryButton("Save", text.isNotBlank()) { onSave(text.trim()); onClose() }
     }
 }
 
 @Composable
-private fun QuickSidePanel(
-    route: String,
-    action: QuickAction?,
-    savings: List<life.os.mobile.core.database.SavingsGoalEntity>,
-    onAction: (QuickAction?) -> Unit,
-    onClose: () -> Unit,
-    onStartFocus: () -> Unit,
-    onSave: (QuickAction, String, String, String) -> Unit,
-) {
-    val colors = LocalChromium.current
-    var text by remember(action) { mutableStateOf("") }
-    var extra by remember(action) { mutableStateOf("") }
-    var third by remember(action) { mutableStateOf(savings.firstOrNull()?.id.orEmpty()) }
-    Column(
-        Modifier.fillMaxHeight().width(312.dp).chromiumGlass(RoundedCornerShape(0.dp)).statusBarsPadding().navigationBarsPadding().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("Quick add", color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Text("Choose what to add. This stays on this phone.", color = colors.textMuted, fontSize = 12.sp)
-        if (action == null) {
-            val actions = when (route) {
-                RootTab.Money.route, Routes.Transactions, Routes.Savings -> listOf(
-                    "Add expense" to QuickAction.Expense,
-                    "Add income" to QuickAction.Income,
-                    "Capture expense text" to QuickAction.Capture,
-                    "Add savings goal" to QuickAction.Savings,
-                    "Savings contribution" to QuickAction.Contribute,
-                )
-                RootTab.Jarvis.route -> listOf("Ask JARVIS" to QuickAction.Jarvis, "Assistant action" to QuickAction.Assistant)
-                Routes.Goals -> listOf("Add goal" to QuickAction.Goal)
-                Routes.Learning -> listOf("Add subject" to QuickAction.Subject)
-                Routes.Projects -> listOf("Add project" to QuickAction.Project)
-                else -> listOf(
-                    "Add task" to QuickAction.Task,
-                    "Add reminder" to QuickAction.Reminder,
-                    "Add habit" to QuickAction.Habit,
-                    "Add quick note" to QuickAction.Journal,
-                    "Add goal" to QuickAction.Goal,
-                    "Savings contribution" to QuickAction.Contribute,
-                    "Assistant action" to QuickAction.Assistant,
-                )
-            }
-            actions.forEach { (label, value) -> ChromiumButton(label, { onAction(value) }, Modifier.fillMaxWidth(), filled = false) }
-            Text("File attachments are chosen on the JARVIS screen. They are not sent anywhere while AI is disconnected.", color = colors.textMuted, fontSize = 12.sp)
-            if (route != RootTab.Money.route && route != RootTab.Jarvis.route) {
-                ChromiumButton("Start focus", onStartFocus, Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.weight(1f))
-            ChromiumButton("Close", onClose, Modifier.fillMaxWidth(), filled = false)
-        } else {
-            val money = action in setOf(QuickAction.Expense, QuickAction.Income, QuickAction.Savings, QuickAction.Contribute)
-            ChromiumTextField(
-                text,
-                { text = it },
-                when (action) {
-                    QuickAction.Savings -> "Goal name"
-                    QuickAction.Capture -> "Example: 120 lunch"
-                    QuickAction.Contribute -> "Note"
-                    else -> if (money) "Description" else "Title"
-                },
-            )
-            if (money || action == QuickAction.Reminder) {
-                ChromiumTextField(
-                    extra,
-                    { extra = it },
-                    when (action) {
-                        QuickAction.Savings -> "Target amount"
-                        QuickAction.Reminder -> "Start HH:mm"
-                        else -> "Amount"
-                    },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = if (action == QuickAction.Reminder) KeyboardType.Text else KeyboardType.Decimal,
-                    ),
-                )
-            }
-            if (action == QuickAction.Reminder) ChromiumTextField(third, { third = it }, "End HH:mm")
-            if (action == QuickAction.Contribute) {
-                savings.forEach { goal ->
-                    ChromiumButton(goal.name, { third = goal.id }, Modifier.fillMaxWidth(), filled = third == goal.id)
-                }
-            }
-            ChromiumButton("Save", { onSave(action, text, extra, third) }, Modifier.fillMaxWidth())
-            ChromiumButton("Back", { onAction(null) }, Modifier.fillMaxWidth(), filled = false)
+private fun SimpleMoneySheet(state: LifeOsUiState, vm: LifeOsViewModel, type: String, onClose: () -> Unit) {
+    var amount by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var from by rememberSaveable { mutableStateOf(DailyLogic.defaultAccount(state.accounts, state.device.lastAccountId)) }
+    var to by rememberSaveable { mutableStateOf(state.accounts.firstOrNull { it.id != from }?.id.orEmpty()) }
+    AppSheet(if (type == "income") "Add income" else "Transfer", onClose) {
+        AmountField(amount, { amount = it }, state.currency)
+        ChromiumTextField(note, { note = it }, "Description (optional)")
+        AccountPicker(if (type == "income") "To account" else "From", state.accounts, from) { from = it; if (to == it) to = "" }
+        if (type == "transfer") AccountPicker("To", state.accounts.filter { it.id != from }, to) { to = it }
+        PrimaryButton("Save", DailyLogic.validAmount(amount) && from.isNotBlank() && (type == "income" || to.isNotBlank())) {
+            if (type == "income") vm.addMoneyFromAccount("income", amount, from, "Income", note.ifBlank { "Income" })
+            else vm.transfer(from, to, amount, state.today, note)
+            vm.notify(if (type == "income") "Income saved" else "Transfer saved")
+            onClose()
         }
     }
 }

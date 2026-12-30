@@ -42,7 +42,9 @@ import life.os.mobile.core.database.TaskEntity
 import life.os.mobile.core.database.TransactionEntity
 import life.os.mobile.core.database.WorkDayEntity
 import life.os.mobile.core.database.WorkSettingsEntity
-import life.os.mobile.core.designsystem.LifeOsThemes
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import life.os.mobile.core.common.DailyLogic
 import life.os.mobile.core.prefs.DevicePreferences
 import life.os.mobile.core.prefs.DevicePrefs
 import life.os.mobile.core.work.OutboxWorker
@@ -82,6 +84,8 @@ data class LifeOsUiState(
     val importMessage: String? = null,
     val jarvisThinking: Boolean = false,
 )
+
+data class Notice(val message: String, val undo: (() -> Unit)? = null)
 
 private data class CoreSnapshot(
     val prefs: PreferencesEntity?,
@@ -217,7 +221,29 @@ class LifeOsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LifeOsUiState())
 
-    init {
+    private val noticeChannel = Channel<Notice>(Channel.BUFFERED)
+    val notices = noticeChannel.receiveAsFlow()
+
+    fun notify(message: String, undo: (() -> Unit)? = null) {
+        noticeChannel.trySend(Notice(message, undo))
+    }
+
+    /** Runs a write and reports the outcome to the user. */
+    private fun write(done: String? = null, block: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            block()
+            if (done != null) notify(done)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            notify("Could not save that change. ${e.message.orEmpty()}".trim())
+        }
+    }
+
+    init { boot() }
+
+    fun boot() {
+        bootError.value = null
         viewModelScope.launch {
             runCatching {
                 repository.initialize()
@@ -228,10 +254,10 @@ class LifeOsViewModel @Inject constructor(
     }
 
     fun completeOnboarding(name: String, style: String) = viewModelScope.launch {
-        val mode = if (style == "light") "light" else "dark"
+        val mode = if (style in setOf("light", "dark", "system")) style else "dark"
         repository.updatePreferences {
             it.copy(
-                profileName = name.ifBlank { "Explorer" },
+                profileName = name.trim().ifBlank { "Explorer" },
                 visualStyle = "classic",
                 theme = mode,
                 onboardingCompleted = true,
@@ -400,6 +426,16 @@ class LifeOsViewModel @Inject constructor(
         }
     }
 
+    fun addQuickExpense(amountMinor: Long, category: String, label: String, essentiality: String, accountId: String, date: String, note: String) = write {
+        if (amountMinor <= 0 || accountId.isBlank() || !life.os.mobile.core.common.InputRules.isoDate(date)) return@write
+        val id = repository.addTransaction(
+            "expense", amountMinor, accountId, category, note.trim().ifBlank { label }, date, essentiality = essentiality,
+        )
+        devicePreferences.setLastAccount(accountId)
+        val text = Money.format(amountMinor, state.value.prefs?.currency ?: "INR")
+        notify("$text expense saved") { write("Expense removed") { repository.deleteTransaction(id) } }
+    }
+
     fun captureExpenseText(text: String) = viewModelScope.launch {
         val currency = state.value.prefs?.currency ?: "INR"
         val draft = ExpenseText.read(text, currency) ?: return@launch
@@ -515,7 +551,7 @@ class LifeOsViewModel @Inject constructor(
     fun setAppearance(theme: String? = null, style: String? = null) = viewModelScope.launch {
         repository.updatePreferences {
             it.copy(
-                theme = if (theme == "light") "light" else if (theme == "dark") "dark" else it.theme,
+                theme = if (theme in setOf("light", "dark", "system")) theme!! else it.theme,
                 visualStyle = "classic",
             )
         }
@@ -687,6 +723,8 @@ class LifeOsViewModel @Inject constructor(
         repository.rememberSearch(query)
         return repository.snapshotForSearch()
     }
+
+    fun rememberSearch(query: String) = viewModelScope.launch { repository.rememberSearch(query) }
 
     fun localBriefing(): String {
         val today = state.value.today

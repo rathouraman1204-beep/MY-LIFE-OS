@@ -1,47 +1,29 @@
 package life.os.mobile.core.designsystem
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import dev.chrisbanes.haze.HazeState
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
 
 data class ChromiumMotion(
     val reducedMotion: Boolean = false,
@@ -50,243 +32,167 @@ data class ChromiumMotion(
 )
 
 val LocalChromiumMotion = compositionLocalOf { ChromiumMotion() }
-val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
+/**
+ * Opaque card colours for each Glass level. Glass adds a faint accent tint and a lighter edge.
+ * Nothing is blurred or made see-through.
+ */
+fun glassColors(colors: ChromiumPalette, level: Int): Pair<Color, Color> = when (level) {
+    0 -> colors.surface to colors.border
+    1 -> colors.accent.copy(alpha = 0.025f).compositeOver(colors.surface) to
+        colors.accent.copy(alpha = 0.10f).compositeOver(colors.border)
+    else -> colors.accent.copy(alpha = 0.045f).compositeOver(colors.surface) to
+        colors.accent.copy(alpha = 0.18f).compositeOver(colors.border)
+}
 
 @Composable
-fun Modifier.chromiumGlass(
-    shape: RoundedCornerShape = RoundedCornerShape(ChromiumRadius.lg),
-    strong: Boolean = false,
-): Modifier {
+fun Modifier.chromiumGlass(shape: Shape = RoundedCornerShape(20.dp), strong: Boolean = false): Modifier {
     val colors = LocalChromium.current
-    val motion = LocalChromiumMotion.current
-    // Keep text on an opaque surface. Blurring this modifier also blurs the labels inside the card.
-    val alpha = if (motion.glassLevel == 0 || !colors.dark) 1f else 0.94f
-    val glass = this
+    val level = LocalChromiumMotion.current.glassLevel
+    val (fill, edge) = glassColors(colors, level)
+    val background = if (level > 0) {
+        Modifier.background(Brush.verticalGradient(listOf(if (colors.dark) fill else colors.surface, if (colors.dark) colors.surface else fill)))
+    } else {
+        Modifier.background(fill)
+    }
+    return this
+        .then(if (level > 0 && !colors.dark) Modifier.shadow(if (strong) 6.dp else 2.dp, shape, ambientColor = colors.accent, spotColor = colors.accent.copy(alpha = 0.35f)) else Modifier)
         .clip(shape)
-        .background(colors.surface.copy(alpha = alpha), shape)
-        .border(1.dp, if (colors.dark) Color.White.copy(alpha = 0.16f) else colors.border, shape)
-    return glass
+        .then(background)
+        .border(1.dp, edge, shape)
 }
 
 @Composable
-fun ChromiumNavigationBar(
-    labels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun <T> motionSpec(durationMs: Int = 200): FiniteAnimationSpec<T> =
+    if (LocalChromiumMotion.current.reducedMotion) snap() else tween(durationMs)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppSheet(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalChromium.current
-    val motion = LocalChromiumMotion.current
-    val haptics = LocalHapticFeedback.current
-    val itemWidth = 78.dp
-    val highlight by animateDpAsState(
-        targetValue = itemWidth * selectedIndex.coerceAtLeast(0),
-        animationSpec = if (motion.reducedMotion) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-        label = "tab",
-    )
-    Box(
-        modifier = modifier
-            .chromiumGlass(CircleShapeAsRounded())
-            .padding(6.dp),
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surface,
+        contentColor = colors.textPrimary,
+        tonalElevation = 0.dp,
+        scrimColor = Color.Black.copy(alpha = 0.5f),
+        dragHandle = {
+            Box(Modifier.padding(vertical = 10.dp).size(36.dp, 4.dp).clip(CircleShape).background(colors.outline.copy(alpha = 0.6f)))
+        },
     ) {
-        if (selectedIndex >= 0) {
-            Box(
-                Modifier
-                    .offset(x = highlight)
-                    .width(itemWidth)
-                    .height(42.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent.copy(alpha = 0.92f)),
-            )
-        }
-        Row {
-            labels.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
-                Box(
-                    Modifier
-                        .width(itemWidth)
-                        .height(42.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(index)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            label,
-                            color = if (selected) colors.accentForeground else colors.textSecondary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = (12 * motion.textScale).sp,
-                        )
-                    }
-                }
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = if (footer == null) 20.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary, modifier = Modifier.semantics { heading() })
+                content()
             }
+            // Keeps the main action visible above the keyboard.
+            if (footer != null) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
         }
     }
 }
 
-private fun CircleShapeAsRounded() = RoundedCornerShape(999.dp)
+@Composable
+fun ChromiumDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    AppSheet(title, onDismiss, content = content)
 
 @Composable
-fun ChromiumFloatingActionButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val haptics = LocalHapticFeedback.current
-    Box(
-        modifier = modifier
-            .size(58.dp)
-            .chromiumGlass(CircleShapeAsRounded(), strong = true)
-            .clickable {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-        content = content,
-    )
-}
-
-@Composable
-fun ChromiumDrawer(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(320.dp)
-            .chromiumGlass(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
-            .statusBarsPadding()
-            .padding(18.dp),
-        content = content,
-    )
-}
-
-@Composable
-fun ChromiumDialog(
+fun ConfirmDialog(
     title: String,
+    message: String,
+    confirm: String = "Delete",
+    destructive: Boolean = true,
     onDismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    onConfirm: () -> Unit,
 ) {
     val colors = LocalChromium.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .chromiumGlass(RoundedCornerShape(28.dp), strong = true)
-                .padding(20.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(title, color = colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-            content()
-        }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = { Text(title, color = colors.textPrimary) },
+        text = { Text(message, color = colors.textSecondary) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(); onDismiss() }) {
+                Text(confirm, color = if (destructive) colors.danger else colors.accent)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) } },
+    )
+}
+
+/** A delete action that always asks first. */
+@Composable
+fun DeleteButton(label: String, message: String, onDelete: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(Icons.Outlined.Delete, null, tint = LocalChromium.current.danger, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = LocalChromium.current.danger)
+    }
+    if (asking) ConfirmDialog("$label?", message, onDismiss = { asking = false }, onConfirm = onDelete)
+}
+
+@Composable
+fun ChromiumProgressIndicator(progress: Float, modifier: Modifier = Modifier, color: Color? = null) {
+    val colors = LocalChromium.current
+    val value = progress.coerceIn(0f, 1f)
+    Box(
+        modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(colors.border)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f) },
+    ) {
+        Box(Modifier.fillMaxWidth(value).fillMaxHeight().clip(CircleShape).background(color ?: colors.accent))
     }
 }
 
 @Composable
-fun ChromiumBottomSheet(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .chromiumGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), strong = true)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
+fun toneColor(tone: String): Color {
+    val c = LocalChromium.current
+    return when (tone) {
+        "ok" -> c.success
+        "warn" -> c.warning
+        "bad" -> c.danger
+        "muted" -> c.textSecondary
+        "info" -> c.info
+        else -> c.accent
+    }
+}
+
+@Composable
+fun ChromiumStatusIndicator(label: String, tone: String = "accent") {
+    val colors = LocalChromium.current
+    val tint = toneColor(tone)
+    Text(
+        label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.soft(tint)).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
 @Composable
-fun ChromiumTopAppBar(
-    title: String,
-    modifier: Modifier = Modifier,
-    navigation: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
-) {
+fun Banner(text: String, tone: String = "info", icon: ImageVector = Icons.Outlined.Info, action: String? = null, onAction: (() -> Unit)? = null) {
     val colors = LocalChromium.current
-    val motion = LocalChromiumMotion.current
+    val tint = toneColor(tone)
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-            .chromiumGlass(RoundedCornerShape(22.dp))
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.soft(tint))
+            .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        navigation()
-        Text(
-            title,
-            color = colors.textPrimary,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = (17 * motion.textScale).sp,
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-        )
-        actions()
-    }
-}
-
-@Composable
-fun ChromiumProgressIndicator(progress: Float, modifier: Modifier = Modifier) {
-    val colors = LocalChromium.current
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(CircleShape)
-            .background(colors.elevated),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .height(8.dp)
-                .clip(CircleShape)
-                .background(colors.accent),
-        )
-    }
-}
-
-@Composable
-fun ChromiumStatusIndicator(label: String, tone: String = "info") {
-    val colors = LocalChromium.current
-    val tint = when (tone) {
-        "ok" -> colors.success
-        "warn" -> colors.warning
-        "bad" -> colors.danger
-        else -> colors.accent
-    }
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(tint.copy(alpha = 0.16f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(tint))
-        Text(label, color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(text, color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action, color = tint) }
     }
 }
 
 @Composable
 fun ChromiumErrorState(title: String, detail: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    ChromiumEmptyState(title, detail, action, onAction)
+    Box(Modifier.fillMaxSize().background(LocalChromium.current.canvas), contentAlignment = Alignment.Center) {
+        EmptyState(Icons.Outlined.ErrorOutline, title, detail, action, onAction)
+    }
 }
 
 @Composable
-fun ChromiumHairline(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(LocalChromium.current.border.copy(alpha = 0.7f)))
-}
-
-@Composable
-fun ChromiumInlineProgress() {
-    CircularProgressIndicator(color = LocalChromium.current.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-}
-
-fun glassRadius(size: Dp = ChromiumRadius.lg) = RoundedCornerShape(size)
+fun Hairline() = HorizontalDivider(color = LocalChromium.current.border)

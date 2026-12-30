@@ -1,20 +1,34 @@
 package life.os.mobile.app
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+
+import android.app.Activity
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import dev.chrisbanes.haze.HazeState
-import life.os.mobile.core.designsystem.ChromiumErrorState
-import life.os.mobile.core.designsystem.ChromiumLoadingState
-import life.os.mobile.core.designsystem.ChromiumMotion
-import life.os.mobile.core.designsystem.ChromiumTheme
-import life.os.mobile.core.designsystem.LocalChromiumMotion
-import life.os.mobile.core.designsystem.LocalHazeState
+import life.os.mobile.core.designsystem.*
 import life.os.mobile.feature.AppShell
 import life.os.mobile.feature.OnboardingScreen
 
@@ -22,12 +36,22 @@ import life.os.mobile.feature.OnboardingScreen
 fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     val prefs = state.prefs
-    val haze = remember { HazeState() }
     val density = LocalDensity.current
     val scale = state.device.textScale
-    ChromiumTheme(theme = if (prefs?.theme == "light") "light" else "dark", visualStyle = "classic") {
+    var onboardingTheme by rememberSaveable { mutableStateOf("system") }
+    val theme = if (prefs != null && !prefs.onboardingCompleted) onboardingTheme else prefs?.theme ?: "system"
+    val dark = isDarkTheme(theme, isSystemInDarkTheme())
+    val view = LocalView.current
+    SideEffect {
+        (view.context as? Activity)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+    ChromiumTheme(theme) {
         CompositionLocalProvider(
-            LocalHazeState provides haze,
             LocalChromiumMotion provides ChromiumMotion(
                 reducedMotion = state.device.reducedMotion || prefs?.reducedMotion == true,
                 glassLevel = state.device.glassLevel,
@@ -35,11 +59,13 @@ fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
             ),
             LocalDensity provides Density(density.density, density.fontScale * scale),
         ) {
-            when {
-                state.error != null -> ChromiumErrorState("Could not open LIFE OS", state.error ?: "")
-                !state.ready || prefs == null -> ChromiumLoadingState()
-                !prefs.onboardingCompleted -> OnboardingScreen(onDone = viewModel::completeOnboarding)
-                else -> AppShell(state, viewModel, haze)
+            Box(Modifier.fillMaxSize().background(LocalChromium.current.canvas)) {
+                when {
+                    state.error != null -> ChromiumErrorState("Could not open LIFE OS", state.error ?: "", "Try again", viewModel::boot)
+                    !state.ready || prefs == null -> ChromiumLoadingState()
+                    !prefs.onboardingCompleted -> OnboardingScreen(onboardingTheme, { onboardingTheme = it }, viewModel::completeOnboarding)
+                    else -> AppShell(state, viewModel)
+                }
             }
         }
     }

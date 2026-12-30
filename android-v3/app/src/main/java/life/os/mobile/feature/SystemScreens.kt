@@ -32,7 +32,6 @@ import life.os.mobile.core.designsystem.ChromiumCard
 import life.os.mobile.core.designsystem.ChromiumDialog
 import life.os.mobile.core.designsystem.ChromiumStatusIndicator
 import life.os.mobile.core.designsystem.ChromiumTextField
-import life.os.mobile.core.designsystem.LifeOsThemes
 import life.os.mobile.core.designsystem.LocalChromium
 
 @Composable

@@ -26,6 +26,7 @@ data class DevicePrefs(
     val hiddenTodayCards: List<String> = emptyList(),
     val lastOutboxCheckAt: Long = 0,
     val jarvisPreview: Boolean = false,
+    val lastAccountId: String = "",
 )
 
 @Singleton
@@ -43,6 +44,7 @@ class DevicePreferences @Inject constructor(
             hiddenTodayCards = decode(prefs[HIDDEN_TODAY]),
             lastOutboxCheckAt = prefs[OUTBOX_CHECK] ?: 0L,
             jarvisPreview = prefs[JARVIS_PREVIEW] ?: false,
+            lastAccountId = prefs[LAST_ACCOUNT].orEmpty(),
         )
     }
 
@@ -73,6 +75,8 @@ class DevicePreferences @Inject constructor(
     suspend fun markOutboxChecked(at: Long) = context.deviceStore.edit { it[OUTBOX_CHECK] = at }
     suspend fun setJarvisPreview(value: Boolean) = context.deviceStore.edit { it[JARVIS_PREVIEW] = value }
 
+    suspend fun setLastAccount(id: String) = context.deviceStore.edit { it[LAST_ACCOUNT] = id }
+
     private fun decode(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
@@ -92,6 +96,7 @@ class DevicePreferences @Inject constructor(
         private val RECENT = stringPreferencesKey("recent_routes")
         private val HIDDEN_TODAY = stringPreferencesKey("hidden_today_cards")
         private val OUTBOX_CHECK = androidx.datastore.preferences.core.longPreferencesKey("outbox_check_at")
+        private val LAST_ACCOUNT = stringPreferencesKey("last_account")
         private val JARVIS_PREVIEW = booleanPreferencesKey("jarvis_preview")
     }
 }

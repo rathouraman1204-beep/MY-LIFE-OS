@@ -1,123 +1,137 @@
 package life.os.mobile.core.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Every surface colour is opaque so text contrast never depends on what sits behind it. */
 data class ChromiumPalette(
     val canvas: Color,
-    val canvasEnd: Color,
     val surface: Color,
     val elevated: Color,
     val border: Color,
+    val outline: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textMuted: Color,
     val accent: Color,
     val accentForeground: Color,
+    val accentSoft: Color,
+    val onAccentSoft: Color,
+    val hero: Color,
+    val onHero: Color,
+    val onHeroMuted: Color,
     val success: Color,
     val warning: Color,
     val danger: Color,
-    val metal: Color,
-    val iron: Boolean,
+    val info: Color,
     val dark: Boolean,
-    val gradient: Boolean,
 ) {
-    val canvasBrush: Brush
-        get() = if (gradient) Brush.verticalGradient(listOf(canvas, canvasEnd)) else Brush.verticalGradient(listOf(canvas, canvas))
+    /** Opaque tint of [color] over the card surface. */
+    fun soft(color: Color): Color = color.copy(alpha = if (dark) 0.18f else 0.12f).compositeOver(surface)
 }
 
-val LocalChromium = staticCompositionLocalOf { paletteFor("dusk", dark = true) }
-
-private val ChromiumTypography = Typography(
-    displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, letterSpacing = (-0.4).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
-    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 13.sp),
+val LightPalette = ChromiumPalette(
+    canvas = Color(0xFFF5F3EF), surface = Color(0xFFFFFEFC), elevated = Color(0xFFEFECE6),
+    border = Color(0xFFE3DED6), outline = Color(0xFF8A8390),
+    textPrimary = Color(0xFF1F1B24), textSecondary = Color(0xFF4F4957), textMuted = Color(0xFF625C69),
+    accent = Color(0xFF5E40A0), accentForeground = Color.White,
+    accentSoft = Color(0xFFEAE3F7), onAccentSoft = Color(0xFF3B2470),
+    hero = Color(0xFF3E2A6E), onHero = Color.White, onHeroMuted = Color(0xFFDDD3F2),
+    success = Color(0xFF1D6B49), warning = Color(0xFF8A4F0E), danger = Color(0xFFB02E3C), info = Color(0xFF1F5F99),
+    dark = false,
 )
 
-fun paletteFor(style: String, dark: Boolean): ChromiumPalette {
-    val spec = LifeOsThemes.spec(style)
-    return when (style) {
-        "iron" -> ChromiumPalette(
-            canvas = Color(0xFF0B0708), canvasEnd = Color(0xFF1A0C0C),
-            surface = Color(0xCC1A1214), elevated = Color(0xFF26181A), border = Color(0x66FFDA83),
-            textPrimary = Color(0xFFFFF4DE), textSecondary = Color(0xFFE2C9A0), textMuted = Color(0xFFB89A78),
-            accent = Color(0xFFFFDA83), accentForeground = Color(0xFF1A1208),
-            success = Color(0xFF8FE0C0), warning = Color(0xFFFFC56E), danger = Color(0xFFFF8A80),
-            metal = Color(0xFF5AEAFF), iron = true, dark = true, gradient = true,
-        )
-        "orbit" -> darkPalette(Color(0xFF101018), Color(0xFF181824), Color(0xFFC9B6FF), Color(0xFF8EA2FF), spec.gradient)
-        "graphite" -> darkPalette(Color(0xFF121314), Color(0xFF1B1C1E), Color(0xFFE8E8EA), Color(0xFFB8B8BE), false)
-        "midnight" -> darkPalette(Color(0xFF07080C), Color(0xFF101218), Color(0xFF9EB6FF), Color(0xFF6E82C9), false)
-        "aurora" -> darkPalette(Color(0xFF101428), Color(0xFF1A2744), Color(0xFF8EF0D8), Color(0xFF7AB8FF), true)
-        "ember" -> darkPalette(Color(0xFF1A0E0C), Color(0xFF2A1410), Color(0xFFFFB086), Color(0xFFFF7A59), true)
-        "ocean" -> darkPalette(Color(0xFF07161C), Color(0xFF0C2830), Color(0xFF7EE0E8), Color(0xFF4FB4C9), true)
-        "chrome" -> darkPalette(Color(0xFF101114), Color(0xFF1A1C22), Color(0xFFD7DEE8), Color(0xFF9AA7B8), true)
-        "sage" -> lightPalette(Color(0xFFEFF3EA), Color(0xFFF7FAF4), Color(0xFF3F6B45), Color(0xFF6E8F62))
-        "daylight" -> lightPalette(Color(0xFFF3F6FB), Color(0xFFF8FBFF), Color(0xFF1F5FBF), Color(0xFF4C86D8))
-        "classic" -> if (dark) darkPalette(ChromiumColors.CanvasDark, Color(0xFF1A1820), ChromiumColors.AccentDark, ChromiumColors.AccentDark, false)
-        else lightPalette(ChromiumColors.CanvasLight, ChromiumColors.SurfaceLight, ChromiumColors.AccentLight, ChromiumColors.AccentLight)
-        else -> if (dark) darkPalette(Color(0xFF14121A), Color(0xFF1E1A28), Color(0xFFD3B6FF), Color(0xFFB79AE8), false)
-        else lightPalette(ChromiumColors.CanvasLight, ChromiumColors.SurfaceLight, ChromiumColors.AccentLight, ChromiumColors.AccentLight)
-    }
+val DarkPalette = ChromiumPalette(
+    canvas = Color(0xFF131217), surface = Color(0xFF1E1C24), elevated = Color(0xFF2A2832),
+    border = Color(0xFF34313D), outline = Color(0xFF8C8596),
+    textPrimary = Color(0xFFF5F2F7), textSecondary = Color(0xFFCFC9D6), textMuted = Color(0xFFAFA8B8),
+    accent = Color(0xFFCBB5F7), accentForeground = Color(0xFF24163F),
+    accentSoft = Color(0xFF3A2F52), onAccentSoft = Color(0xFFE6DAFF),
+    hero = Color(0xFF33274F), onHero = Color(0xFFF7F3FF), onHeroMuted = Color(0xFFD2C7EA),
+    success = Color(0xFF8FD3AE), warning = Color(0xFFF0C48A), danger = Color(0xFFF5A3AA), info = Color(0xFF9CC8F2),
+    dark = true,
+)
+
+val LocalChromium = staticCompositionLocalOf { DarkPalette }
+
+fun isDarkTheme(theme: String?, systemDark: Boolean): Boolean = when (theme) {
+    "light" -> false
+    "system" -> systemDark
+    else -> true
 }
 
-private fun darkPalette(canvas: Color, end: Color, accent: Color, metal: Color, gradient: Boolean) = ChromiumPalette(
-    canvas = canvas, canvasEnd = end,
-    surface = Color(0xCC1C1B22), elevated = Color(0xFF27252E), border = Color(0xFF3C3946),
-    textPrimary = ChromiumColors.TextPrimaryDark, textSecondary = ChromiumColors.TextSecondaryDark, textMuted = ChromiumColors.TextMutedDark,
-    accent = accent, accentForeground = Color(0xFF16141C),
-    success = ChromiumColors.SuccessDark, warning = ChromiumColors.WarningDark, danger = ChromiumColors.DangerDark,
-    metal = metal, iron = false, dark = true, gradient = gradient,
+private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, spacing: Double = 0.0) = TextStyle(
+    fontFamily = FontFamily.SansSerif, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp,
+    letterSpacing = spacing.sp, fontFeatureSettings = "tnum",
 )
 
-private fun lightPalette(canvas: Color, surface: Color, accent: Color, metal: Color) = ChromiumPalette(
-    canvas = canvas, canvasEnd = canvas, surface = surface, elevated = ChromiumColors.ElevatedLight, border = ChromiumColors.BorderLight,
-    textPrimary = ChromiumColors.TextPrimaryLight, textSecondary = ChromiumColors.TextSecondaryLight, textMuted = Color(0xFF746C78),
-    accent = accent, accentForeground = Color.White,
-    success = Color(0xFF21704E), warning = Color(0xFF925315), danger = Color(0xFFAD3A46),
-    metal = metal, iron = false, dark = false, gradient = false,
+private val AppTypography = Typography(
+    displaySmall = style(34, 40, FontWeight.Bold, -0.5),
+    headlineLarge = style(28, 34, FontWeight.Bold, -0.4),
+    headlineMedium = style(24, 30, FontWeight.Bold, -0.3),
+    headlineSmall = style(20, 26, FontWeight.SemiBold, -0.2),
+    titleLarge = style(20, 26, FontWeight.SemiBold),
+    titleMedium = style(16, 22, FontWeight.SemiBold),
+    titleSmall = style(14, 20, FontWeight.SemiBold),
+    bodyLarge = style(16, 22),
+    bodyMedium = style(14, 20),
+    bodySmall = style(13, 18),
+    labelLarge = style(14, 20, FontWeight.SemiBold),
+    labelMedium = style(12, 16, FontWeight.Medium),
+    labelSmall = style(11, 14, FontWeight.Medium),
 )
 
 @Composable
-fun ChromiumTheme(
-    theme: String,
-    visualStyle: String,
-    content: @Composable () -> Unit,
-) {
-    val dark = theme != "light"
-    val palette = if (dark) {
-        darkPalette(Color(0xFF101114), Color(0xFF17191F), Color(0xFFD7DEE8), Color(0xFF9AA7B8), false)
-    } else {
-        lightPalette(Color(0xFFF4F6F8), Color(0xFFFFFFFF), Color(0xFF1F4E79), Color(0xFF4C6F91))
-    }
-    val scheme = if (palette.dark) {
-        darkColorScheme(
-            primary = palette.accent, onPrimary = palette.accentForeground,
-            background = palette.canvas, surface = palette.surface,
-            onBackground = palette.textPrimary, onSurface = palette.textPrimary, error = palette.danger,
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.accent, onPrimary = palette.accentForeground,
-            background = palette.canvas, surface = palette.surface,
-            onBackground = palette.textPrimary, onSurface = palette.textPrimary, error = palette.danger,
-        )
-    }
-    CompositionLocalProvider(LocalChromium provides palette) {
-        MaterialTheme(colorScheme = scheme, typography = ChromiumTypography, content = content)
+fun ChromiumTheme(theme: String, content: @Composable () -> Unit) {
+    val p = if (isDarkTheme(theme, isSystemInDarkTheme())) DarkPalette else LightPalette
+    val base = if (p.dark) darkColorScheme() else lightColorScheme()
+    val scheme = base.copy(
+        primary = p.accent, onPrimary = p.accentForeground,
+        primaryContainer = p.accentSoft, onPrimaryContainer = p.onAccentSoft,
+        inversePrimary = if (p.dark) LightPalette.accent else DarkPalette.accent,
+        secondary = p.accent, onSecondary = p.accentForeground,
+        secondaryContainer = p.accentSoft, onSecondaryContainer = p.onAccentSoft,
+        tertiary = p.info, onTertiary = p.accentForeground,
+        tertiaryContainer = p.soft(p.info), onTertiaryContainer = p.textPrimary,
+        background = p.canvas, onBackground = p.textPrimary,
+        surface = p.surface, onSurface = p.textPrimary,
+        surfaceVariant = p.elevated, onSurfaceVariant = p.textSecondary,
+        surfaceTint = p.surface,
+        inverseSurface = if (p.dark) Color(0xFFEDE9F0) else Color(0xFF2C2833),
+        inverseOnSurface = if (p.dark) Color(0xFF1F1B24) else Color(0xFFF5F2F7),
+        error = p.danger, onError = if (p.dark) Color(0xFF3A0D12) else Color.White,
+        errorContainer = p.soft(p.danger), onErrorContainer = p.danger,
+        outline = p.outline, outlineVariant = p.border, scrim = Color.Black,
+        surfaceBright = p.surface, surfaceDim = p.canvas,
+        surfaceContainerLowest = p.surface, surfaceContainerLow = p.surface, surfaceContainer = p.surface,
+        surfaceContainerHigh = p.surface, surfaceContainerHighest = p.elevated,
+    )
+    CompositionLocalProvider(LocalChromium provides p) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = AppTypography,
+            shapes = Shapes(
+                extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
+                medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(28.dp),
+            ),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides p.textPrimary, content = content)
+        }
     }
 }

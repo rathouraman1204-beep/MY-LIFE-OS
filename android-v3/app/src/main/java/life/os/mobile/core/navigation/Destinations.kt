@@ -3,10 +3,13 @@ package life.os.mobile.core.navigation
 enum class RootTab(val route: String, val label: String) {
     Today("today", "Today"),
     Money("money", "Money"),
-    Jarvis("jarvis", "JARVIS"),
+    Plan("plan", "Plan"),
+    Growth("growth", "Growth"),
+    Work("work", "Work"),
 }
 
 object Routes {
+    const val Jarvis = "jarvis"
     const val Planner = "planner"
     const val Calendar = "calendar"
     const val Habits = "habits"
@@ -36,79 +39,56 @@ object Routes {
     const val Backups = "backups"
     const val Notifications = "notifications"
     const val Insights = "insights"
+    const val Unavailable = "unavailable"
 }
 
-data class DrawerDestination(
-    val route: String,
-    val label: String,
-    val group: String,
+data class Destination(val route: String, val label: String, val group: String)
+
+val Destinations = listOf(
+    Destination(RootTab.Today.route, "Today", "Home"),
+    Destination(RootTab.Money.route, "Money", "Money"),
+    Destination(RootTab.Plan.route, "Plan", "Plan"),
+    Destination(RootTab.Growth.route, "Growth", "Growth"),
+    Destination(Routes.Work, "Work & salary", "Work"),
+    Destination(Routes.Jarvis, "JARVIS", "Home"),
+    Destination(Routes.QuickExpense, "Add expense", "Money"),
+    Destination(Routes.Transactions, "Transactions", "Money"),
+    Destination(Routes.Accounts, "Accounts", "Money"),
+    Destination(Routes.Budgets, "Budgets", "Money"),
+    Destination(Routes.Emi, "Loans & EMI", "Money"),
+    Destination(Routes.Savings, "Savings", "Money"),
+    Destination(Routes.Analytics, "Spending insights", "Money"),
+    Destination(Routes.Simulator, "What-if planner", "Money"),
+    Destination(Routes.Planner, "Tasks", "Plan"),
+    Destination(Routes.Calendar, "Calendar", "Plan"),
+    Destination(Routes.Habits, "Habits", "Plan"),
+    Destination(Routes.Journal, "Journal", "Plan"),
+    Destination(Routes.WeeklyReview, "Weekly review", "Plan"),
+    Destination(Routes.MonthlyReview, "Monthly review", "Plan"),
+    Destination(Routes.Insights, "Insights", "Plan"),
+    Destination(Routes.Focus, "Focus", "Growth"),
+    Destination(Routes.Learning, "Learning", "Growth"),
+    Destination(Routes.Goals, "Goals", "Growth"),
+    Destination(Routes.Projects, "Projects", "Growth"),
+    Destination(Routes.Coding, "Coding", "Growth"),
+    Destination(Routes.Search, "Search", "Home"),
+    Destination(Routes.Settings, "Settings", "Settings"),
+    Destination(Routes.Notifications, "Reminders", "Settings"),
+    Destination(Routes.Backups, "Backup & import", "Settings"),
+    Destination(Routes.Phone, "Widgets & shortcuts", "Settings"),
+    Destination(Routes.Unavailable, "Unavailable in V3", "Settings"),
+    Destination(Routes.Sync, "Cloud sync", "Settings"),
+    Destination(Routes.Protection, "Digital Protection", "Settings"),
 )
 
-val DrawerItems = listOf(
-    DrawerDestination(RootTab.Today.route, "Today", "Workspace"),
-    DrawerDestination(RootTab.Money.route, "Money", "Workspace"),
-    DrawerDestination(RootTab.Jarvis.route, "JARVIS", "Workspace"),
-    DrawerDestination(Routes.Planner, "Planner", "Productivity"),
-    DrawerDestination(Routes.Calendar, "Calendar", "Productivity"),
-    DrawerDestination(Routes.Learning, "Learning Centre", "Productivity"),
-    DrawerDestination(Routes.Work, "Salary & work", "Money"),
-    DrawerDestination(Routes.Focus, "Focus", "Productivity"),
-    DrawerDestination(Routes.Journal, "Journal", "Productivity"),
-    DrawerDestination(Routes.Projects, "Projects", "Productivity"),
-    DrawerDestination(Routes.Coding, "Coding", "Productivity"),
-    DrawerDestination(Routes.WeeklyReview, "Weekly Review", "Productivity"),
-    DrawerDestination(Routes.MonthlyReview, "Monthly Review", "Productivity"),
-    DrawerDestination(Routes.Insights, "Insights", "Productivity"),
-    DrawerDestination(Routes.Habits, "Habits", "Personal"),
-    DrawerDestination(Routes.Goals, "Goals", "Personal"),
-    DrawerDestination(Routes.Overview, "Financial overview", "Money"),
-    DrawerDestination(Routes.QuickExpense, "Quick expense", "Money"),
-    DrawerDestination(Routes.Transactions, "Transactions", "Money"),
-    DrawerDestination(Routes.Accounts, "Accounts", "Money"),
-    DrawerDestination(Routes.Budgets, "Budgets", "Money"),
-    DrawerDestination(Routes.Emi, "EMI & Debt", "Money"),
-    DrawerDestination(Routes.Savings, "Savings", "Money"),
-    DrawerDestination(Routes.Analytics, "Analytics", "Money"),
-    DrawerDestination(Routes.Simulator, "What-if", "Money"),
-    DrawerDestination(Routes.Notifications, "Notifications", "System"),
-    DrawerDestination(Routes.Backups, "Backups", "System"),
-    DrawerDestination(Routes.Sync, "Cloud sync", "System"),
-    DrawerDestination(Routes.Protection, "Digital Protection", "System"),
-    DrawerDestination(Routes.Phone, "Phone services", "System"),
-    DrawerDestination(Routes.Settings, "Settings", "System"),
-)
+fun rootTabFor(route: String): RootTab? = RootTab.entries.find { it.route == route }
 
-fun titleForRoute(route: String, todayLabel: String): String = when (route) {
-    RootTab.Money.route -> "Money"
-    RootTab.Jarvis.route -> "JARVIS"
-    Routes.Settings -> "Settings"
-    Routes.Work -> "Salary & work"
-    Routes.Focus -> "Focus"
-    Routes.Learning -> "Learning Centre"
-    Routes.Goals -> "Goals"
-    Routes.Projects -> "Projects"
-    Routes.Coding -> "Coding"
-    Routes.Sync -> "Cloud sync"
-    Routes.Planner -> "Planner"
-    Routes.Calendar -> "Calendar"
-    Routes.Habits -> "Habits"
-    Routes.Journal -> "Journal"
-    Routes.Search -> "Search"
-    Routes.Overview -> "Financial overview"
-    Routes.QuickExpense -> "Quick expense"
-    Routes.Transactions -> "Transactions"
-    Routes.Accounts -> "Accounts"
-    Routes.Budgets -> "Budgets"
-    Routes.Emi -> "EMI & Debt"
-    Routes.Savings -> "Savings"
-    Routes.Analytics -> "Analytics"
-    Routes.Simulator -> "What-if"
-    Routes.WeeklyReview -> "Weekly Review"
-    Routes.MonthlyReview -> "Monthly Review"
-    Routes.Protection -> "Digital Protection"
-    Routes.Phone -> "Phone services"
-    Routes.Backups -> "Backups"
-    Routes.Notifications -> "Notifications"
-    Routes.Insights -> "Insights"
-    else -> todayLabel
+fun titleForRoute(route: String): String = Destinations.find { it.route == route }?.label ?: "LIFE OS"
+
+/** Maps older route names onto current ones and rejects unknown routes. */
+fun resolveRoute(route: String?): String? = when {
+    route.isNullOrBlank() -> null
+    route == Routes.Overview -> RootTab.Money.route
+    Destinations.any { it.route == route } -> route
+    else -> null
 }

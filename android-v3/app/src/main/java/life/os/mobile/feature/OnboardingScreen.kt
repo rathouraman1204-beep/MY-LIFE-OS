@@ -1,43 +1,63 @@
 package life.os.mobile.feature
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import life.os.mobile.core.designsystem.ChromiumButton
-import life.os.mobile.core.designsystem.ChromiumTextField
-import life.os.mobile.core.designsystem.LocalChromium
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import life.os.mobile.app.*
+import life.os.mobile.core.common.*
+import life.os.mobile.core.database.*
+import life.os.mobile.core.designsystem.*
+import life.os.mobile.core.navigation.*
 
 @Composable
-fun OnboardingScreen(onDone: (String, String) -> Unit) {
+fun OnboardingScreen(theme: String, onTheme: (String) -> Unit, onDone: (String, String) -> Unit) {
     val colors = LocalChromium.current
-    var name by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf("dark") }
+    var name by rememberSaveable { mutableStateOf("") }
     Column(
-        Modifier.fillMaxSize().background(colors.canvas).padding(24.dp),
+        Modifier.fillMaxSize().background(colors.canvas).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("LIFE OS", color = colors.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 1.4.sp)
-        Text("Set up your workspace", color = colors.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text("Choose light or dark. You can change this later in Settings.", color = colors.textSecondary, fontSize = 15.sp)
+        Spacer(Modifier.height(24.dp))
+        IconBadge(Icons.Outlined.WbSunny, size = 64.dp)
+        Text("Welcome to LIFE OS", style = MaterialTheme.typography.headlineLarge, color = colors.textPrimary)
+        Body("Your money, work, plans, and focus in one place. Everything stays on this phone.")
         ChromiumTextField(name, { name = it }, "Your name")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ChromiumButton("Dark", { mode = "dark" }, Modifier.weight(1f), filled = mode == "dark")
-            ChromiumButton("Light", { mode = "light" }, Modifier.weight(1f), filled = mode == "light")
+        FieldLabel("Appearance")
+        Segmented(listOf("light", "dark", "system"), theme, onSelect = onTheme)
+        ChromiumCard {
+            ListPreview(Icons.Outlined.Payments, "Log an expense in a few taps")
+            ListPreview(Icons.Outlined.CheckCircle, "Tick off tasks and habits from Today")
+            ListPreview(Icons.Outlined.Backup, "Import a V2 backup later in Settings")
         }
-        ChromiumButton("Enter LIFE OS", { onDone(name, mode) }, Modifier.fillMaxWidth())
+        PrimaryButton("Enter LIFE OS") { onDone(name, theme) }
+    }
+}
+
+@Composable
+private fun ListPreview(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, tint = LocalChromium.current.accent)
+        Body(text, color = LocalChromium.current.textPrimary)
     }
 }

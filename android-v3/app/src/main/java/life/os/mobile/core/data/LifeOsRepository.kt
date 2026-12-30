@@ -723,6 +723,7 @@ class LifeOsRepository @Inject constructor(
 
     suspend fun startTimer() {
         val current = db.study().getTimer() ?: return
+        if (current.status == "running") return
         db.study().upsertTimer(
             current.copy(status = "running", startedAtMs = System.currentTimeMillis(), phase = "focus"),
         )
@@ -732,6 +733,7 @@ class LifeOsRepository @Inject constructor(
 
     suspend fun pauseTimer() {
         val current = db.study().getTimer() ?: return
+        if (current.status != "running") return
         val started = current.startedAtMs ?: System.currentTimeMillis()
         val elapsed = current.pausedAccumulatedMs + (System.currentTimeMillis() - started)
         db.study().upsertTimer(current.copy(status = "paused", startedAtMs = null, pausedAccumulatedMs = elapsed))
