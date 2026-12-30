@@ -40,7 +40,7 @@ fun OnboardingScreen(theme: String, onTheme: (String) -> Unit, onDone: (String, 
     ) {
         Spacer(Modifier.height(24.dp))
         IconBadge(Icons.Outlined.WbSunny, size = 64.dp)
-        Text("Welcome to LIFE OS", style = MaterialTheme.typography.headlineLarge, color = colors.textPrimary)
+        Text("Welcome to AMAX", style = MaterialTheme.typography.headlineLarge, color = colors.textPrimary)
         Body("Your money, work, plans, and focus in one place. Everything stays on this phone.")
         ChromiumTextField(name, { name = it }, "Your name")
         FieldLabel("Appearance")
@@ -50,7 +50,7 @@ fun OnboardingScreen(theme: String, onTheme: (String) -> Unit, onDone: (String, 
             ListPreview(Icons.Outlined.CheckCircle, "Tick off tasks and habits from Today")
             ListPreview(Icons.Outlined.Backup, "Import a V2 backup later in Settings")
         }
-        PrimaryButton("Enter LIFE OS") { onDone(name, theme) }
+        PrimaryButton("Enter AMAX") { onDone(name, theme) }
     }
 }
 

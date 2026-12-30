@@ -28,7 +28,7 @@ object FocusNotice {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("LIFE OS focus")
+            .setContentTitle("AMAX focus")
             .setContentText(text)
             .setOngoing(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

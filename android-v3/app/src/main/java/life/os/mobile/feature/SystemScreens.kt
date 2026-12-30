@@ -55,10 +55,6 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                         FieldLabel("Glass effect")
                         Segmented(listOf(0, 1, 2), state.device.glassLevel, { listOf("Off", "Subtle", "Full")[it] }) { vm.setGlassLevel(it) }
                         Caption("Adds a soft tint and edge to cards.")
-                        Spacer(Modifier.height(4.dp))
-                        FieldLabel("Text size")
-                        val sizes = listOf(0.9f, 1f, 1.15f, 1.3f)
-                        Segmented(sizes, sizes.minBy { kotlin.math.abs(it - state.device.textScale) }, { "${Math.round(it * 100)}%" }) { vm.setTextScale(it) }
                     }
                     Hairline()
                     SwitchRow("Reduce motion", "Turn off screen transitions", LocalChromiumMotion.current.reducedMotion) { vm.setReducedMotion(it) }
@@ -94,7 +90,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 ListCard {
                     ListRow("Unavailable in V3", "Cloud sync, Protection, and other V2 features", Icons.Outlined.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
                     Hairline()
-                    ListRow("LIFE OS V3", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Outlined.Info, c.textMuted)
+                    ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Outlined.Info, c.textMuted)
                 }
             }
         }
@@ -126,7 +122,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         "expense" -> CategorySheet("Expense categories", state.expenseCategories(), close) { l -> vm.updatePrefs { it.copy(customExpenseCategoriesJson = JsonLists.encode(l)) } }
         "task" -> CategorySheet("Task categories", state.taskCategories(), close) { l -> vm.updatePrefs { it.copy(customTaskCategoriesJson = JsonLists.encode(l)) } }
     }
-    if (wipe) ConfirmDialog("Erase all data?", "Every record in LIFE OS V3 on this phone will be permanently deleted. Export a backup first if you might need it. The V2 app isn't affected.", "Erase everything", onDismiss = { wipe = false }) { vm.wipeData() }
+    if (wipe) ConfirmDialog("Erase all data?", "Every record in AMAX on this phone will be permanently deleted. Export a backup first if you might need it. The V2 app isn't affected.", "Erase everything", onDismiss = { wipe = false }) { vm.wipeData() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -181,7 +177,7 @@ fun BackupsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         vm.clearBackupOutcome()
         runCatching { MigrationAudit.inspect(raw) }
             .onSuccess { pending = raw to it }
-            .onFailure { problem = if (it is IllegalArgumentException) it.message else "That doesn't look like a LIFE OS backup file." }
+            .onFailure { problem = "That doesn't look like an AMAX or V2 backup file." }
     }
     val pick = rememberTextPicker { review(it) }
     val export = rememberTextSaver("application/json") { vm.exportBackup() }
@@ -203,12 +199,12 @@ fun BackupsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             ChromiumCard {
                 CardHeader("Save a backup", "Export everything to one JSON file.", Icons.Outlined.SaveAlt, c.success)
-                PrimaryButton("Export backup") { export("life-os-v3-backup-${state.today}.json") }
+                PrimaryButton("Export backup") { export("amax-backup-${state.today}.json") }
             }
         }
         item {
             ChromiumCard {
-                CardHeader("Import a backup", "Works with backups from LIFE OS V2 and V3.", Icons.Outlined.UploadFile)
+                CardHeader("Import a backup", "Works with backups from AMAX and the V2 app.", Icons.Outlined.UploadFile)
                 Body("In V2, open Data and Backups and export a full backup. Then choose that file here. You'll see what's inside before anything changes.")
                 ChromiumButton("Choose backup file", pick, Modifier.fillMaxWidth(), enabled = outcome?.running != true, filled = false)
                 LinkButton("Paste backup text", { pasting = true })

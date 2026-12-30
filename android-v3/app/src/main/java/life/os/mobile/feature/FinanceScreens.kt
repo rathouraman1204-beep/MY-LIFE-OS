@@ -87,7 +87,7 @@ fun TransactionsScreen(state: LifeOsUiState, vm: LifeOsViewModel, initialAccount
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { ChromiumSearchBar(query, { query = it }, "Search transactions") }
                 IconAction(Icons.Outlined.FilterList, "Filters", { filters = true }, if (active > 0) c.accent else null)
-                MoreMenu("More options", "Import CSV" to pickCsv, "Export CSV" to { saveCsv("life-os-transactions.csv") })
+                MoreMenu("More options", "Import CSV" to pickCsv, "Export CSV" to { saveCsv("amax-transactions.csv") })
             }
         }
         item {

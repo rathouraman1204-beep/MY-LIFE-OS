@@ -48,7 +48,7 @@ object WidgetSnapshot {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val views = android.widget.RemoteViews(context.packageName, R.layout.widget_today)
         val spent = Money.format(prefs.getLong("spentMinor", 0), prefs.getString("currency", "INR") ?: "INR")
-        views.setTextViewText(R.id.widget_title, "LIFE OS · Spent today")
+        views.setTextViewText(R.id.widget_title, "AMAX · Spent today")
         views.setTextViewText(R.id.widget_meta, prefs.getString("date", "").orEmpty())
         views.setTextViewText(R.id.widget_tasks, spent)
         bindLaunch(context, views)
@@ -58,7 +58,7 @@ object WidgetSnapshot {
     fun updateTimer(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val views = android.widget.RemoteViews(context.packageName, R.layout.widget_today)
-        views.setTextViewText(R.id.widget_title, "LIFE OS · Focus")
+        views.setTextViewText(R.id.widget_title, "AMAX · Focus")
         views.setTextViewText(R.id.widget_meta, "Open the app to start, pause, or stop")
         views.setTextViewText(R.id.widget_tasks, prefs.getString("timerStatus", "idle") ?: "idle")
         bindLaunch(context, views)
@@ -81,7 +81,7 @@ object WidgetSnapshot {
         val open = prefs.getInt("openTasks", 0)
         val titles = prefs.getString("titles", "").orEmpty().lines().filter { it.isNotBlank() }
         val spent = Money.format(prefs.getLong("spentMinor", 0), prefs.getString("currency", "INR") ?: "INR")
-        views.setTextViewText(R.id.widget_title, "LIFE OS · Today")
+        views.setTextViewText(R.id.widget_title, "AMAX · Today")
         views.setTextViewText(R.id.widget_meta, "$open open · $spent spent")
         views.setTextViewText(
             R.id.widget_tasks,

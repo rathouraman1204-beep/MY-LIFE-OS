@@ -181,7 +181,7 @@ fun JournalScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { ChromiumSearchBar(query, { query = it }, "Search entries") }
-                IconAction(Icons.Outlined.FileDownload, "Export journal", { export("life-os-journal.md") })
+                IconAction(Icons.Outlined.FileDownload, "Export journal", { export("amax-journal.md") })
             }
         }
         if (rows.isEmpty()) item { EmptyState(Icons.Outlined.SearchOff, "No matches", "No entries mention \"$query\".", "Clear search") { query = "" } }

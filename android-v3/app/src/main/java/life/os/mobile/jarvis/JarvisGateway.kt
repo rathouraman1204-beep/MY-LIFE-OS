@@ -29,7 +29,7 @@ class DisconnectedJarvisGateway : JarvisGateway {
     override val connection = JarvisConnection.Disconnected
 
     override suspend fun reply(prompt: String): JarvisReply = JarvisReply(
-        content = "JARVIS AI is not connected. This screen is ready for the later AI integration. No model was called, and no answer was generated from your LIFE OS records.",
+        content = "JARVIS AI is not connected. This screen is ready for the later AI integration. No model was called, and no answer was generated from your AMAX records.",
         kind = "status",
         preview = false,
         connection = connection,

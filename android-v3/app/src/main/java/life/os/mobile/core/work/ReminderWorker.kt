@@ -41,11 +41,11 @@ class ReminderWorker @AssistedInject constructor(
         ) ?: return Result.success()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "LIFE OS reminders", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL, "AMAX reminders", NotificationManager.IMPORTANCE_DEFAULT),
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("LIFE OS")
+            .setContentTitle("AMAX")
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(android.app.PendingIntent.getActivity(context, 42, android.content.Intent(context, life.os.mobile.MainActivity::class.java),

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.*
 data class ChromiumMotion(
     val reducedMotion: Boolean = false,
     val glassLevel: Int = 2,
-    val textScale: Float = 1f,
 )
 
 val LocalChromiumMotion = compositionLocalOf { ChromiumMotion() }

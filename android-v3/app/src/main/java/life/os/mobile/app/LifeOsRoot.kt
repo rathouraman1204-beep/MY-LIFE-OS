@@ -36,7 +36,6 @@ import life.os.mobile.feature.OnboardingScreen
 fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     val prefs = state.prefs
-    val density = LocalDensity.current
     val scale = state.device.textScale
     var onboardingTheme by rememberSaveable { mutableStateOf("system") }
     val theme = if (prefs != null && !prefs.onboardingCompleted) onboardingTheme else prefs?.theme ?: "system"
@@ -57,11 +56,10 @@ fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
                 glassLevel = state.device.glassLevel,
                 textScale = scale,
             ),
-            LocalDensity provides Density(density.density, density.fontScale * scale),
         ) {
             Box(Modifier.fillMaxSize().background(LocalChromium.current.canvas)) {
                 when {
-                    state.error != null -> ChromiumErrorState("Could not open LIFE OS", state.error ?: "", "Try again", viewModel::boot)
+                    state.error != null -> ChromiumErrorState("Could not open AMAX", state.error ?: "", "Try again", viewModel::boot)
                     !state.ready || prefs == null -> ChromiumLoadingState()
                     !prefs.onboardingCompleted -> OnboardingScreen(onboardingTheme, { onboardingTheme = it }, viewModel::completeOnboarding)
                     else -> AppShell(state, viewModel)

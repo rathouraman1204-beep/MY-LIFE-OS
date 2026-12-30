@@ -71,7 +71,7 @@ fun NotificationsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     ScreenList(24.dp) {
         if (!granted && (wanted || denied)) item {
-            Banner("Android is blocking notifications from LIFE OS.", "warn", Icons.Outlined.NotificationsOff, "Allow") {
+            Banner("Android is blocking notifications from AMAX.", "warn", Icons.Outlined.NotificationsOff, "Allow") {
                 if (!denied && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystem()
             }
         }
@@ -125,11 +125,11 @@ fun PhoneServicesScreen() {
                 }
             }
         }
-        item { Caption("Touch and hold your home screen, choose Widgets, and find LIFE OS.", Modifier.padding(horizontal = 4.dp)) }
+        item { Caption("Touch and hold your home screen, choose Widgets, and find AMAX.", Modifier.padding(horizontal = 4.dp)) }
         item {
             Section("Shortcuts") {
                 ListCard {
-                    ListRow("JARVIS quick settings tile", "Edit your quick settings panel and drag in the LIFE OS JARVIS tile.", Icons.Outlined.AutoAwesome)
+                    ListRow("JARVIS quick settings tile", "Edit your quick settings panel and drag in the AMAX JARVIS tile.", Icons.Outlined.AutoAwesome)
                     Hairline()
                     ListRow("Focus notification", "Shows while a focus session is active. Tap it to return to the timer.", Icons.Outlined.Timer, c.success)
                 }

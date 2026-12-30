@@ -11,7 +11,7 @@ class JarvisTileService : TileService() {
     override fun onStartListening() {
         qsTile?.let {
             it.state = Tile.STATE_INACTIVE
-            it.label = "LIFE OS JARVIS"
+            it.label = "AMAX JARVIS"
             it.updateTile()
         }
     }

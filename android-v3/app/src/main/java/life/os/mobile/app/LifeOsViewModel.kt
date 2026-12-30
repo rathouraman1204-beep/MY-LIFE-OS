@@ -465,7 +465,6 @@ class LifeOsViewModel @Inject constructor(
     }
 
     fun setGlassLevel(level: Int) = viewModelScope.launch { devicePreferences.setGlassLevel(level) }
-    fun setTextScale(scale: Float) = viewModelScope.launch { devicePreferences.setTextScale(scale) }
     fun toggleTodayCard(card: String) = viewModelScope.launch { devicePreferences.toggleTodayCard(card) }
 
     fun wipeData() = write {
@@ -520,7 +519,7 @@ class LifeOsViewModel @Inject constructor(
     }
 
     fun journalMarkdown(): String = buildString {
-        appendLine("# LIFE OS journal")
+        appendLine("# AMAX journal")
         state.value.journal.forEach { entry ->
             appendLine()
             appendLine("## ${entry.date}${entry.title?.let { " · $it" } ?: ""}")
@@ -567,7 +566,7 @@ class LifeOsViewModel @Inject constructor(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            BackupOutcome(error = if (e is IllegalArgumentException && e.message != null) e.message else "The file looks damaged.")
+            BackupOutcome(error = if (e is IllegalArgumentException && e.message != null) e.message!!.replace("LIFE OS", "AMAX") else "The file looks damaged.")
         }
     }
 

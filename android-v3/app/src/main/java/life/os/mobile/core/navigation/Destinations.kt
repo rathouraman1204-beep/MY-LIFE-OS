@@ -81,7 +81,7 @@ val Destinations = listOf(
 
 fun rootTabFor(route: String): RootTab? = RootTab.entries.find { it.route == route }
 
-fun titleForRoute(route: String): String = Destinations.find { it.route == route }?.label ?: "LIFE OS"
+fun titleForRoute(route: String): String = Destinations.find { it.route == route }?.label ?: "AMAX"
 
 /** Maps older route names onto current ones and rejects unknown routes. */
 fun resolveRoute(route: String?): String? = when {
