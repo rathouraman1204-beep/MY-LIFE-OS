@@ -85,7 +85,7 @@ fun withCurrent(options: List<String>, current: String?) = if (current.isNullOrB
 fun AddScreen(addLabel: String, onAdd: (() -> Unit)?, content: LazyListScope.() -> Unit) {
     val c = LocalChromium.current
     Box(Modifier.fillMaxSize()) {
-        ScreenList(content = content)
+        ScreenList(96.dp, content)
         if (onAdd != null) ExtendedFloatingActionButton(
             onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             containerColor = c.accent, contentColor = c.accentForeground,

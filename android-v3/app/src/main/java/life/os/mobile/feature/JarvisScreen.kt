@@ -71,7 +71,7 @@ fun JarvisScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             }
             if (state.jarvisThinking) item { Caption("One moment…") }
         }
-        Row(Modifier.fillMaxWidth().background(c.surface).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.Rounded.Mic, "Voice input", speak)
             TextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message JARVIS", color = c.textMuted) }, maxLines = 4, shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

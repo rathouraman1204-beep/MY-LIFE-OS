@@ -3,13 +3,14 @@ package life.os.mobile.core.navigation
 enum class RootTab(val route: String, val label: String) {
     Today("today", "Today"),
     Money("money", "Money"),
-    Plan("plan", "Plan"),
-    Growth("growth", "Growth"),
-    Work("work", "Work"),
+    Jarvis("jarvis", "JARVIS"),
 }
 
 object Routes {
     const val Jarvis = "jarvis"
+    const val Plan = "plan"
+    const val Growth = "growth"
+    const val AddTask = "add-task"
     const val Planner = "planner"
     const val Calendar = "calendar"
     const val Habits = "habits"
@@ -47,11 +48,12 @@ data class Destination(val route: String, val label: String, val group: String)
 val Destinations = listOf(
     Destination(RootTab.Today.route, "Today", "Home"),
     Destination(RootTab.Money.route, "Money", "Money"),
-    Destination(RootTab.Plan.route, "Plan", "Plan"),
-    Destination(RootTab.Growth.route, "Growth", "Growth"),
+    Destination(Routes.Plan, "Planning", "Plan"),
+    Destination(Routes.Growth, "Growth", "Growth"),
     Destination(Routes.Work, "Work & salary", "Work"),
     Destination(Routes.Jarvis, "JARVIS", "Home"),
     Destination(Routes.QuickExpense, "Add expense", "Money"),
+    Destination(Routes.AddTask, "Add task", "Plan"),
     Destination(Routes.Transactions, "Transactions", "Money"),
     Destination(Routes.Accounts, "Accounts", "Money"),
     Destination(Routes.Budgets, "Budgets", "Money"),

@@ -67,7 +67,7 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(balances, key = { it.account.id }) { b ->
                         ChromiumCard(Modifier.width(156.dp), onClick = { actions.openTransactions(b.account.id) }, padding = 14.dp, spacing = 6.dp) {
-                            Icon(accountIcon(b.account.type), null, tint = c.accent, modifier = Modifier.size(22.dp))
+                            IconBadge(accountIcon(b.account.type), size = 32.dp)
                             Caption(b.account.name, maxLines = 1)
                             FitText(state.money(b.balanceMinor), MaterialTheme.typography.titleMedium, if (b.balanceMinor < 0) c.danger else c.textPrimary)
                         }

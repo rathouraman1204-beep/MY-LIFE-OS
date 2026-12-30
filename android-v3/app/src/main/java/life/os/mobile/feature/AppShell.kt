@@ -1,4 +1,5 @@
 package life.os.mobile.feature
+import kotlinx.coroutines.launch
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -37,14 +38,6 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.collectLatest
 import life.os.mobile.MainActivity
 
-private fun tabIcon(tab: RootTab) = when (tab) {
-    RootTab.Today -> Icons.Rounded.WbSunny
-    RootTab.Money -> Icons.Rounded.AccountBalanceWallet
-    RootTab.Plan -> Icons.Rounded.EventNote
-    RootTab.Growth -> Icons.AutoMirrored.Rounded.TrendingUp
-    RootTab.Work -> Icons.Rounded.Work
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
@@ -59,11 +52,14 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     var txAccount by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val reduced = LocalChromiumMotion.current.reducedMotion
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     fun go(target: String) {
         val dest = resolveRoute(target) ?: return
         when {
             dest == Routes.QuickExpense -> quick = QuickAdd.Expense
+            dest == Routes.AddTask -> quick = QuickAdd.Task
             dest == RootTab.Today.route -> nav.popBackStack(RootTab.Today.route, inclusive = false)
             rootTabFor(dest) != null -> nav.navigate(dest) {
                 popUpTo(RootTab.Today.route) { inclusive = false }
@@ -77,6 +73,9 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     LaunchedEffect(pending) {
         if (pending != null) {
             MainActivity.pendingRoute = null
+            menuOpen = false
+            quick = null
+            scope.launch { drawer.snapTo(DrawerValue.Closed) }
             go(pending)
         }
     }
@@ -105,6 +104,17 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     }
 
     CompositionLocalProvider(LocalActions provides actions) {
+      ModalNavigationDrawer(
+        drawerContent = {
+            AppDrawer(state, drawer) { r ->
+                scope.launch { drawer.close() }
+                actions.go(r)
+            }
+        },
+        drawerState = drawer,
+        gesturesEnabled = tab != null || drawer.isOpen,
+        scrimColor = Color.Black.copy(alpha = 0.45f),
+      ) {
         Scaffold(
             containerColor = c.canvas,
             contentColor = c.textPrimary,
@@ -115,58 +125,22 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (tab == null) IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", { if (backDispatcher != null) backDispatcher.onBackPressed() else nav.popBackStack() }, c.textPrimary)
-                    else Spacer(Modifier.width(16.dp))
+                    else IconAction(Icons.Rounded.Menu, "Open menu", { scope.launch { drawer.open() } }, c.textPrimary)
                     Text(
                         if (tab == RootTab.Today) "AMAX" else tab?.label ?: titleForRoute(route),
-                        Modifier.weight(1f).padding(start = if (tab == null) 4.dp else 0.dp).semantics { heading() },
+                        Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
                         style = if (tab == RootTab.Today) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                         color = if (tab == RootTab.Today) c.accent else c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         letterSpacing = if (tab == RootTab.Today) 1.5.sp else 0.sp,
                     )
                     if (tab != null) {
-                        if (usableWidth() < 300) IconAction(Icons.Rounded.AutoAwesome, "JARVIS", { actions.go(Routes.Jarvis) }, c.accent)
-                        else Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open JARVIS") { actions.go(Routes.Jarvis) }, contentAlignment = Alignment.Center) {
-                            Row(
-                                Modifier.clip(CircleShape).background(c.accentSoft).padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp), tint = c.onAccentSoft)
-                                Text("JARVIS", color = c.onAccentSoft, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                            }
-                        }
                         IconAction(Icons.Rounded.Search, "Search", { actions.go(Routes.Search) })
                         IconAction(Icons.Rounded.Settings, "Settings", { actions.go(Routes.Settings) })
                     }
                 }
             },
             bottomBar = {
-                if (tab != null && !imeOpen) {
-                    Column {
-                        Hairline()
-                        NavigationBar(containerColor = c.surface, tonalElevation = 0.dp) {
-                            RootTab.entries.forEach { t ->
-                                NavigationBarItem(
-                                    selected = t == tab,
-                                    onClick = { if (t != tab) actions.go(t.route) },
-                                    icon = { Icon(tabIcon(t), null) },
-                                    label = { Text(t.label, maxLines = 1, softWrap = false) },
-                                    modifier = Modifier.testTag("tab-${t.route}"),
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = c.onAccentSoft, selectedTextColor = c.textPrimary, indicatorColor = c.accentSoft,
-                                        unselectedIconColor = c.textMuted, unselectedTextColor = c.textMuted,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            floatingActionButton = {
-                if (tab != null && tab != RootTab.Work) {
-                    FloatingActionButton({ menuOpen = true }, containerColor = c.accent, contentColor = c.accentForeground) {
-                        Icon(Icons.Rounded.Add, "Quick add")
-                    }
-                }
+                if (tab != null && !imeOpen) BottomNav(tab, { t -> if (t != tab) actions.go(t.route) }, { menuOpen = true })
             },
         ) { padding ->
             val fade = if (reduced) 0 else 180
@@ -180,8 +154,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             ) {
                 composable(RootTab.Today.route) { TodayScreen(state, viewModel) }
                 composable(RootTab.Money.route) { MoneyHubScreen(state, viewModel) }
-                composable(RootTab.Plan.route) { PlanHubScreen(state, viewModel) }
-                composable(RootTab.Growth.route) { GrowthHubScreen(state, viewModel) }
+                composable(Routes.Plan) { PlanHubScreen(state, viewModel) }
+                composable(Routes.Growth) { GrowthHubScreen(state, viewModel) }
                 composable(Routes.Work) { WorkScreen(state, viewModel) }
                 composable(Routes.Jarvis) { JarvisScreen(state, viewModel) }
                 composable(Routes.Planner) { PlannerScreen(state, viewModel, plannerDate) }
@@ -211,6 +185,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.Backups) { BackupsScreen(state, viewModel) }
             }
         }
+      }
+    androidx.activity.compose.BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
 
         if (menuOpen) AppSheet("Quick add", { menuOpen = false }) {
             fun pick(q: QuickAdd) { menuOpen = false; quick = q }

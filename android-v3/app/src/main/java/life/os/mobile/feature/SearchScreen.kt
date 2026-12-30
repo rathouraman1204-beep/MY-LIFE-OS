@@ -71,7 +71,7 @@ fun SearchScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 Column {
                     SectionHeader("Shortcuts")
                     Rows(listOf(Routes.QuickExpense, Routes.Calendar, Routes.Focus, Routes.Budgets, Routes.Backups)) { r ->
-                        ListRow(titleForRoute(r), onClick = { actions.go(r) }, chevron = true)
+                        ListRow(titleForRoute(r), icon = routeIcon(r), onClick = { actions.go(r) }, chevron = true)
                     }
                 }
             }

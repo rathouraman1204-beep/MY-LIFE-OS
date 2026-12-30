@@ -55,7 +55,7 @@ fun ListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     ChromiumCard(modifier, padding = 0.dp, spacing = 0.dp, content = content)
 
 @Composable
-fun ScreenList(bottomSpace: Dp = 96.dp, content: LazyListScope.() -> Unit) {
+fun ScreenList(bottomSpace: Dp = 24.dp, content: LazyListScope.() -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpace),
