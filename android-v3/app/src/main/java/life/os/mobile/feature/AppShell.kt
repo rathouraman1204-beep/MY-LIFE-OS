@@ -97,6 +97,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     val imeOpen = WindowInsets.isImeVisible || WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val floating = tab != null && !imeOpen
     val backdrop = rememberBackdrop()
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(state.prefs?.theme) { state.prefs?.theme?.let { life.os.mobile.protection.AppLimits.rememberTheme(appContext, it) } }
     // Remembered so a tab keeps its end padding while it fades out.
     var barHeight by remember { mutableStateOf(0.dp) }
     val timer = state.timer

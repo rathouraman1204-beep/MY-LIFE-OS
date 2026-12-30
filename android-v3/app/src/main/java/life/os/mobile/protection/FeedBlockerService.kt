@@ -231,14 +231,11 @@ open class FeedBlockerService : AccessibilityService() {
             if (used == null) return@launch stopLimitWatch()
             val left = limit.limitMs - used
             if (left > 0) watchLimit(pkg, minOf(left + 500, 60_000, AppLimits.nextReset(now) - now + 500))
-            else {
-                val theme = runCatching { Widgets.database(applicationContext).preferences().get()?.theme }.getOrNull() ?: "system"
-                if (currentPackage() == pkg) blockLimit(limit, used, now, theme)
-            }
+            else if (currentPackage() == pkg) blockLimit(limit, used, now)
         }
     }
 
-    private fun blockLimit(limit: AppLimit, used: Long, now: Long, theme: String) {
+    private fun blockLimit(limit: AppLimit, used: Long, now: Long) {
         stopLimitWatch()
         if (!performGlobalAction(GLOBAL_ACTION_HOME)) return fail("Android couldn't leave ${AppLimits.label(this, limit.pkg)}.")
         Protection.countBlock(this)
@@ -248,7 +245,7 @@ open class FeedBlockerService : AccessibilityService() {
                 "Resets" to "Midnight (${ProtectionNotices.time(this, AppLimits.nextReset(now))})"),
             "Manage limits", "Pause this limit for 15 minutes")
         val open = { runCatching { startActivity(Widgets.openIntent(this, Routes.Limits)) }; Unit }
-        val shown = showPanel(theme, info, open) { AppLimits.pause(this, limit.pkg, System.currentTimeMillis() + Protection.PAUSE_MS) }
+        val shown = showPanel(AppLimits.theme(this), info, open) { AppLimits.pause(this, limit.pkg, System.currentTimeMillis() + Protection.PAUSE_MS) }
         if (!shown) open()
     }
 

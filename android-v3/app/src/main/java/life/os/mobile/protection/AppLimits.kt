@@ -58,6 +58,9 @@ object AppLimits {
         save(c, list.filter { it.pkg != pkg } + AppLimit(pkg, minutes, old?.pausedUntil ?: 0))
     }
 
+    fun theme(c: Context): String = prefs(c).getString("theme", "system")!!
+    fun rememberTheme(c: Context, theme: String) { if (theme != theme(c)) prefs(c).edit().putString("theme", theme).apply() }
+
     fun remove(c: Context, pkg: String) = save(c, all(c).filter { it.pkg != pkg })
     fun pause(c: Context, pkg: String, until: Long) = save(c, all(c).map { if (it.pkg == pkg) it.copy(pausedUntil = until) else it })
 
