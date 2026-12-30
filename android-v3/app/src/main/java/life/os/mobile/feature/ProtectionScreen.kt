@@ -92,7 +92,7 @@ fun ProtectionScreen() {
                     ProtectionStatus.Problem -> "${link.issue.orEmpty()} Blocking is stopped until you retry."
                     ProtectionStatus.Paused -> "Nothing is blocked until ${ProtectionNotices.time(context, config.pausedUntil)}."
                     ProtectionStatus.Waiting -> "The service is ready. $names will be blocked while a focus timer runs."
-                    ProtectionStatus.Active -> "Blocking $names. Blocked ${Labels.count(config.blockedToday, "time")} today."
+                    ProtectionStatus.Active -> "Watching for $names. ${if (config.blockedToday == 0) "Nothing blocked yet today." else "Blocked ${Labels.count(config.blockedToday, "time")} today."}"
                 })
                 when (status) {
                     ProtectionStatus.NeedsAccess -> PrimaryButton("Set up access") { explain = true }

@@ -74,17 +74,16 @@ open class FeedBlockerService : AccessibilityService() {
         if (status == ProtectionStatus.Active) queue() else cancelScan()
     }
 
+    protected open fun currentInfo(): AccessibilityServiceInfo? = serviceInfo
+    protected open fun applyInfo(info: AccessibilityServiceInfo) { serviceInfo = info }
+
     private fun subscribe(): Boolean = runCatching {
-        val info = serviceInfo ?: AccessibilityServiceInfo().apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
-                AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_SCROLLED
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            notificationTimeout = 100
-        }
+        // Android returns nothing here when the service isn't bound.
+        val info = currentInfo() ?: return false
         // An empty filter would mean every app, so fall back to AMAX itself.
         info.packageNames = config.feeds.map { it.pkg }.ifEmpty { listOf(packageName) }.toTypedArray()
         info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        serviceInfo = info
+        applyInfo(info)
     }.isSuccess
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
