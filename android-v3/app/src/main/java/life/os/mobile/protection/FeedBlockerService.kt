@@ -40,6 +40,7 @@ open class FeedBlockerService : AccessibilityService() {
     private var otherWindow = -1
     private var otherQueued = false
     private var retried = false
+    private var wasEnforcing = false
     private val otherScan = Runnable { checkOther() }
     private val refresh = Runnable { refresh() }
 
@@ -78,7 +79,9 @@ open class FeedBlockerService : AccessibilityService() {
         )
         waits.minOrNull()?.let { main.postDelayed(refresh, it + 250) }
         if (status == ProtectionStatus.Active) queue() else cancelScan()
-        if (other != null) queueOther()
+        val enforcing = Protection.enforcing(config, Protection.link.value, now)
+        if (other != null && enforcing && !wasEnforcing) queueOther()
+        wasEnforcing = enforcing
     }
 
     protected open fun currentInfo(): AccessibilityServiceInfo? = serviceInfo
@@ -192,12 +195,11 @@ open class FeedBlockerService : AccessibilityService() {
         otherQueued = false
         val pkg = other ?: return
         if (scope == null || pkg !in watched() || !usable()) return
-        nextScan = SystemClock.uptimeMillis() + 320
         val now = System.currentTimeMillis()
         if (config.pausedUntil in 1..now) Protection.resume(this)
         else if (Protection.link.value.focusing && Protection.focusLeft(timer, now) == 0L) refresh()
         try {
-            if (pkg == SnapDetector.PKG) checkSnap()
+            if (pkg == SnapDetector.PKG) { nextScan = SystemClock.uptimeMillis() + 320; checkSnap() }
         } catch (e: RuntimeException) {
             // The window went away mid-scan.
         }
