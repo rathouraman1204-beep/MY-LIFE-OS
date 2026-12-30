@@ -184,3 +184,26 @@ fun rememberTextSaver(mime: String, produce: suspend () -> String): (String) -> 
     }
     return { name -> runCatching { launcher.launch(name) }.onFailure { actions.notify("No file picker is available.") } }
 }
+
+/** Monday-first month grid. */
+@Composable
+fun MonthGrid(month: String, cell: @Composable (date: String, day: Int) -> Unit) {
+    val ym = java.time.YearMonth.parse(month)
+    val offset = ym.atDay(1).dayOfWeek.value - 1
+    val cells = List(offset) { 0 } + (1..ym.lengthOfMonth()).toList()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row {
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                Text(it, Modifier.weight(1f).clearAndSetSemantics {}, color = LocalChromium.current.textMuted, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            }
+        }
+        cells.chunked(7).forEach { week ->
+            Row {
+                (0 until 7).forEach { i ->
+                    val d = week.getOrElse(i) { 0 }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (d > 0) cell(ym.atDay(d).toString(), d) }
+                }
+            }
+        }
+    }
+}

@@ -356,14 +356,45 @@ class LifeOsViewModel @Inject constructor(
     fun saveLearningNode(node: life.os.mobile.core.database.LearningNodeEntity) = viewModelScope.launch { repository.saveLearningNode(node) }
     fun deleteLearningNode(id: String) = viewModelScope.launch { repository.deleteLearningNode(id) }
 
-    fun markWork(status: String, date: String = state.value.today) = viewModelScope.launch { repository.markWorkDay(date, status) }
-
-    fun saveWorkDay(date: String, status: String, units: String, start: String, end: String, breakMinutes: String, notes: String) = viewModelScope.launch {
-        if (date.isBlank() || status.isBlank()) return@launch
-        repository.saveWorkDay(date, status, units.toDoubleOrNull() ?: 1.0, start, end, breakMinutes.toIntOrNull() ?: 0, notes)
+    /** One-tap attendance that keeps any times and notes already on that day. */
+    fun markWork(status: String, date: String = state.value.today) = write {
+        val existing = state.value.workDays.find { it.id == date }
+        val mapped = if (status == "half") "worked" else status
+        val keepTimes = mapped == "worked"
+        repository.saveWorkDay(
+            date, mapped, if (status == "half") 0.5 else 1.0,
+            existing?.startTime.takeIf { keepTimes }, existing?.endTime.takeIf { keepTimes },
+            if (keepTimes) existing?.breakMinutes ?: 0 else 0, existing?.notes.orEmpty(),
+        )
+        notify("${life.os.mobile.core.common.Labels.relative(date, state.value.today)}: ${life.os.mobile.core.common.Labels.of(status)}") {
+            write {
+                if (existing == null) repository.deleteWorkDay(date)
+                else repository.saveWorkDay(date, existing.status, existing.units, existing.startTime, existing.endTime, existing.breakMinutes, existing.notes)
+            }
+        }
     }
 
-    fun deleteWorkDay(date: String) = viewModelScope.launch { repository.deleteWorkDay(date) }
+    fun saveWorkDay(date: String, status: String, units: Double, start: String, end: String, breakMinutes: Int, notes: String) = write("Attendance saved") {
+        repository.saveWorkDay(date, status, units, start, end, breakMinutes, notes)
+    }
+
+    fun deleteWorkDay(date: String) = write("Attendance cleared") { repository.deleteWorkDay(date) }
+
+    fun savePay(rule: life.os.mobile.core.common.PayRule, annualLeave: Double?) = write("Pay settings saved") {
+        val old = state.value.workSettings?.payRuleJson
+        // Keep fields V2 stored alongside the rule, such as currency.
+        val json = runCatching { org.json.JSONObject(old ?: "{}") }.getOrDefault(org.json.JSONObject())
+        val fresh = org.json.JSONObject(life.os.mobile.core.common.WorkPay.encode(rule))
+        fresh.keys().forEach { json.put(it, fresh.get(it)) }
+        if (!json.has("currency")) json.put("currency", state.value.prefs?.currency ?: "INR")
+        repository.saveWorkSettings(WorkSettingsEntity(payRuleJson = json.toString(), annualPaidLeaveDays = annualLeave, updatedAt = LifeOsTime.nowIso()))
+    }
+
+    fun recordMonthSalary(month: String, amountMinor: Long, received: Boolean, expectedMinor: Long, accountId: String) =
+        write(if (received) "Salary marked received" else "Expected salary saved") {
+            val day = life.os.mobile.core.common.WorkPay.parse(state.value.workSettings?.payRuleJson)?.paymentDay ?: 1
+            repository.recordSalary(amountMinor, "$month-01", received, expectedMinor, accountId, day)
+        }
     fun saveWorkSettings(payRuleJson: String) = viewModelScope.launch {
         repository.saveWorkSettings(WorkSettingsEntity(payRuleJson = payRuleJson, annualPaidLeaveDays = state.value.workSettings?.annualPaidLeaveDays, updatedAt = LifeOsTime.nowIso()))
     }
