@@ -7,4 +7,4 @@
     android:description="@string/feed_service_description"
     android:isAccessibilityTool="false"
     android:notificationTimeout="100"
-    android:packageNames="com.instagram.android,com.google.android.youtube" />
+    android:packageNames="com.instagram.android,com.google.android.youtube,com.snapchat.android" />

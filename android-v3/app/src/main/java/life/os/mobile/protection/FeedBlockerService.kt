@@ -36,6 +36,11 @@ open class FeedBlockerService : AccessibilityService() {
     private var lastAlert = 0L
     private var issue: String? = null
     private val scan = Runnable { check() }
+    private var other: String? = null
+    private var otherWindow = -1
+    private var otherQueued = false
+    private var retried = false
+    private val otherScan = Runnable { checkOther() }
     private val refresh = Runnable { refresh() }
 
     public override fun onServiceConnected() {
@@ -69,9 +74,11 @@ open class FeedBlockerService : AccessibilityService() {
         val waits = listOfNotNull(
             (config.pausedUntil - now).takeIf { it > 0 },
             left.takeIf { config.focusOnly && it in 1 until Long.MAX_VALUE },
+            (SnapDiagnostics.checkUntil - now).takeIf { it > 0 },
         )
         waits.minOrNull()?.let { main.postDelayed(refresh, it + 250) }
         if (status == ProtectionStatus.Active) queue() else cancelScan()
+        if (other != null) queueOther()
     }
 
     protected open fun currentInfo(): AccessibilityServiceInfo? = serviceInfo
@@ -81,13 +88,20 @@ open class FeedBlockerService : AccessibilityService() {
         // Android returns nothing here when the service isn't bound.
         val info = currentInfo() ?: return false
         // An empty filter would mean every app, so fall back to AMAX itself.
-        info.packageNames = config.feeds.map { it.pkg }.ifEmpty { listOf(packageName) }.toTypedArray()
+        info.packageNames = (config.feeds.map { it.pkg } + watched()).distinct().ifEmpty { listOf(packageName) }.toTypedArray()
         info.flags = info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         applyInfo(info)
     }.isSuccess
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (scope == null) return
+        val pkg = event.packageName?.toString()
+        if (pkg != null && pkg in watched()) {
+            other = pkg
+            otherWindow = event.windowId
+            retried = false
+            queueOther()
+        }
         val feed = FeedRules.feed(event.packageName)?.takeIf { it in config.feeds } ?: return
         val now = System.currentTimeMillis()
         // Handler delays pause in deep sleep, so recheck deadlines on the next event.
@@ -148,12 +162,94 @@ open class FeedBlockerService : AccessibilityService() {
         ProtectionNotices.sync(this, config, status())
     }
 
-    override fun onInterrupt() = cancelScan()
+    private fun watched(): Set<String> = buildSet {
+        if (config.snap.isNotEmpty() || SnapDiagnostics.checking()) add(SnapDetector.PKG)
+    }
+
+    private fun queueOther(delay: Long = 0) {
+        if (otherQueued) return
+        otherQueued = true
+        main.postDelayed(otherScan, maxOf(80, delay, nextScan - SystemClock.uptimeMillis()))
+    }
+
+    private fun retryOther() {
+        if (retried) return
+        retried = true
+        queueOther(450)
+    }
+
+    private fun usable() = getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    private inline fun <T> withRoot(pkg: String, block: (AccessibilityNodeInfo) -> T): T? {
+        val root = activeRoot() ?: return null
+        try {
+            if (root.packageName?.toString() != pkg || (otherWindow >= 0 && root.windowId != otherWindow)) return null
+            return block(root)
+        } finally { release(root) }
+    }
+
+    private fun checkOther() {
+        otherQueued = false
+        val pkg = other ?: return
+        if (scope == null || pkg !in watched() || !usable()) return
+        nextScan = SystemClock.uptimeMillis() + 320
+        val now = System.currentTimeMillis()
+        if (config.pausedUntil in 1..now) Protection.resume(this)
+        else if (Protection.link.value.focusing && Protection.focusLeft(timer, now) == 0L) refresh()
+        try {
+            if (pkg == SnapDetector.PKG) checkSnap()
+        } catch (e: RuntimeException) {
+            // The window went away mid-scan.
+        }
+    }
+
+    private fun checkSnap() {
+        val checking = SnapDiagnostics.checking()
+        val state = if (Protection.enforcing(config, Protection.link.value, System.currentTimeMillis())) ProtectionStatus.Active else status()
+        if (!checking && SnapRule.All in config.snap && state == ProtectionStatus.Active) {
+            withRoot(SnapDetector.PKG) { true } ?: return retryOther()
+            val ok = leave(GLOBAL_ACTION_HOME, "Snapchat", "All of Snapchat is blocked in AMAX.")
+            SnapDiagnostics.record(this, SnapScan(SnapSection.Unknown, "App opened"), if (ok) "All of Snapchat is blocked." else "Android couldn't leave Snapchat.", ok)
+            return
+        }
+        val found = withRoot(SnapDetector.PKG) { SnapDetector.scan(it) } ?: return retryOther()
+        val (rule, reason) = SnapDiagnostics.reason(found, config.snap, state, checking)
+        if (rule == null) {
+            SnapDiagnostics.record(this, found, reason, false)
+            if (found.section == SnapSection.Unknown) retryOther()
+            return
+        }
+        // Tabs share one window, so confirm the section is still showing.
+        if (withRoot(SnapDetector.PKG) { SnapDetector.scan(it).section } != found.section) return
+        val ok = leave(GLOBAL_ACTION_BACK, "Snapchat ${rule.label}", "AMAX took you back. Chat and camera are still available.")
+        SnapDiagnostics.record(this, found, if (ok) reason else "Android couldn't leave this screen.", ok)
+    }
+
+    private fun leave(action: Int, label: String, text: String): Boolean {
+        nextScan = SystemClock.uptimeMillis() + 1500
+        if (!performGlobalAction(action)) { fail("Android couldn't leave $label. Try opening the app in full screen."); return false }
+        Protection.countBlock(this)
+        val now = SystemClock.uptimeMillis()
+        if (lastAlert == 0L || now - lastAlert > 10_000) {
+            lastAlert = now
+            ProtectionNotices.blocked(this, label, text, config)
+        }
+        return true
+    }
+
+    override fun onInterrupt() {
+        cancelScan()
+        main.removeCallbacks(otherScan)
+        otherQueued = false
+    }
 
     private fun detach() {
         main.removeCallbacksAndMessages(null)
         queued = false
         pending = null
+        other = null
+        otherQueued = false
+        SnapDiagnostics.checkUntil = 0
         if (scope == null) return
         scope?.cancel()
         scope = null
@@ -167,7 +263,7 @@ open class FeedBlockerService : AccessibilityService() {
         val was = scope != null
         detach()
         // Turning the service off in Settings is deliberate. Only warn when access remains.
-        if (was && config.feeds.isNotEmpty() && Protection.hasAccess(this)) ProtectionNotices.disconnected(this)
+        if (was && config.anyFeedRule && Protection.hasAccess(this)) ProtectionNotices.disconnected(this)
         return super.onUnbind(intent)
     }
 

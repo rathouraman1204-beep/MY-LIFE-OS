@@ -87,10 +87,11 @@ fun ProtectionScreen() {
                 val names = ProtectionNotices.feedNames(config)
                 Body(when (status) {
                     ProtectionStatus.Off -> "Nothing is being blocked. Choose a feed below to begin."
-                    ProtectionStatus.NeedsAccess -> "Nothing is being blocked yet. Turn on AMAX feed protection in Android's Accessibility settings."
-                    ProtectionStatus.Disconnected -> "Nothing is being blocked. Access is on, but Android hasn't connected the service. Turn AMAX feed protection off and on again in Accessibility settings."
+                    ProtectionStatus.NeedsAccess -> "Nothing is being blocked yet. Turn on AMAX protection in Android's Accessibility settings."
+                    ProtectionStatus.Disconnected -> "Nothing is being blocked. Access is on, but Android hasn't connected the service. Turn AMAX protection off and on again in Accessibility settings."
                     ProtectionStatus.Problem -> "${link.issue.orEmpty()} Blocking is stopped until you retry."
                     ProtectionStatus.Paused -> "Nothing is blocked until ${ProtectionNotices.time(context, config.pausedUntil)}."
+                    ProtectionStatus.Unverified -> "AMAX is watching Snapchat but hasn't recognized the selected sections on this phone yet."
                     ProtectionStatus.Waiting -> "The service is ready. $names will be blocked while a focus timer runs."
                     ProtectionStatus.Active -> "Watching for $names. ${if (config.blockedToday == 0) "Nothing blocked yet today." else "Blocked ${Labels.count(config.blockedToday, "time")} today."}"
                 })
@@ -101,11 +102,12 @@ fun ProtectionScreen() {
                     ProtectionStatus.Paused -> PrimaryButton("Resume now") { Protection.resume(context) }
                     ProtectionStatus.Waiting -> PrimaryButton("Go to focus timer") { actions.go(Routes.Focus) }
                     ProtectionStatus.Active -> ChromiumButton("Pause for 15 minutes", { Protection.pause(context) }, Modifier.fillMaxWidth(), filled = false)
+                    ProtectionStatus.Unverified -> PrimaryButton("Check Snapchat layout") { actions.go(Routes.SnapCheck) }
                     ProtectionStatus.Off -> Unit
                 }
             }
         }
-        if (config.feeds.isNotEmpty() && (!notify || muted)) item {
+        if (config.anyFeedRule && (!notify || muted)) item {
             Banner(if (notify) "Some protection notifications are turned off in Android." else "Notifications are off, so AMAX can't tell you when it blocks a feed.",
                 "warn", Icons.Rounded.NotificationsOff, "Allow") { allowNotices() }
         }
@@ -122,6 +124,7 @@ fun ProtectionScreen() {
                 }
             }
         }
+        item { Section("Snapchat") { SnapchatRules(ProtectionView(config, access, link, status, revision + tick)) { explain = true } } }
         item {
             Section("When to block") {
                 Segmented(listOf(false, true), config.focusOnly, { if (it) "During focus" else "Always" }) { v -> Protection.update(context) { it.copy(focusOnly = v) } }
@@ -159,8 +162,8 @@ fun ProtectionScreen() {
         item {
             Section("Limits") {
                 ChromiumCard {
-                    Body("AMAX recognizes Reels and Shorts by their layout in the Instagram and YouTube apps. An app update, split screen, or a browser can stop it from working, so blocking isn't guaranteed.")
-                    Body("Only the layout of those two apps is checked. Screen text isn't read or saved, and AMAX keeps just today's total.")
+                    Body("AMAX recognizes feeds by their layout in the Instagram, YouTube, and Snapchat apps. An app update, split screen, or a browser can stop it from working, so blocking isn't guaranteed.")
+                    Body("AMAX checks layout and, in Snapchat, the labels of selected tabs. Messages aren't read, and AMAX keeps just today's total and the latest Snapchat result.")
                 }
             }
         }
@@ -171,9 +174,6 @@ fun ProtectionScreen() {
                     Body("V3 doesn't filter websites. The planned design is a local VPN that you turn on yourself and that checks only site names (DNS) on this phone.")
                     Body("Android runs one VPN at a time, so that filter would conflict with other VPNs. Browsers with their own secure DNS, Android's Private DNS, and direct IP addresses could get around it.")
                     Body("AMAX won't take screenshots, keep browsing history, or decrypt traffic.")
-                    Hairline()
-                    CardHeader("Snapchat and other apps", icon = Icons.Rounded.Block, tint = c.textMuted) { ChromiumStatusIndicator("Unavailable", "muted") }
-                    Body("Blocking whole apps or Snapchat sections isn't included in V3.")
                 }
             }
         }
@@ -183,10 +183,10 @@ fun ProtectionScreen() {
         PrimaryButton("Continue to settings") { explain = false; openAccess() }
         ChromiumButton("Not now", { explain = false }, Modifier.fillMaxWidth(), filled = false)
     }) {
-        Body("Android gives accessibility services broad access to the screen. AMAX uses it only in Instagram and YouTube, to spot the Reels or Shorts viewer and go back.")
-        Body("It checks layout names and sizes. It doesn't read your messages, take screenshots, or send anything off this phone.")
+        Body("Android gives accessibility services broad access to the screen. AMAX uses it only for the apps covered by your rules, to spot blocked screens and leave them.")
+        Body("It checks layout names, sizes, and selected Snapchat tabs. It doesn't read your messages, take screenshots, or send anything off this phone.")
         Title("How to turn it on")
-        Body("In Accessibility, open Downloaded apps or Installed apps, choose AMAX feed protection, and turn it on. You can turn it off there at any time.")
+        Body("In Accessibility, open Downloaded apps or Installed apps, choose AMAX protection, and turn it on. You can turn it off there at any time.")
         if (Build.VERSION.SDK_INT >= 33) {
             Body("If Android says the setting is restricted, open App info, tap the three-dot menu, and choose Allow restricted settings.")
             LinkButton("Open App info", { open(appInfo) })

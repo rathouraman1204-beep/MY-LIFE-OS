@@ -55,7 +55,13 @@ data class ProtectionConfig(
     val alertOnBlock: Boolean = true,
     val showStatus: Boolean = true,
     val blockedToday: Int = 0,
-)
+    val snap: Set<SnapRule> = emptySet(),
+    val snapVerified: Set<SnapRule> = emptySet(),
+) {
+    val anyFeedRule get() = feeds.isNotEmpty() || snap.isNotEmpty()
+    /** Unverified Snapchat sections are watched but don't count as working protection. */
+    val enforceable get() = feeds.isNotEmpty() || SnapRule.All in snap || snap.any { it in snapVerified }
+}
 
 /** What the running service reports. Only lives in memory, so it can't outlast the service. */
 data class ServiceLink(val connected: Boolean = false, val focusing: Boolean = false, val issue: String? = null)
@@ -67,6 +73,7 @@ enum class ProtectionStatus(val title: String, val tone: String) {
     Problem("Needs attention", "bad"),
     Paused("Paused", "warn"),
     Waiting("Waiting for focus", "info"),
+    Unverified("Not verified", "warn"),
     Active("Active", "ok"),
 }
 
@@ -81,13 +88,18 @@ object Protection {
 
     internal var onChanged: (() -> Unit)? = null
 
+    /** Whether rules should be enforced now. Unverified sections can still be tried. */
+    fun enforcing(config: ProtectionConfig, link: ServiceLink, now: Long) =
+        status(config, true, link, now).let { it == ProtectionStatus.Active || it == ProtectionStatus.Unverified }
+
     fun status(config: ProtectionConfig, access: Boolean, link: ServiceLink, now: Long): ProtectionStatus = when {
-        config.feeds.isEmpty() -> ProtectionStatus.Off
+        !config.anyFeedRule -> ProtectionStatus.Off
         !access -> ProtectionStatus.NeedsAccess
         !link.connected -> ProtectionStatus.Disconnected
         link.issue != null -> ProtectionStatus.Problem
         config.pausedUntil > now -> ProtectionStatus.Paused
         config.focusOnly && !link.focusing -> ProtectionStatus.Waiting
+        !config.enforceable -> ProtectionStatus.Unverified
         else -> ProtectionStatus.Active
     }
 
@@ -115,6 +127,8 @@ object Protection {
             pausedUntil = p.getLong("paused_until", 0),
             alertOnBlock = p.getBoolean("alert", true),
             showStatus = p.getBoolean("status", true),
+            snap = SnapRule.entries.filter { p.getBoolean(it.key, false) }.toSet(),
+            snapVerified = if (SnapRule.sections.any { p.getBoolean(it.key, false) }) SnapDiagnostics.verified(context) else emptySet(),
             blockedToday = if (p.getString("day", "") == LocalDate.now().toString()) p.getInt("count", 0) else 0,
         )
     }
@@ -123,8 +137,9 @@ object Protection {
         val next = change(load(context))
         prefs(context).edit().apply {
             Feed.entries.forEach { putBoolean(it.key, it in next.feeds) }
+            SnapRule.entries.forEach { putBoolean(it.key, it in next.snap) }
             putBoolean("focus_only", next.focusOnly)
-            putLong("paused_until", if (next.feeds.isEmpty()) 0 else next.pausedUntil)
+            putLong("paused_until", if (!next.anyFeedRule) 0 else next.pausedUntil)
             putBoolean("alert", next.alertOnBlock)
             putBoolean("status", next.showStatus)
         }.apply()
@@ -142,5 +157,6 @@ object Protection {
     }
 
     internal fun report(link: ServiceLink) { _link.value = link }
+    internal fun touch() { _revision.value++ }
     fun changed() { _revision.value++; onChanged?.invoke() }
 }

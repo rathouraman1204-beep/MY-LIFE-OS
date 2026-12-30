@@ -61,7 +61,14 @@ object ProtectionNotices {
         if (allowed(context, channel)) runCatching { manager(context).notify(id, n) }
     }
 
-    fun feedNames(config: ProtectionConfig) = Feed.entries.filter { it in config.feeds }.joinToString(" and ") { it.label }
+    fun feedNames(config: ProtectionConfig): String {
+        val snap = when {
+            SnapRule.All in config.snap -> listOf("Snapchat")
+            else -> SnapRule.sections.filter { it in config.snap && it in config.snapVerified }.map { "Snapchat ${it.label}" }
+        }
+        val all = Feed.entries.filter { it in config.feeds }.map { it.label } + snap
+        return if (all.size < 3) all.joinToString(" and ") else all.dropLast(1).joinToString(", ") + ", and " + all.last()
+    }
     fun time(context: Context, at: Long): String = DateFormat.getTimeFormat(context).format(Date(at))
 
     /** Shows an ongoing notice only while the service is connected and has something to report. */
@@ -80,9 +87,11 @@ object ProtectionNotices {
         else post(context, STATUS_ID, STATUS_CHANNEL, b.setOngoing(true).setCategory(NotificationCompat.CATEGORY_STATUS).setShowWhen(false).build())
     }
 
-    fun blocked(context: Context, feed: Feed, config: ProtectionConfig) {
+    fun blocked(context: Context, feed: Feed, config: ProtectionConfig) = blocked(context, feed.label, "AMAX took you back. The rest of the app is still available.", config)
+
+    fun blocked(context: Context, label: String, text: String, config: ProtectionConfig) {
         if (!config.alertOnBlock) return
-        post(context, BLOCK_ID, BLOCK_CHANNEL, builder(context, BLOCK_CHANNEL, "${feed.label} blocked", "AMAX took you back. The rest of the app is still available.")
+        post(context, BLOCK_ID, BLOCK_CHANNEL, builder(context, BLOCK_CHANNEL, "$label blocked", text)
             .setCategory(NotificationCompat.CATEGORY_STATUS).setAutoCancel(true).setTimeoutAfter(60_000)
             .addAction(action(context, "Pause 15 min", PAUSE)).build())
     }
