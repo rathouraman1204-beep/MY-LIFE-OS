@@ -64,7 +64,7 @@ fun WorkScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     var txOpen by rememberSaveable { mutableStateOf<String?>(null) }
     val byDate = state.workDays.associateBy { it.id }
     val monthDays = state.workDays.filter { it.id.startsWith(month) }
-    val estimate = monthDays.sumOf { WorkPay.estimate(it, rule) ?: 0L }
+    val estimate = WorkPay.monthEstimate(monthDays, rule)
     val expected = if (rule?.basis == "monthly") rule.rateMinor else estimate
     val salary = SalaryLedger.managedRowForMonth(state.transactions, month)
     val history = state.transactions.filter { it.type == "income" && it.incomeSource == "salary" }
@@ -119,7 +119,7 @@ fun WorkScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                     Hairline()
                     StatRow("Worked" to days(sum("worked")), "Paid leave" to days(sum("paid_leave")), "Unpaid" to days(sum("unpaid_leave") + sum("leave")), "Off" to days(sum("day_off")))
                     val minutes = monthDays.sumOf { WorkPay.workedMinutes(it) ?: 0 }
-                    Caption(if (minutes > 0) "${Labels.duration(minutes)} logged. Tap a day to edit it." else "Tap a day to mark it.")
+                    Caption((if (minutes > 0) "${Labels.duration(minutes)} logged. " else "") + (if (rule != null) "Days off are paid. " else "") + "Tap a day to mark it.")
                 }
             }
         }

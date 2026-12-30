@@ -42,14 +42,23 @@ object WorkPay {
         return if (duration > day.breakMinutes) duration - day.breakMinutes else null
     }
 
-    fun unpaid(status: String): Boolean =
-        status == "leave" || status == "day_off" || status == "unpaid_leave"
+    /** Only unpaid leave costs pay. A day off earns a normal day's pay. */
+    fun unpaid(status: String): Boolean = status == "leave" || status == "unpaid_leave"
+
+    /** Pay for one month's marked days. On a monthly salary, days off never push the total past the salary. */
+    fun monthEstimate(days: List<WorkDayEntity>, fallback: PayRule?): Long {
+        val (off, other) = days.partition { it.status == "day_off" }
+        val base = other.sumOf { estimate(it, fallback) ?: 0L }
+        val offPay = off.sumOf { estimate(it, fallback) ?: 0L }
+        if (fallback?.basis != "monthly") return base + offPay
+        return base + offPay.coerceAtMost((fallback.rateMinor - base).coerceAtLeast(0))
+    }
 
     fun estimate(day: WorkDayEntity, fallback: PayRule?): Long? {
         if (unpaid(day.status)) return 0
         val rule = parse(day.payRuleJson) ?: fallback ?: return null
         if (rule.basis == "hourly") {
-            val minutes = if (day.status == "paid_leave") {
+            val minutes = if (day.status == "paid_leave" || day.status == "day_off") {
                 rule.paidLeaveMinutes * day.units
             } else {
                 workedMinutes(day)?.toDouble() ?: if (day.units > 0) rule.paidLeaveMinutes * day.units else null
