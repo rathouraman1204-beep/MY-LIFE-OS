@@ -50,8 +50,12 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 HeroStats("Income in ${Labels.monthName(state.month)}" to state.money(flow.incomeMinor), "Spent in ${Labels.monthName(state.month)}" to state.money(flow.expenseMinor))
                 if (flow.expectedIncomeMinor > 0) Text("${state.money(flow.expectedIncomeMinor)} more income expected", color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroButton("Expense", Icons.Outlined.Add, Modifier.weight(1.1f)) { actions.add(QuickAdd.Expense) }
+                    HeroButton("Expense", Icons.Outlined.Add, Modifier.weight(1f)) { actions.add(QuickAdd.Expense) }
                     HeroButton("Income", Icons.Outlined.SouthWest, Modifier.weight(1f), primary = false) { actions.add(QuickAdd.Income) }
+                    FilledIconButton({ actions.add(QuickAdd.Transfer) }, Modifier.size(48.dp), shape = RoundedCornerShape(14.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(Color.White.copy(alpha = 0.14f).compositeOver(c.hero), c.onHero)) {
+                        Icon(Icons.Outlined.SwapHoriz, "Transfer")
+                    }
                 }
             }
         }
@@ -65,13 +69,6 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                             Icon(accountIcon(b.account.type), null, tint = c.accent, modifier = Modifier.size(22.dp))
                             Caption(b.account.name, maxLines = 1)
                             FitText(state.money(b.balanceMinor), MaterialTheme.typography.titleMedium, if (b.balanceMinor < 0) c.danger else c.textPrimary)
-                        }
-                    }
-                    item {
-                        ChromiumCard(Modifier.width(120.dp), onClick = { actions.add(QuickAdd.Transfer) }, padding = 14.dp, spacing = 6.dp) {
-                            Icon(Icons.Outlined.SwapHoriz, null, tint = c.info, modifier = Modifier.size(22.dp))
-                            Caption("Move money", maxLines = 1)
-                            Amount("Transfer", color = c.info)
                         }
                     }
                 }

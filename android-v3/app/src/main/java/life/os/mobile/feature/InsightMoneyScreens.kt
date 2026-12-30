@@ -141,17 +141,17 @@ fun SimulatorScreen(state: LifeOsUiState) {
     ScreenList(24.dp) {
         item {
             HeroCard {
-                HeroHeader("Balance in $months months", state.money(start + sim * months))
-                HeroStats("Left each month" to state.money(sim), "Without changes" to state.money(start + base * months))
+                HeroHeader("Balance in $months months", state.approx(start + sim * months))
+                HeroStats("Left each month" to state.approx(sim), "Without changes" to state.approx(start + base * months))
             }
         }
         item { Segmented(listOf(6, 12, 24, 36), months, { "${it}m" }) { months = it } }
         item {
             Section("Adjust", "Reset", { incomePct = 0; needsPct = 0; wantsPct = 0; extra = 0 }) {
                 ChromiumCard {
-                    SliderField("Income", "${pct(incomePct)} · ${state.money(income + income * incomePct / 100)}", incomePct.toFloat(), -50f..100f) { incomePct = (it / 5).roundToInt() * 5 }
-                    SliderField("Needs", "${pct(needsPct)} · ${state.money(flow.essentialMinor * (100 + needsPct) / 100)}", needsPct.toFloat(), -50f..50f) { needsPct = (it / 5).roundToInt() * 5 }
-                    SliderField("Wants", "${pct(wantsPct)} · ${state.money(flow.discretionaryMinor * (100 + wantsPct) / 100)}", wantsPct.toFloat(), -100f..100f) { wantsPct = (it / 5).roundToInt() * 5 }
+                    SliderField("Income", "${pct(incomePct)} · ${state.approx(income + income * incomePct / 100)}", incomePct.toFloat(), -50f..100f) { incomePct = (it / 5).roundToInt() * 5 }
+                    SliderField("Needs", "${pct(needsPct)} · ${state.approx(flow.essentialMinor * (100 + needsPct) / 100)}", needsPct.toFloat(), -50f..50f) { needsPct = (it / 5).roundToInt() * 5 }
+                    SliderField("Wants", "${pct(wantsPct)} · ${state.approx(flow.discretionaryMinor * (100 + wantsPct) / 100)}", wantsPct.toFloat(), -100f..100f) { wantsPct = (it / 5).roundToInt() * 5 }
                     if (emi > 0) {
                         val step = 500_00L
                         val steps = ((emi / step).toInt()).coerceIn(4, 40)
@@ -164,8 +164,8 @@ fun SimulatorScreen(state: LifeOsUiState) {
             Section("Projection") {
                 ChromiumCard {
                     val every = (months / 6).coerceAtLeast(1)
-                    ChromiumBarChart((every..months step every).map { n -> "${n}m" to start + sim * n }) { state.money(it) }
-                    if (sim < 0) Caption("At this rate you spend ${state.money(-sim)} more than you earn each month.", color = c.danger)
+                    ChromiumBarChart((every..months step every).map { n -> "${n}m" to start + sim * n }) { state.approx(it) }
+                    if (sim < 0) Caption("At this rate you spend ${state.approx(-sim)} more than you earn each month.", color = c.danger)
                 }
             }
         }
@@ -175,7 +175,7 @@ fun SimulatorScreen(state: LifeOsUiState) {
                     state.loans.filter { !FinanceMath.analyzeLoan(it).paidOff }.forEach { loan ->
                         val r = FinanceMath.simulateExtraRepayment(loan, extra)
                         Title(loan.name)
-                        if (r.canSimulate) Body("Done ${Labels.count(r.monthsSaved, "month")} sooner, saving ${state.money(r.interestSavedMinor)} in interest.", color = c.success)
+                        if (r.canSimulate) Body("Done ${Labels.count(r.monthsSaved, "month")} sooner, saving ${state.approx(r.interestSavedMinor)} in interest.", color = c.success)
                         else Body("Add the loan amount, rate, and installments to estimate this.")
                     }
                     if (state.loans.size > 1) Caption("Each estimate assumes the full extra payment goes to that loan.")

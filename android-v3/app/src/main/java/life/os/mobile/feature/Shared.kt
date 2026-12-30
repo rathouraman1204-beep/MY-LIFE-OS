@@ -54,6 +54,8 @@ val LifeOsUiState.currency get() = prefs?.currency ?: "INR"
 val LifeOsUiState.timezone get() = prefs?.timezone ?: "Asia/Kolkata"
 val LifeOsUiState.month get() = today.take(7)
 fun LifeOsUiState.money(minor: Long) = Money.format(minor, currency)
+/** Whole-unit display for estimates. */
+fun LifeOsUiState.approx(minor: Long) = money(Math.round(minor / 100.0) * 100)
 fun LifeOsUiState.expenseCategories(): List<String> =
     JsonLists.strings(prefs?.customExpenseCategoriesJson).ifEmpty { Defaults.expenseCategories }
 fun LifeOsUiState.taskCategories(): List<String> =

@@ -49,7 +49,7 @@ fun EmiScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 val known = active.mapNotNull { it.second.outstandingPrincipalMinor }
                 HeroStats(
                     "Active loans" to active.size.toString(),
-                    "Outstanding" to if (known.isEmpty() && active.isNotEmpty()) "Not known" else state.money(known.sum()),
+                    "Outstanding" to if (known.isEmpty() && active.isNotEmpty()) "Not known" else state.approx(known.sum()),
                 )
             }
         }
@@ -87,7 +87,7 @@ fun EmiScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             loan.annualInterestRate?.let { KeyValue("Interest rate", "$it% a year") }
             a.outstandingPrincipalMinor?.let { KeyValue("Outstanding principal", state.money(it)) }
             a.totalRemainingPayableMinor?.let { KeyValue("Total left to pay", state.money(it)) }
-            if (a.complete && !a.paidOff) KeyValue("Next EMI split", "${state.money(a.nextPrincipalMinor ?: 0)} principal\n${state.money(a.nextInterestMinor ?: 0)} interest")
+            if (a.complete && !a.paidOff) KeyValue("Next EMI split", "${state.approx(a.nextPrincipalMinor ?: 0)} principal\n${state.approx(a.nextInterestMinor ?: 0)} interest")
             if (!a.complete) Banner("Add the loan amount, interest rate, and number of installments to see outstanding principal.")
             loan.notes?.let { Body(it) }
             FieldPair(
@@ -104,7 +104,7 @@ fun EmiScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 AmountField(extra, { extra = it }, state.currency, "Extra each month", "This is only an estimate.")
                 val sim = FinanceMath.simulateExtraRepayment(loan, Money.parseToMinor(extra))
                 KeyValue("Finish sooner by", Labels.count(sim.monthsSaved, "month"), c.success)
-                KeyValue("Interest saved", state.money(sim.interestSavedMinor), c.success)
+                KeyValue("Interest saved", state.approx(sim.interestSavedMinor), c.success)
             }
             val linked = payments.count { p -> state.transactions.any { it.id == p.transactionId } }
             DeleteButton("Delete loan", if (linked == 0) "${loan.name} will be removed."
@@ -256,9 +256,9 @@ private fun savingsOutlook(state: LifeOsUiState, g: SavingsGoalEntity): String {
     val needed = DailyLogic.savingsNeededPerMonth(g, state.today)
     return when {
         finish != null && needed != null && finish > g.targetDate.take(7) ->
-            "On track for ${Labels.shortMonth(finish)}. Save ${state.money(needed)} a month to finish by ${Labels.shortMonth(g.targetDate.take(7))}."
+            "On track for ${Labels.shortMonth(finish)}. Save ${state.approx(needed)} a month to finish by ${Labels.shortMonth(g.targetDate.take(7))}."
         finish != null -> "On track to finish by ${Labels.shortMonth(finish)}"
-        needed != null -> "Save ${state.money(needed)} a month to finish by ${Labels.date(g.targetDate)}"
+        needed != null -> "Save ${state.approx(needed)} a month to finish by ${Labels.date(g.targetDate)}"
         else -> "${state.money(g.targetAmountMinor - g.currentSavedMinor)} to go"
     }
 }

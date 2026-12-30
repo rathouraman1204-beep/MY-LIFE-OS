@@ -320,7 +320,7 @@ fun AccountsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             }
             item {
                 Rows(balances) { b ->
-                    ListRow(b.account.name, listOfNotNull(Labels.of(b.account.type), b.account.institution).joinToString(" · "), accountIcon(b.account.type), onClick = { open = b.account.id }) {
+                    ListRow(b.account.name, listOfNotNull(Labels.of(b.account.type).takeIf { !it.equals(b.account.name, true) }, b.account.institution).joinToString(" · "), accountIcon(b.account.type), onClick = { open = b.account.id }) {
                         Amount(state.money(b.balanceMinor), color = if (b.balanceMinor < 0) c.danger else null)
                     }
                 }
