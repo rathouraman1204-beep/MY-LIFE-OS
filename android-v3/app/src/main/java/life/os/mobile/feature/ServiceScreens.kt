@@ -131,7 +131,7 @@ fun PhoneServicesScreen() {
                 ListCard {
                     ListRow("JARVIS quick settings tile", "Edit your quick settings panel and drag in the AMAX JARVIS tile.", Icons.Rounded.AutoAwesome)
                     Hairline()
-                    ListRow("Focus notification", "Shows while a focus session is active. Tap it to return to the timer.", Icons.Rounded.Timer, c.success)
+                    ListRow("Focus notification", "Shows while a focus session is active, with controls to pause, resume, or finish.", Icons.Rounded.Timer, c.success)
                 }
             }
         }
@@ -146,14 +146,15 @@ fun UnavailableScreen() {
         item { Banner("These V2 features aren't available in V3 yet. They stay off until they've been built and tested on a phone.", "warn", Icons.Rounded.Block) }
         listOf(
             Triple("Cloud sync", "Nothing is uploaded or downloaded. Your data stays on this phone.", Icons.Rounded.CloudOff),
-            Triple("Digital Protection", "Blocking Reels, Shorts, and websites isn't included.", Icons.Rounded.Shield),
+            Triple("Digital Protection", "Website filtering and Snapchat blocking aren't included. Reels and Shorts blocking is in Protection.", Icons.Rounded.Shield),
             Triple("Place alerts", "Location-based reminders and GPS work check-in aren't included.", Icons.Rounded.LocationOff),
-            Triple("V2 lock-screen timer", "V3 shows a simple focus notification, without V2's lock-screen controls and exact alarms.", Icons.Rounded.LockClock),
+            Triple("V2 lock-screen timer", "V3's focus notification has basic controls. It doesn't have V2's custom lock-screen panel or exact alarms.", Icons.Rounded.LockClock),
         ).forEach { (title, detail, icon) ->
             item {
                 ChromiumCard {
                     CardHeader(title, icon = icon, tint = c.textMuted) { ChromiumStatusIndicator("Unavailable", "muted") }
                     Body(detail)
+                    if (title == "Digital Protection") LinkButton("Open Protection", { actions.go(Routes.Protection) })
                     if (title == "Cloud sync") LinkButton("Use a backup file instead", { actions.go(Routes.Backups) })
                 }
             }

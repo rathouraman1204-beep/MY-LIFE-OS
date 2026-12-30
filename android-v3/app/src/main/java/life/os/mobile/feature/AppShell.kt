@@ -180,6 +180,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.Journal) { JournalScreen(state, viewModel) }
                 composable(Routes.Search) { SearchScreen(state, viewModel) }
                 composable(Routes.Settings) { SettingsScreen(state, viewModel) }
+                composable(Routes.Protection) { ProtectionScreen() }
                 composable(Routes.Focus) { FocusScreen(state, viewModel) }
                 composable(Routes.Learning) { LearningScreen(state, viewModel) }
                 composable(Routes.Goals) { GoalsScreen(state, viewModel) }

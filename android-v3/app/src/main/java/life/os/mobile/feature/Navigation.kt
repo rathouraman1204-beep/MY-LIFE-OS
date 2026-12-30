@@ -48,6 +48,7 @@ fun routeIcon(route: String): ImageVector = when (route) {
     Routes.MonthlyReview -> Icons.Rounded.Assessment
     Routes.Insights -> Icons.Rounded.Lightbulb
     Routes.Focus -> Icons.Rounded.Timer
+    Routes.Protection -> Icons.Rounded.Shield
     Routes.Learning -> Icons.Rounded.School
     Routes.Goals -> Icons.Rounded.Flag
     Routes.Projects -> Icons.Rounded.RocketLaunch
@@ -152,7 +153,7 @@ fun BottomNav(selected: RootTab, onSelect: (RootTab) -> Unit, onAdd: () -> Unit)
 
 private val DrawerGroups = listOf(
     "Planning" to listOf(Routes.Plan, Routes.Planner, Routes.Calendar, Routes.Habits, Routes.Journal),
-    "Growth" to listOf(Routes.Growth, Routes.Focus, Routes.Learning, Routes.Goals, Routes.Projects, Routes.Coding),
+    "Growth" to listOf(Routes.Growth, Routes.Focus, Routes.Protection, Routes.Learning, Routes.Goals, Routes.Projects, Routes.Coding),
     "Review" to listOf(Routes.WeeklyReview, Routes.MonthlyReview, Routes.Insights),
     "App" to listOf(Routes.Notifications, Routes.Backups, Routes.Settings),
 )

@@ -118,6 +118,8 @@ fun GrowthHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             ListCard {
                 ListRow("Focus timer", "Timer, subjects, and history", Icons.Rounded.Timer, c.info, { actions.go(Routes.Focus) }, chevron = true)
                 Hairline()
+                ListRow("Protection", "Block Instagram Reels and YouTube Shorts", routeIcon(Routes.Protection), onClick = { actions.go(Routes.Protection) }, chevron = true)
+                Hairline()
                 ListRow("Learning", if (state.subjects.isEmpty()) "Add a subject to study" else "${Labels.count(state.subjects.size, "subject")} · ${state.nodes.count { it.status == "completed" }}/${state.nodes.size} topics done",
                     Icons.Rounded.School, onClick = { actions.go(Routes.Learning) }, chevron = true)
                 Hairline()

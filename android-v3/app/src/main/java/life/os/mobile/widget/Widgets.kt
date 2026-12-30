@@ -115,6 +115,8 @@ object Widgets {
     private fun deps(context: Context): Pair<LifeOsDatabase, LifeOsRepository> = override
         ?: EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java).let { it.database() to it.repository() }
 
+    internal fun database(context: Context): LifeOsDatabase = deps(context).first
+
     private fun placed(context: Context): Map<WidgetKind, IntArray> {
         val manager = AppWidgetManager.getInstance(context) ?: return emptyMap()
         return WidgetKind.entries.associateWith { manager.getAppWidgetIds(ComponentName(context, it.provider)) }.filterValues { it.isNotEmpty() }
@@ -217,7 +219,7 @@ object Widgets {
         Intent(context, QuickAddActivity::class.java).setData(Uri.parse("amax://quick/$route")).putExtra(MainActivity.EXTRA_ROUTE, route)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), FLAGS)
 
-    private fun act(context: Context, action: String, taskId: String = "") = PendingIntent.getBroadcast(context, action.hashCode(),
+    internal fun act(context: Context, action: String, taskId: String = "") = PendingIntent.getBroadcast(context, action.hashCode(),
         Intent(context, WidgetActionReceiver::class.java).setAction(action).setData(Uri.fromParts("amax-widget", "$action/$taskId", null))
             .putExtra("task", taskId), FLAGS)
 

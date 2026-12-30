@@ -5,4 +5,6 @@
     <string name="widget_expense_desc">Today’s spending and a quick way to add an expense</string>
     <string name="widget_focus_desc">Start, pause, and finish your focus timer</string>
     <string name="widget_tasks_desc">See today’s tasks and tick them off</string>
+    <string name="feed_service_label">AMAX feed protection</string>
+    <string name="feed_service_description">Recognizes the full-screen Instagram Reels and YouTube Shorts viewers from their layout and goes back when you have chosen to block them. AMAX does not read, save, or send your messages or other screen text.</string>
 </resources>

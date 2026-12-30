@@ -728,10 +728,9 @@ class LifeOsRepository @Inject constructor(
     suspend fun startTimer() {
         val current = db.study().getTimer() ?: return
         if (current.status == "running") return
-        db.study().upsertTimer(
-            current.copy(status = "running", startedAtMs = System.currentTimeMillis(), phase = "focus"),
-        )
-        life.os.mobile.core.work.FocusNotice.show(context, "Focus timer running")
+        val next = current.copy(status = "running", startedAtMs = System.currentTimeMillis(), phase = "focus")
+        db.study().upsertTimer(next)
+        life.os.mobile.core.work.FocusNotice.show(context, next)
         refreshWidget()
     }
 
@@ -740,8 +739,9 @@ class LifeOsRepository @Inject constructor(
         if (current.status != "running") return
         val started = current.startedAtMs ?: System.currentTimeMillis()
         val elapsed = current.pausedAccumulatedMs + (System.currentTimeMillis() - started)
-        db.study().upsertTimer(current.copy(status = "paused", startedAtMs = null, pausedAccumulatedMs = elapsed))
-        life.os.mobile.core.work.FocusNotice.show(context, "Focus timer paused")
+        val next = current.copy(status = "paused", startedAtMs = null, pausedAccumulatedMs = elapsed)
+        db.study().upsertTimer(next)
+        life.os.mobile.core.work.FocusNotice.show(context, next)
         refreshWidget()
     }
 

@@ -69,6 +69,7 @@ val Destinations = listOf(
     Destination(Routes.MonthlyReview, "Monthly review", "Plan"),
     Destination(Routes.Insights, "Insights", "Plan"),
     Destination(Routes.Focus, "Focus", "Growth"),
+    Destination(Routes.Protection, "Protection", "Growth"),
     Destination(Routes.Learning, "Learning", "Growth"),
     Destination(Routes.Goals, "Goals", "Growth"),
     Destination(Routes.Projects, "Projects", "Growth"),
@@ -89,7 +90,7 @@ fun titleForRoute(route: String): String = Destinations.find { it.route == route
 fun resolveRoute(route: String?): String? = when {
     route.isNullOrBlank() -> null
     route == Routes.Overview -> RootTab.Money.route
-    route == Routes.Sync || route == Routes.Protection -> Routes.Unavailable
+    route == Routes.Sync -> Routes.Unavailable
     Destinations.any { it.route == route } -> route
     else -> null
 }

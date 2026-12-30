@@ -36,6 +36,21 @@
             </intent-filter>
         </activity>
         <service
+            android:name=".protection.FeedBlockerService"
+            android:exported="true"
+            android:label="@string/feed_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/feed_blocker" />
+        </service>
+        <receiver
+            android:name=".protection.ProtectionActionReceiver"
+            android:exported="false" />
+        <service
             android:name=".assist.JarvisTileService"
             android:exported="true"
             android:icon="@drawable/ic_launcher"
