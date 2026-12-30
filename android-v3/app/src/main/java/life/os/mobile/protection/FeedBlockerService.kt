@@ -56,7 +56,6 @@ open class FeedBlockerService : AccessibilityService() {
     private var limits: List<AppLimit> = emptyList()
     private var limitPkg: String? = null
     private var limitJob: Job? = null
-    private var theme = "system"
     private var listening = false
     private val overlay by lazy { BlockOverlay(this) }
     private val limitCheck = Runnable { checkLimit() }
@@ -72,7 +71,6 @@ open class FeedBlockerService : AccessibilityService() {
         Protection.onChanged = { refresh() }
         ProtectionNotices.clear(this, ProtectionNotices.RECOVERY_ID)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { s ->
-            s.launch { runCatching { theme = Widgets.database(applicationContext).preferences().get()?.theme ?: "system" } }
             s.launch {
                 runCatching { Widgets.database(applicationContext).study().observeTimer() }.getOrNull()
                     ?.catch { timer = null; refresh() }
@@ -233,11 +231,14 @@ open class FeedBlockerService : AccessibilityService() {
             if (used == null) return@launch stopLimitWatch()
             val left = limit.limitMs - used
             if (left > 0) watchLimit(pkg, minOf(left + 500, 60_000, AppLimits.nextReset(now) - now + 500))
-            else if (currentPackage() == pkg) blockLimit(limit, used, now)
+            else {
+                val theme = runCatching { Widgets.database(applicationContext).preferences().get()?.theme }.getOrNull() ?: "system"
+                if (currentPackage() == pkg) blockLimit(limit, used, now, theme)
+            }
         }
     }
 
-    private fun blockLimit(limit: AppLimit, used: Long, now: Long) {
+    private fun blockLimit(limit: AppLimit, used: Long, now: Long, theme: String) {
         stopLimitWatch()
         if (!performGlobalAction(GLOBAL_ACTION_HOME)) return fail("Android couldn't leave ${AppLimits.label(this, limit.pkg)}.")
         Protection.countBlock(this)
@@ -247,11 +248,11 @@ open class FeedBlockerService : AccessibilityService() {
                 "Resets" to "Midnight (${ProtectionNotices.time(this, AppLimits.nextReset(now))})"),
             "Manage limits", "Pause this limit for 15 minutes")
         val open = { runCatching { startActivity(Widgets.openIntent(this, Routes.Limits)) }; Unit }
-        val shown = showPanel(info, open) { AppLimits.pause(this, limit.pkg, System.currentTimeMillis() + Protection.PAUSE_MS) }
+        val shown = showPanel(theme, info, open) { AppLimits.pause(this, limit.pkg, System.currentTimeMillis() + Protection.PAUSE_MS) }
         if (!shown) open()
     }
 
-    protected open fun showPanel(info: BlockInfo, manage: () -> Unit, pause: () -> Unit) = overlay.show(theme, info, manage, pause)
+    protected open fun showPanel(theme: String, info: BlockInfo, manage: () -> Unit, pause: () -> Unit) = overlay.show(theme, info, manage, pause)
     protected open val usageDispatcher: kotlinx.coroutines.CoroutineDispatcher get() = Dispatchers.IO
 
     private fun queueOther(delay: Long = 0) {
