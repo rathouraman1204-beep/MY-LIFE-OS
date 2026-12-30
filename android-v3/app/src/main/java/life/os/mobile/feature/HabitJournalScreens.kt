@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,14 +76,14 @@ fun HabitsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     AddScreen("New habit", if (state.habits.isEmpty()) null else ({ adding = true })) {
         if (state.habits.isEmpty()) item {
-            EmptyState(Icons.Outlined.LocalFireDepartment, "Build your first habit", "Pick something small you want to do regularly and track your streak.", "Create habit") { adding = true }
+            EmptyState(Icons.Rounded.LocalFireDepartment, "Build your first habit", "Pick something small you want to do regularly and track your streak.", "Create habit") { adding = true }
         }
         items(state.habits, key = { it.id }) { h ->
             val s = state.habitStats(h)
             ChromiumCard {
                 Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open details") { open = h.id }, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        CardHeader(h.name, "${habitSchedule(h)} · ${s.weeklyCompleted}/${s.weeklyTarget} in 7 days", Icons.Outlined.LocalFireDepartment, c.warning)
+                        CardHeader(h.name, "${habitSchedule(h)} · ${s.weeklyCompleted}/${s.weeklyTarget} in 7 days", Icons.Rounded.LocalFireDepartment, c.warning)
                     }
                     if (s.currentStreak > 0) ChromiumStatusIndicator("${s.currentStreak}-day streak", "warn")
                 }
@@ -91,7 +91,7 @@ fun HabitsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 FieldPair(
                     { m ->
                         val done = s.todayStatus == "completed"
-                        ChromiumButton(if (done) "Done today" else "Mark done", { vm.toggleHabit(h, done) }, m, filled = !done, icon = Icons.Outlined.Check)
+                        ChromiumButton(if (done) "Done today" else "Mark done", { vm.toggleHabit(h, done) }, m, filled = !done, icon = Icons.Rounded.Check)
                     },
                     { m ->
                         val skipped = s.todayStatus == "skipped"
@@ -175,16 +175,16 @@ fun JournalScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     }
     AddScreen("Write", if (state.journal.isEmpty()) null else ({ adding = true })) {
         if (state.journal.isEmpty()) {
-            item { EmptyState(Icons.Outlined.EditNote, "Your journal is empty", "Write a few lines about your day. Entries stay on this phone.", "Write first entry") { adding = true } }
+            item { EmptyState(Icons.Rounded.EditNote, "Your journal is empty", "Write a few lines about your day. Entries stay on this phone.", "Write first entry") { adding = true } }
             return@AddScreen
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { ChromiumSearchBar(query, { query = it }, "Search entries") }
-                IconAction(Icons.Outlined.FileDownload, "Export journal", { export("amax-journal.md") })
+                IconAction(Icons.Rounded.FileDownload, "Export journal", { export("amax-journal.md") })
             }
         }
-        if (rows.isEmpty()) item { EmptyState(Icons.Outlined.SearchOff, "No matches", "No entries mention \"$query\".", "Clear search") { query = "" } }
+        if (rows.isEmpty()) item { EmptyState(Icons.Rounded.SearchOff, "No matches", "No entries mention \"$query\".", "Clear search") { query = "" } }
         items(rows, key = { it.id }) { e ->
             ChromiumCard(onClick = { editing = e.id }, spacing = 6.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

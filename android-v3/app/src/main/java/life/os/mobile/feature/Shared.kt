@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,36 +97,36 @@ fun routeForKind(kind: String) = when (kind) {
 }
 
 fun iconForKind(kind: String): ImageVector = when (kind) {
-    "task" -> Icons.Outlined.CheckCircle
-    "emi" -> Icons.Outlined.CreditCard
-    "salary" -> Icons.Outlined.WorkOutline
-    "savings" -> Icons.Outlined.Savings
-    "goal" -> Icons.Outlined.Flag
-    "project" -> Icons.Outlined.RocketLaunch
-    else -> Icons.AutoMirrored.Outlined.ReceiptLong
+    "task" -> Icons.Rounded.CheckCircle
+    "emi" -> Icons.Rounded.CreditCard
+    "salary" -> Icons.Rounded.Work
+    "savings" -> Icons.Rounded.Savings
+    "goal" -> Icons.Rounded.Flag
+    "project" -> Icons.Rounded.RocketLaunch
+    else -> Icons.AutoMirrored.Rounded.ReceiptLong
 }
 
 fun categoryIcon(category: String): ImageVector = when (category) {
-    "Dining & Coffee" -> Icons.Outlined.Restaurant
-    "Transport" -> Icons.Outlined.DirectionsCar
-    "Groceries" -> Icons.Outlined.ShoppingCart
-    "Housing & Rent" -> Icons.Outlined.Home
-    "Utilities & Internet" -> Icons.Outlined.Bolt
-    "Education & Books" -> Icons.AutoMirrored.Outlined.MenuBook
-    "Health & Fitness" -> Icons.Outlined.FavoriteBorder
-    "EMI & Debt" -> Icons.Outlined.CreditCard
-    "Software & Tools" -> Icons.Outlined.Build
-    "Personal & Leisure" -> Icons.Outlined.Celebration
-    "Savings" -> Icons.Outlined.Savings
-    else -> Icons.AutoMirrored.Outlined.ReceiptLong
+    "Dining & Coffee" -> Icons.Rounded.Restaurant
+    "Transport" -> Icons.Rounded.DirectionsCar
+    "Groceries" -> Icons.Rounded.ShoppingBasket
+    "Housing & Rent" -> Icons.Rounded.Home
+    "Utilities & Internet" -> Icons.Rounded.Bolt
+    "Education & Books" -> Icons.AutoMirrored.Rounded.MenuBook
+    "Health & Fitness" -> Icons.Rounded.Favorite
+    "EMI & Debt" -> Icons.Rounded.CreditCard
+    "Software & Tools" -> Icons.Rounded.Build
+    "Personal & Leisure" -> Icons.Rounded.Celebration
+    "Savings" -> Icons.Rounded.Savings
+    else -> Icons.AutoMirrored.Rounded.ReceiptLong
 }
 
 fun accountIcon(type: String): ImageVector = when (type) {
-    "bank" -> Icons.Outlined.AccountBalance
-    "cash" -> Icons.Outlined.Payments
-    "savings" -> Icons.Outlined.Savings
-    "credit" -> Icons.Outlined.CreditCard
-    else -> Icons.Outlined.AccountBalanceWallet
+    "bank" -> Icons.Rounded.AccountBalance
+    "cash" -> Icons.Rounded.Payments
+    "savings" -> Icons.Rounded.Savings
+    "credit" -> Icons.Rounded.CreditCard
+    else -> Icons.Rounded.AccountBalanceWallet
 }
 
 @Composable
@@ -134,8 +134,8 @@ fun TransactionRow(state: LifeOsUiState, tx: TransactionEntity, showDate: Boolea
     val c = LocalChromium.current
     val expected = tx.type == "income" && tx.incomeStatus == "expected"
     val (icon, tint) = when (tx.type) {
-        "income" -> Icons.Outlined.SouthWest to c.success
-        "transfer" -> Icons.Outlined.SwapHoriz to c.info
+        "income" -> Icons.Rounded.SouthWest to c.success
+        "transfer" -> Icons.Rounded.SwapHoriz to c.info
         else -> categoryIcon(tx.category) to c.accent
     }
     val detail = when (tx.type) {

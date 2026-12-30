@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,14 +40,14 @@ private fun MilestoneList(items: List<Milestone>, editable: Boolean = false, onC
             val rows: @Composable () -> Unit = {
                 items.forEach { m ->
                     ChromiumTaskRow(m.title, m.done, { onChange(items.map { if (it.id == m.id) it.copy(done = !it.done) else it }) },
-                        trailing = if (editable) ({ IconAction(Icons.Outlined.Close, "Remove ${m.title}", { onChange(items - m) }) }) else null)
+                        trailing = if (editable) ({ IconAction(Icons.Rounded.Close, "Remove ${m.title}", { onChange(items - m) }) }) else null)
                 }
             }
             if (editable) ListCard { rows() } else rows()
         }
         if (editable) Row(verticalAlignment = Alignment.CenterVertically) {
             ChromiumTextField(draft, { draft = it }, "New milestone", Modifier.weight(1f))
-            IconAction(Icons.Outlined.AddCircle, "Add milestone", {
+            IconAction(Icons.Rounded.AddCircle, "Add milestone", {
                 if (draft.isNotBlank()) { onChange(items + Milestone(newId(), draft.trim(), false)); draft = "" }
             }, LocalChromium.current.accent)
         }
@@ -79,20 +79,20 @@ fun GoalsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     AddScreen("New goal", if (state.goals.isEmpty()) null else ({ adding = true })) {
         if (state.goals.isEmpty()) {
-            item { EmptyState(Icons.Outlined.Flag, "Set your first goal", "Break something meaningful into milestones and track your progress.", "Create goal") { adding = true } }
+            item { EmptyState(Icons.Rounded.Flag, "Set your first goal", "Break something meaningful into milestones and track your progress.", "Create goal") { adding = true } }
             return@AddScreen
         }
         item { Segmented(listOf("active", "paused", "completed"), filter) { filter = it } }
         if (shown.isEmpty()) item {
-            EmptyState(Icons.Outlined.Flag, "No $filter goals", if (filter == "active") "Create a new goal to get going." else "Goals you mark as $filter will appear here.",
+            EmptyState(Icons.Rounded.Flag, "No $filter goals", if (filter == "active") "Create a new goal to get going." else "Goals you mark as $filter will appear here.",
                 if (filter == "active") "Create goal" else null) { adding = true }
         }
         items(shown, key = { it.id }) { g ->
             val ms = JsonLists.milestones(g.milestonesJson)
             ChromiumCard {
                 Box(Modifier.clickable(onClickLabel = "Edit goal") { editing = g.id }) {
-                    CardHeader(g.title, listOfNotNull(Labels.of(g.horizon), g.targetDate?.let { "Due ${Labels.date(it)}" }, if (g.priority == "high") "High priority" else null).joinToString(" · "), Icons.Outlined.Flag, c.success) {
-                        Icon(Icons.Outlined.Edit, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+                    CardHeader(g.title, listOfNotNull(Labels.of(g.horizon), g.targetDate?.let { "Due ${Labels.date(it)}" }, if (g.priority == "high") "High priority" else null).joinToString(" · "), Icons.Rounded.Flag, c.success) {
+                        Icon(Icons.Rounded.Edit, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
                     }
                 }
                 ProgressLine(g.progressPercent, if (ms.isEmpty()) null else "${ms.count { it.done }} of ${ms.size} milestones")
@@ -165,17 +165,17 @@ fun ProjectsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     AddScreen("New project", if (state.projects.isEmpty()) null else ({ adding = true })) {
         if (state.projects.isEmpty()) {
-            item { EmptyState(Icons.Outlined.RocketLaunch, "No projects yet", "Follow a side project from idea to launch.", "Create project") { adding = true } }
+            item { EmptyState(Icons.Rounded.RocketLaunch, "No projects yet", "Follow a side project from idea to launch.", "Create project") { adding = true } }
             return@AddScreen
         }
         if (state.projects.size > 1) item { FilterRow(listOf("all") + Stages, filter) { filter = it } }
-        if (shown.isEmpty()) item { EmptyState(Icons.Outlined.RocketLaunch, "Nothing at this stage", "No projects are in ${Labels.of(filter).lowercase()}.", "Show all") { filter = "all" } }
+        if (shown.isEmpty()) item { EmptyState(Icons.Rounded.RocketLaunch, "Nothing at this stage", "No projects are in ${Labels.of(filter).lowercase()}.", "Show all") { filter = "all" } }
         items(shown, key = { it.id }) { p ->
             val ms = JsonLists.milestones(p.milestonesJson)
             val stack = JsonLists.strings(p.techStackJson)
             ChromiumCard {
                 Box(Modifier.clickable(onClickLabel = "Edit project") { editing = p.id }) {
-                    CardHeader(p.title, listOfNotNull(p.deadline?.let { "Due ${Labels.date(it)}" }, stack.joinToString(", ").ifEmpty { null }).joinToString(" · "), Icons.Outlined.RocketLaunch, c.warning) {
+                    CardHeader(p.title, listOfNotNull(p.deadline?.let { "Due ${Labels.date(it)}" }, stack.joinToString(", ").ifEmpty { null }).joinToString(" · "), Icons.Rounded.RocketLaunch, c.warning) {
                         ChromiumStatusIndicator(Labels.of(p.stage), if (p.stage == "completed") "ok" else "accent")
                     }
                 }
@@ -230,22 +230,22 @@ fun CodingScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     AddScreen("Add", if (state.coding.isEmpty()) null else ({ adding = true })) {
         if (state.coding.isEmpty()) item {
-            EmptyState(Icons.Outlined.Code, "Track your coding practice", "Add a course, language, skill, or set of exercises.", "Add coding item") { adding = true }
+            EmptyState(Icons.Rounded.Code, "Track your coding practice", "Add a course, language, skill, or set of exercises.", "Add coding item") { adding = true }
         }
         items(state.coding.sortedBy { it.progressPercent >= 100 }, key = { it.id }) { item ->
             val target = item.targetExercises?.takeIf { it > 0 }
             val done = item.exercisesCompleted ?: 0
             ChromiumCard {
                 Box(Modifier.clickable(onClickLabel = "Edit") { editing = item.id }) {
-                    CardHeader(item.title, listOfNotNull(Labels.of(item.kind), item.language).joinToString(" · "), Icons.Outlined.Code, c.info) {
-                        Icon(Icons.Outlined.Edit, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+                    CardHeader(item.title, listOfNotNull(Labels.of(item.kind), item.language).joinToString(" · "), Icons.Rounded.Code, c.info) {
+                        Icon(Icons.Rounded.Edit, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
                     }
                 }
                 ProgressLine(item.progressPercent, target?.let { "$done of $it exercises" })
                 if (item.progressPercent < 100) ChromiumButton(if (target != null) "Add 1 exercise" else "Add 5%", {
                     vm.saveCoding(if (target != null) item.copy(exercisesCompleted = done + 1, progressPercent = exerciseProgress(done + 1, target))
                     else item.copy(progressPercent = (item.progressPercent + 5).coerceAtMost(100)), null)
-                }, Modifier.fillMaxWidth(), filled = false, icon = Icons.Outlined.Add)
+                }, Modifier.fillMaxWidth(), filled = false, icon = Icons.Rounded.Add)
             }
         }
     }

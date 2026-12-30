@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,7 +120,7 @@ fun ConfirmDialog(
 fun DeleteButton(label: String, message: String, onDelete: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Icon(Icons.Outlined.Delete, null, tint = LocalChromium.current.danger, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.Delete, null, tint = LocalChromium.current.danger, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, color = LocalChromium.current.danger)
     }
@@ -163,7 +163,7 @@ fun ChromiumStatusIndicator(label: String, tone: String = "accent") {
 }
 
 @Composable
-fun Banner(text: String, tone: String = "info", icon: ImageVector = Icons.Outlined.Info, action: String? = null, onAction: (() -> Unit)? = null) {
+fun Banner(text: String, tone: String = "info", icon: ImageVector = Icons.Rounded.Info, action: String? = null, onAction: (() -> Unit)? = null) {
     val colors = LocalChromium.current
     val tint = toneColor(tone)
     Row(
@@ -181,7 +181,7 @@ fun Banner(text: String, tone: String = "info", icon: ImageVector = Icons.Outlin
 @Composable
 fun ChromiumErrorState(title: String, detail: String, action: String? = null, onAction: (() -> Unit)? = null) {
     Box(Modifier.fillMaxSize().background(LocalChromium.current.canvas), contentAlignment = Alignment.Center) {
-        EmptyState(Icons.Outlined.ErrorOutline, title, detail, action, onAction)
+        EmptyState(Icons.Rounded.Error, title, detail, action, onAction)
     }
 }
 

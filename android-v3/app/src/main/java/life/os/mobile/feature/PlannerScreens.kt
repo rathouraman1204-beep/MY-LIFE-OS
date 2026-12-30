@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,9 +98,9 @@ fun PlannerScreen(state: LifeOsUiState, vm: LifeOsViewModel, initialDate: String
                 WeekStrip(selected, state.today, state.tasks.filter { it.status != "done" }.map { it.date }.toSet()) { selected = it }
             }
         }
-        if (conflicts.isNotEmpty()) item { Banner("Some tasks overlap in time.", "warn", Icons.Outlined.WarningAmber) }
+        if (conflicts.isNotEmpty()) item { Banner("Some tasks overlap in time.", "warn", Icons.Rounded.Warning) }
         if (dayTasks.isEmpty()) item {
-            EmptyState(Icons.Outlined.EventAvailable, "Nothing planned", "${Labels.relative(selected, state.today)} is free. Add a task or block out some time.", "Add task") { adding = true }
+            EmptyState(Icons.Rounded.EventAvailable, "Nothing planned", "${Labels.relative(selected, state.today)} is free. Add a task or block out some time.", "Add task") { adding = true }
         } else item {
             Section("${Labels.relative(selected, state.today)} · ${dayTasks.count { it.status == "done" }}/${dayTasks.size} done") {
                 Rows(dayTasks) { t ->
@@ -227,7 +227,7 @@ fun CalendarScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             "week" -> {
                 val start = PlannerMath.weekBounds(selected).first
                 val week = (0L..6L).map { PlannerMath.addDays(start, it) }.map { it to state.eventsOn(it) }.filter { it.second.isNotEmpty() }
-                if (week.isEmpty()) item { EmptyState(Icons.Outlined.CalendarMonth, "A free week", "Nothing is scheduled for these seven days.") }
+                if (week.isEmpty()) item { EmptyState(Icons.Rounded.CalendarMonth, "A free week", "Nothing is scheduled for these seven days.") }
                 week.forEach { (d, events) -> item(key = d) { Section(Labels.relative(d, state.today)) { EventList(d, events) } } }
             }
             else -> {

@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,16 +39,16 @@ fun OnboardingScreen(theme: String, onTheme: (String) -> Unit, onDone: (String, 
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        IconBadge(Icons.Outlined.WbSunny, size = 64.dp)
+        IconBadge(Icons.Rounded.WbSunny, size = 64.dp)
         Text("Welcome to AMAX", style = MaterialTheme.typography.headlineLarge, color = colors.textPrimary)
         Body("Your money, work, plans, and focus in one place. Everything stays on this phone.")
         ChromiumTextField(name, { name = it }, "Your name")
         FieldLabel("Appearance")
         Segmented(listOf("light", "dark", "system"), theme, onSelect = onTheme)
         ChromiumCard {
-            ListPreview(Icons.Outlined.Payments, "Log an expense in a few taps")
-            ListPreview(Icons.Outlined.CheckCircle, "Tick off tasks and habits from Today")
-            ListPreview(Icons.Outlined.Backup, "Import a V2 backup later in Settings")
+            ListPreview(Icons.Rounded.Payments, "Log an expense in a few taps")
+            ListPreview(Icons.Rounded.CheckCircle, "Tick off tasks and habits from Today")
+            ListPreview(Icons.Rounded.Backup, "Import a V2 backup later in Settings")
         }
         PrimaryButton("Enter AMAX") { onDone(name, theme) }
     }

@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,11 +38,11 @@ import kotlinx.coroutines.flow.collectLatest
 import life.os.mobile.MainActivity
 
 private fun tabIcon(tab: RootTab) = when (tab) {
-    RootTab.Today -> Icons.Outlined.WbSunny
-    RootTab.Money -> Icons.Outlined.AccountBalanceWallet
-    RootTab.Plan -> Icons.Outlined.EventNote
-    RootTab.Growth -> Icons.Outlined.TrendingUp
-    RootTab.Work -> Icons.Outlined.WorkOutline
+    RootTab.Today -> Icons.Rounded.WbSunny
+    RootTab.Money -> Icons.Rounded.AccountBalanceWallet
+    RootTab.Plan -> Icons.Rounded.EventNote
+    RootTab.Growth -> Icons.AutoMirrored.Rounded.TrendingUp
+    RootTab.Work -> Icons.Rounded.Work
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -114,7 +114,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     Modifier.fillMaxWidth().background(c.canvas).statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (tab == null) IconAction(Icons.AutoMirrored.Outlined.ArrowBack, "Back", { if (backDispatcher != null) backDispatcher.onBackPressed() else nav.popBackStack() }, c.textPrimary)
+                    if (tab == null) IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", { if (backDispatcher != null) backDispatcher.onBackPressed() else nav.popBackStack() }, c.textPrimary)
                     else Spacer(Modifier.width(16.dp))
                     Text(
                         if (tab == RootTab.Today) "AMAX" else tab?.label ?: titleForRoute(route),
@@ -124,18 +124,18 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                         letterSpacing = if (tab == RootTab.Today) 1.5.sp else 0.sp,
                     )
                     if (tab != null) {
-                        if (usableWidth() < 300) IconAction(Icons.Outlined.AutoAwesome, "JARVIS", { actions.go(Routes.Jarvis) }, c.accent)
+                        if (usableWidth() < 300) IconAction(Icons.Rounded.AutoAwesome, "JARVIS", { actions.go(Routes.Jarvis) }, c.accent)
                         else Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open JARVIS") { actions.go(Routes.Jarvis) }, contentAlignment = Alignment.Center) {
                             Row(
                                 Modifier.clip(CircleShape).background(c.accentSoft).padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp), tint = c.onAccentSoft)
+                                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp), tint = c.onAccentSoft)
                                 Text("JARVIS", color = c.onAccentSoft, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                             }
                         }
-                        IconAction(Icons.Outlined.Search, "Search", { actions.go(Routes.Search) })
-                        IconAction(Icons.Outlined.Settings, "Settings", { actions.go(Routes.Settings) })
+                        IconAction(Icons.Rounded.Search, "Search", { actions.go(Routes.Search) })
+                        IconAction(Icons.Rounded.Settings, "Settings", { actions.go(Routes.Settings) })
                     }
                 }
             },
@@ -164,7 +164,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             floatingActionButton = {
                 if (tab != null && tab != RootTab.Work) {
                     FloatingActionButton({ menuOpen = true }, containerColor = c.accent, contentColor = c.accentForeground) {
-                        Icon(Icons.Outlined.Add, "Quick add")
+                        Icon(Icons.Rounded.Add, "Quick add")
                     }
                 }
             },
@@ -215,17 +215,17 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         if (menuOpen) AppSheet("Quick add", { menuOpen = false }) {
             fun pick(q: QuickAdd) { menuOpen = false; quick = q }
             ListCard {
-                ListRow("Expense", "Log something you paid for", Icons.Outlined.Payments, onClick = { pick(QuickAdd.Expense) })
+                ListRow("Expense", "Log something you paid for", Icons.Rounded.Payments, onClick = { pick(QuickAdd.Expense) })
                 Hairline()
-                ListRow("Income", "Record money you received", Icons.Outlined.SouthWest, c.success, { pick(QuickAdd.Income) })
+                ListRow("Income", "Record money you received", Icons.Rounded.SouthWest, c.success, { pick(QuickAdd.Income) })
                 Hairline()
-                ListRow("Transfer", "Move money between accounts", Icons.Outlined.SwapHoriz, c.info, { pick(QuickAdd.Transfer) })
+                ListRow("Transfer", "Move money between accounts", Icons.Rounded.SwapHoriz, c.info, { pick(QuickAdd.Transfer) })
                 Hairline()
-                ListRow("Task", "Add to today's plan", Icons.Outlined.CheckCircle, onClick = { pick(QuickAdd.Task) })
+                ListRow("Task", "Add to today's plan", Icons.Rounded.CheckCircle, onClick = { pick(QuickAdd.Task) })
                 Hairline()
-                ListRow("Journal entry", "Write a quick note", Icons.Outlined.EditNote, c.success, { pick(QuickAdd.Journal) })
+                ListRow("Journal entry", "Write a quick note", Icons.Rounded.EditNote, c.success, { pick(QuickAdd.Journal) })
                 Hairline()
-                ListRow("Attendance", "Mark today's work status", Icons.Outlined.WorkOutline, c.warning, { menuOpen = false; actions.go(Routes.Work) })
+                ListRow("Attendance", "Mark today's work status", Icons.Rounded.Work, c.warning, { menuOpen = false; actions.go(Routes.Work) })
             }
         }
         val close = { quick = null }

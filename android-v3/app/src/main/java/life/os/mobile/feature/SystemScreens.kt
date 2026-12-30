@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,7 +43,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     ScreenList(24.dp) {
         item {
-            ListCard { ListRow(prefs.profileName, "${prefs.currency} · ${prefs.timezone.replace('_', ' ')}", Icons.Outlined.Person, onClick = { sheet = "profile" }, chevron = true) }
+            ListCard { ListRow(prefs.profileName, "${prefs.currency} · ${prefs.timezone.replace('_', ' ')}", Icons.Rounded.Person, onClick = { sheet = "profile" }, chevron = true) }
         }
         item {
             Section("Appearance") {
@@ -64,33 +64,33 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("Preferences") {
                 ListCard {
-                    ListRow("Daily focus target", if (prefs.dailyStudyTargetMinutes > 0) Labels.duration(prefs.dailyStudyTargetMinutes) else "Off", Icons.Outlined.Timer, c.info, { sheet = "focus" }, chevron = true)
+                    ListRow("Daily focus target", if (prefs.dailyStudyTargetMinutes > 0) Labels.duration(prefs.dailyStudyTargetMinutes) else "Off", Icons.Rounded.Timer, c.info, { sheet = "focus" }, chevron = true)
                     Hairline()
-                    ListRow("Expense categories", Labels.count(state.expenseCategories().size, "category", "categories"), Icons.Outlined.Category, onClick = { sheet = "expense" }, chevron = true)
+                    ListRow("Expense categories", Labels.count(state.expenseCategories().size, "category", "categories"), Icons.Rounded.Category, onClick = { sheet = "expense" }, chevron = true)
                     Hairline()
-                    ListRow("Task categories", Labels.count(state.taskCategories().size, "category", "categories"), Icons.Outlined.CheckCircle, c.success, { sheet = "task" }, chevron = true)
+                    ListRow("Task categories", Labels.count(state.taskCategories().size, "category", "categories"), Icons.Rounded.CheckCircle, c.success, { sheet = "task" }, chevron = true)
                     Hairline()
-                    ListRow("Reminders", if (prefs.notificationsEnabled) "On" else "Off", Icons.Outlined.Notifications, c.warning, { actions.go(Routes.Notifications) }, chevron = true)
+                    ListRow("Reminders", if (prefs.notificationsEnabled) "On" else "Off", Icons.Rounded.Notifications, c.warning, { actions.go(Routes.Notifications) }, chevron = true)
                     Hairline()
-                    ListRow("Widgets & shortcuts", "Home screen widgets and the JARVIS tile", Icons.Outlined.Widgets, c.info, { actions.go(Routes.Phone) }, chevron = true)
+                    ListRow("Widgets & shortcuts", "Home screen widgets and the JARVIS tile", Icons.Rounded.Widgets, c.info, { actions.go(Routes.Phone) }, chevron = true)
                 }
             }
         }
         item {
             Section("Your data") {
                 ListCard {
-                    ListRow("Backup & import", "Save a copy or bring in V2 data", Icons.Outlined.Backup, c.success, { actions.go(Routes.Backups) }, chevron = true)
+                    ListRow("Backup & import", "Save a copy or bring in V2 data", Icons.Rounded.Backup, c.success, { actions.go(Routes.Backups) }, chevron = true)
                     Hairline()
-                    ListRow("Erase all data", "Remove everything in this app", Icons.Outlined.DeleteForever, c.danger, { wipe = true })
+                    ListRow("Erase all data", "Remove everything in this app", Icons.Rounded.DeleteForever, c.danger, { wipe = true })
                 }
             }
         }
         item {
             Section("About") {
                 ListCard {
-                    ListRow("Unavailable in V3", "Cloud sync, Protection, and other V2 features", Icons.Outlined.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
+                    ListRow("Unavailable in V3", "Cloud sync, Protection, and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
                     Hairline()
-                    ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Outlined.Info, c.textMuted)
+                    ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Rounded.Info, c.textMuted)
                 }
             }
         }
@@ -135,11 +135,11 @@ private fun CategorySheet(title: String, initial: List<String>, onClose: () -> U
     FormSheet(title, onClose, validate = { requireAll(withDraft().isNotEmpty() to "Keep at least one category.") }, onSave = { onSave(withDraft()) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ChromiumTextField(draft, { draft = it }, "New category", Modifier.weight(1f))
-            IconAction(Icons.Outlined.AddCircle, "Add category", { json = JsonLists.encode(withDraft()); draft = "" }, LocalChromium.current.accent)
+            IconAction(Icons.Rounded.AddCircle, "Add category", { json = JsonLists.encode(withDraft()); draft = "" }, LocalChromium.current.accent)
         }
         Caption("Tap a category to remove it. Existing records keep their category.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            list.forEach { cat -> ChromiumChip(cat, false, { json = JsonLists.encode(list - cat) }, icon = Icons.Outlined.Close) }
+            list.forEach { cat -> ChromiumChip(cat, false, { json = JsonLists.encode(list - cat) }, icon = Icons.Rounded.Close) }
         }
     }
 }
@@ -183,14 +183,14 @@ fun BackupsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     val export = rememberTextSaver("application/json") { vm.exportBackup() }
 
     ScreenList(24.dp) {
-        problem?.let { item { Banner(it, "bad", Icons.Outlined.ErrorOutline) } }
+        problem?.let { item { Banner(it, "bad", Icons.Rounded.Error) } }
         outcome?.let { o ->
             item {
                 when {
-                    o.running -> Banner("Importing your backup…", "info", Icons.Outlined.HourglassTop)
-                    o.error != null -> Banner("Import failed and nothing was changed. ${o.error}", "bad", Icons.Outlined.ErrorOutline)
+                    o.running -> Banner("Importing your backup…", "info", Icons.Rounded.HourglassTop)
+                    o.error != null -> Banner("Import failed and nothing was changed. ${o.error}", "bad", Icons.Rounded.Error)
                     else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Banner("Backup imported." + if (o.rejected > 0) " ${Labels.count(o.rejected, "record")} couldn't be read and ${if (o.rejected == 1) "was" else "were"} skipped." else "", if (o.rejected > 0) "warn" else "ok", Icons.Outlined.CheckCircle)
+                        Banner("Backup imported." + if (o.rejected > 0) " ${Labels.count(o.rejected, "record")} couldn't be read and ${if (o.rejected == 1) "was" else "were"} skipped." else "", if (o.rejected > 0) "warn" else "ok", Icons.Rounded.CheckCircle)
                         ChromiumCard { CountList(o.imported) }
                     }
                 }
@@ -198,13 +198,13 @@ fun BackupsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         }
         item {
             ChromiumCard {
-                CardHeader("Save a backup", "Export everything to one JSON file.", Icons.Outlined.SaveAlt, c.success)
+                CardHeader("Save a backup", "Export everything to one JSON file.", Icons.Rounded.SaveAlt, c.success)
                 PrimaryButton("Export backup") { export("amax-backup-${state.today}.json") }
             }
         }
         item {
             ChromiumCard {
-                CardHeader("Import a backup", "Works with backups from AMAX and the V2 app.", Icons.Outlined.UploadFile)
+                CardHeader("Import a backup", "Works with backups from AMAX and the V2 app.", Icons.Rounded.UploadFile)
                 Body("In V2, open Data and Backups and export a full backup. Then choose that file here. You'll see what's inside before anything changes.")
                 ChromiumButton("Choose backup file", pick, Modifier.fillMaxWidth(), enabled = outcome?.running != true, filled = false)
                 LinkButton("Paste backup text", { pasting = true })

@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,7 +86,7 @@ fun ReviewScreen(state: LifeOsUiState, weekly: Boolean) {
             else MonthSwitcher(from.take(7), state.month) { anchor = "$it-01" }
         }
         if (now.empty) {
-            item { EmptyState(Icons.Outlined.Assessment, "Nothing recorded this $unit", "Tasks, spending, habits, and focus you track will be summarized here.", "Go to Today") { actions.go(RootTab.Today.route) } }
+            item { EmptyState(Icons.Rounded.Assessment, "Nothing recorded this $unit", "Tasks, spending, habits, and focus you track will be summarized here.", "Go to Today") { actions.go(RootTab.Today.route) } }
             return@ScreenList
         }
         item {
@@ -98,16 +98,16 @@ fun ReviewScreen(state: LifeOsUiState, weekly: Boolean) {
         item {
             Section("Progress") {
                 ListCard {
-                    Metric("Tasks done", now.tasksDone.toString(), (now.tasksDone - before.tasksDone).toLong(), n, Icons.Outlined.CheckCircle, Routes.Planner)
+                    Metric("Tasks done", now.tasksDone.toString(), (now.tasksDone - before.tasksDone).toLong(), n, Icons.Rounded.CheckCircle, Routes.Planner)
                     Hairline()
-                    Metric("Habit check-ins", now.habits.toString(), (now.habits - before.habits).toLong(), n, Icons.Outlined.LocalFireDepartment, Routes.Habits)
+                    Metric("Habit check-ins", now.habits.toString(), (now.habits - before.habits).toLong(), n, Icons.Rounded.LocalFireDepartment, Routes.Habits)
                     Hairline()
-                    Metric("Focus time", Labels.duration(now.focus), (now.focus - before.focus).toLong(), { Labels.duration(it.toInt()) }, Icons.Outlined.Timer, Routes.Focus)
+                    Metric("Focus time", Labels.duration(now.focus), (now.focus - before.focus).toLong(), { Labels.duration(it.toInt()) }, Icons.Rounded.Timer, Routes.Focus)
                     Hairline()
-                    Metric("Journal entries", now.entries.toString(), (now.entries - before.entries).toLong(), n, Icons.Outlined.EditNote, Routes.Journal)
+                    Metric("Journal entries", now.entries.toString(), (now.entries - before.entries).toLong(), n, Icons.Rounded.EditNote, Routes.Journal)
                     if (now.worked > 0 || before.worked > 0) {
                         Hairline()
-                        ListRow("Days worked", "Attendance this $unit", Icons.Outlined.WorkOutline, c.info, { actions.go(Routes.Work) }) {
+                        ListRow("Days worked", "Attendance this $unit", Icons.Rounded.Work, c.info, { actions.go(Routes.Work) }) {
                             Amount(if (now.worked % 1 == 0.0) now.worked.toInt().toString() else now.worked.toString())
                         }
                     }
@@ -117,12 +117,12 @@ fun ReviewScreen(state: LifeOsUiState, weekly: Boolean) {
         item {
             Section("Money") {
                 ListCard {
-                    Metric("Spent", m(now.spent), now.spent - before.spent, m, Icons.Outlined.Payments, Routes.Analytics, lowerIsBetter = true)
+                    Metric("Spent", m(now.spent), now.spent - before.spent, m, Icons.Rounded.Payments, Routes.Analytics, lowerIsBetter = true)
                     Hairline()
-                    Metric("Income", m(now.income), now.income - before.income, m, Icons.Outlined.SouthWest, Routes.Transactions)
+                    Metric("Income", m(now.income), now.income - before.income, m, Icons.Rounded.SouthWest, Routes.Transactions)
                     Hairline()
-                    Metric("Saved", m(now.saved), now.saved - before.saved, m, Icons.Outlined.Savings, Routes.Savings)
-                    if (now.emis > 0) { Hairline(); ListRow("EMIs paid", null, Icons.Outlined.CreditCard, c.info, { actions.go(Routes.Emi) }) { Amount(now.emis.toString()) } }
+                    Metric("Saved", m(now.saved), now.saved - before.saved, m, Icons.Rounded.Savings, Routes.Savings)
+                    if (now.emis > 0) { Hairline(); ListRow("EMIs paid", null, Icons.Rounded.CreditCard, c.info, { actions.go(Routes.Emi) }) { Amount(now.emis.toString()) } }
                 }
             }
         }
@@ -138,40 +138,40 @@ private data class Insight(val title: String, val detail: String, val icon: Imag
 private fun insights(s: LifeOsUiState): List<Insight> = buildList {
     FinanceMath.budgetStatuses(s.budgets, s.transactions, s.month, s.today).forEach { b ->
         val name = Labels.of(b.budget.category)
-        if (b.overspent) add(Insight("$name is over budget", "${s.money(-b.remainingMinor)} above your ${s.money(b.budget.limitMinor)} limit", Icons.Outlined.PieChart, "bad", Routes.Budgets))
-        else if (b.utilizationPercent >= 80) add(Insight("$name budget is nearly used", "${s.money(b.remainingMinor)} left this month", Icons.Outlined.PieChart, "warn", Routes.Budgets))
+        if (b.overspent) add(Insight("$name is over budget", "${s.money(-b.remainingMinor)} above your ${s.money(b.budget.limitMinor)} limit", Icons.Rounded.PieChart, "bad", Routes.Budgets))
+        else if (b.utilizationPercent >= 80) add(Insight("$name budget is nearly used", "${s.money(b.remainingMinor)} left this month", Icons.Rounded.PieChart, "warn", Routes.Budgets))
     }
     s.loans.forEach { l ->
         val due = DailyLogic.nextDue(l, s.loanPayments, s.today)
-        if (due != null && due <= PlannerMath.addDays(s.today, 5)) add(Insight("${l.name} EMI ${if (due < s.today) "not recorded" else "due soon"}", "${s.money(l.emiMinor)} · ${Labels.relative(due, s.today)}", Icons.Outlined.CreditCard, if (due < s.today) "bad" else "warn", Routes.Emi))
+        if (due != null && due <= PlannerMath.addDays(s.today, 5)) add(Insight("${l.name} EMI ${if (due < s.today) "not recorded" else "due soon"}", "${s.money(l.emiMinor)} · ${Labels.relative(due, s.today)}", Icons.Rounded.CreditCard, if (due < s.today) "bad" else "warn", Routes.Emi))
     }
     val overdue = s.tasks.count { it.status != "done" && it.date < s.today && it.date >= PlannerMath.addDays(s.today, -30) }
-    if (overdue > 0) add(Insight("${Labels.count(overdue, "overdue task")}", "Move them to today or clear them out", Icons.Outlined.CheckCircle, "warn", Routes.Planner))
+    if (overdue > 0) add(Insight("${Labels.count(overdue, "overdue task")}", "Move them to today or clear them out", Icons.Rounded.CheckCircle, "warn", Routes.Planner))
     val flow = FinanceMath.monthlyCashFlow(s.transactions, s.month)
-    if (flow.incomeMinor > 0 && flow.surplusMinor < 0) add(Insight("Spending is ahead of income", "${s.money(-flow.surplusMinor)} more spent than earned this month", Icons.Outlined.TrendingDown, "bad", Routes.Analytics))
-    if (flow.incomeMinor > 0 && flow.savingsRatePercent >= 20) add(Insight("You've kept ${Labels.percent(flow.savingsRatePercent)} of your income", "${s.money(flow.surplusMinor)} left over this month", Icons.Outlined.TrendingUp, "ok", Routes.Analytics))
+    if (flow.incomeMinor > 0 && flow.surplusMinor < 0) add(Insight("Spending is ahead of income", "${s.money(-flow.surplusMinor)} more spent than earned this month", Icons.AutoMirrored.Rounded.TrendingDown, "bad", Routes.Analytics))
+    if (flow.incomeMinor > 0 && flow.savingsRatePercent >= 20) add(Insight("You've kept ${Labels.percent(flow.savingsRatePercent)} of your income", "${s.money(flow.surplusMinor)} left over this month", Icons.AutoMirrored.Rounded.TrendingUp, "ok", Routes.Analytics))
     FinanceMath.categoryTotals(s.transactions, s.month).firstOrNull()?.let { (cat, v) ->
         add(Insight("$cat is your biggest expense", "${s.money(v)} · ${Labels.percent(v * 100.0 / flow.expenseMinor)} of this month", categoryIcon(cat), "info", Routes.Analytics))
     }
     s.savings.forEach { g ->
         val finish = DailyLogic.savingsFinish(g, s.today)
         val need = DailyLogic.savingsNeededPerMonth(g, s.today)
-        if (finish != null && need != null && finish > g.targetDate.take(7)) add(Insight("${g.name} is behind schedule", "Save ${s.money(need)} a month to catch up", Icons.Outlined.Savings, "warn", Routes.Savings))
+        if (finish != null && need != null && finish > g.targetDate.take(7)) add(Insight("${g.name} is behind schedule", "Save ${s.money(need)} a month to catch up", Icons.Rounded.Savings, "warn", Routes.Savings))
     }
     s.goals.filter { it.status == "active" && it.targetDate != null && it.targetDate <= PlannerMath.addDays(s.today, 14) }.forEach { g ->
-        add(Insight("Goal: ${g.title}", "${g.progressPercent}% done · due ${Labels.relative(g.targetDate!!, s.today)}", Icons.Outlined.Flag, "warn", Routes.Goals))
+        add(Insight("Goal: ${g.title}", "${g.progressPercent}% done · due ${Labels.relative(g.targetDate!!, s.today)}", Icons.Rounded.Flag, "warn", Routes.Goals))
     }
     s.projects.filter { it.stage != "completed" && it.deadline != null && it.deadline <= PlannerMath.addDays(s.today, 14) }.forEach { p ->
-        add(Insight("Project: ${p.title}", "Deadline ${Labels.relative(p.deadline!!, s.today)}", Icons.Outlined.RocketLaunch, "warn", Routes.Projects))
+        add(Insight("Project: ${p.title}", "Deadline ${Labels.relative(p.deadline!!, s.today)}", Icons.Rounded.RocketLaunch, "warn", Routes.Projects))
     }
     val target = s.prefs?.dailyStudyTargetMinutes ?: 0
     if (target > 0 && s.studySessions.isNotEmpty()) {
         val week = s.studyMinutes(PlannerMath.addDays(s.today, -6), s.today)
-        add(Insight("Averaging ${Labels.duration(week / 7)} of focus a day", "Your daily target is ${Labels.duration(target)}", Icons.Outlined.Timer, if (week / 7 >= target) "ok" else "info", Routes.Focus))
+        add(Insight("Averaging ${Labels.duration(week / 7)} of focus a day", "Your daily target is ${Labels.duration(target)}", Icons.Rounded.Timer, if (week / 7 >= target) "ok" else "info", Routes.Focus))
     }
     s.habits.forEach { h ->
         val st = s.habitStats(h)
-        add(Insight(h.name, "${st.currentStreak}-day streak · ${st.weeklyCompleted} of ${st.weeklyTarget} in the last 7 days", Icons.Outlined.LocalFireDepartment, if (st.weeklyCompleted >= st.weeklyTarget) "ok" else "accent", Routes.Habits))
+        add(Insight(h.name, "${st.currentStreak}-day streak · ${st.weeklyCompleted} of ${st.weeklyTarget} in the last 7 days", Icons.Rounded.LocalFireDepartment, if (st.weeklyCompleted >= st.weeklyTarget) "ok" else "accent", Routes.Habits))
     }
 }
 
@@ -182,7 +182,7 @@ fun InsightsScreen(state: LifeOsUiState) {
     val (attention, other) = all.partition { it.tone == "bad" || it.tone == "warn" }
     ScreenList(24.dp) {
         if (all.isEmpty()) item {
-            EmptyState(Icons.Outlined.Lightbulb, "No insights yet", "As you track money, tasks, and habits, patterns and reminders will show up here.", "Go to Today") { actions.go(RootTab.Today.route) }
+            EmptyState(Icons.Rounded.Lightbulb, "No insights yet", "As you track money, tasks, and habits, patterns and reminders will show up here.", "Go to Today") { actions.go(RootTab.Today.route) }
         }
         listOf("Needs attention" to attention, "How you're doing" to other).filter { it.second.isNotEmpty() }.forEach { (title, list) ->
             item { Section(title) { Rows(list) { i -> ListRow(i.title, i.detail, i.icon, toneColor(i.tone), { actions.go(i.route) }, chevron = true) } } }

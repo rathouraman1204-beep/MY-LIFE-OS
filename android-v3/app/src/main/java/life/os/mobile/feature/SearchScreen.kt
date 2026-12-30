@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,7 +63,7 @@ fun SearchScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SectionHeader("Recent")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.recentSearches.take(8).forEach { r -> ChromiumChip(r.query, false, { query = r.query }, icon = Icons.Outlined.History) }
+                        state.recentSearches.take(8).forEach { r -> ChromiumChip(r.query, false, { query = r.query }, icon = Icons.Rounded.History) }
                     }
                 }
             }
@@ -76,7 +76,7 @@ fun SearchScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 }
             }
         } else if (hits.isEmpty()) {
-            item { EmptyState(Icons.Outlined.SearchOff, "No results", "Nothing matches \"$q\". Try a shorter word.") }
+            item { EmptyState(Icons.Rounded.SearchOff, "No results", "Nothing matches \"$q\". Try a shorter word.") }
         }
         hits.groupBy { it.kind }.forEach { (kind, list) ->
             item(key = kind) {

@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,7 +40,7 @@ fun QuickExpenseSheet(state: LifeOsUiState, vm: LifeOsViewModel, onDone: () -> U
     val actions = LocalActions.current
     if (state.accounts.isEmpty()) {
         AppSheet("Add expense", onDone) {
-            EmptyState(Icons.Outlined.AccountBalanceWallet, "Add an account first", "Expenses are paid from an account such as Cash or your bank.", "Go to Accounts") {
+            EmptyState(Icons.Rounded.AccountBalanceWallet, "Add an account first", "Expenses are paid from an account such as Cash or your bank.", "Go to Accounts") {
                 onDone(); actions.go(Routes.Accounts)
             }
         }
@@ -99,7 +99,7 @@ fun QuickExpenseSheet(state: LifeOsUiState, vm: LifeOsViewModel, onDone: () -> U
                     Box { if (amount.isEmpty()) Text("0", style = MaterialTheme.typography.displaySmall, color = c.textMuted); inner() }
                 },
             )
-            IconAction(Icons.Outlined.Mic, "Speak an expense", speak)
+            IconAction(Icons.Rounded.Mic, "Speak an expense", speak)
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -110,7 +110,7 @@ fun QuickExpenseSheet(state: LifeOsUiState, vm: LifeOsViewModel, onDone: () -> U
             val extra = state.expenseCategories().filter { cat -> DailyLogic.presets.none { it.category == cat } }
             if (category in extra && !more) ChromiumChip(category, true, {})
             if (more) extra.forEach { cat -> ChromiumChip(cat, category == cat, { category = cat }) }
-            else if (extra.isNotEmpty()) ChromiumChip("More", false, { more = true }, icon = Icons.Outlined.ExpandMore)
+            else if (extra.isNotEmpty()) ChromiumChip("More", false, { more = true }, icon = Icons.Rounded.ExpandMore)
         }
         ChromiumTextField(note, { note = it }, "Note (optional)")
         val yesterday = PlannerMath.addDays(state.today, -1)

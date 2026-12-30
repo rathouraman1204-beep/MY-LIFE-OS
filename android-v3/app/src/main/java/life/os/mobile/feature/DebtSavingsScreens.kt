@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,7 +42,7 @@ fun EmiScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     AddScreen("Add loan", if (loans.isEmpty()) null else ({ adding = true })) {
         if (loans.isEmpty()) item {
-            EmptyState(Icons.Outlined.CreditCard, "No loans", "Add a loan to track EMIs, due dates, and when you'll be debt-free.", "Add loan") { adding = true }
+            EmptyState(Icons.Rounded.CreditCard, "No loans", "Add a loan to track EMIs, due dates, and when you'll be debt-free.", "Add loan") { adding = true }
         } else item {
             HeroCard {
                 HeroHeader("Monthly EMI", state.money(DailyLogic.monthlyEmi(state.loans)))
@@ -57,7 +57,7 @@ fun EmiScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             val due = DailyLogic.nextDue(loan, state.loanPayments, state.today)
             val paidThisMonth = state.loanPayments.any { it.loanId == loan.id && it.paymentDate.startsWith(state.month) }
             ChromiumCard(onClick = { open = loan.id }) {
-                CardHeader(loan.name, listOfNotNull(loan.lender, "Due on the ${Labels.ordinal(loan.paymentDay)}").joinToString(" · "), Icons.Outlined.CreditCard, c.warning) {
+                CardHeader(loan.name, listOfNotNull(loan.lender, "Due on the ${Labels.ordinal(loan.paymentDay)}").joinToString(" · "), Icons.Rounded.CreditCard, c.warning) {
                     Amount(state.money(loan.emiMinor))
                 }
                 if (loan.totalInstallments != null) {
@@ -200,7 +200,7 @@ fun SavingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     AddScreen("New goal", if (state.savings.isEmpty()) null else ({ adding = true })) {
         if (state.savings.isEmpty()) item {
-            EmptyState(Icons.Outlined.Savings, "Start saving", "Create a goal like an emergency fund or a trip, and watch it grow.", "Create savings goal") { adding = true }
+            EmptyState(Icons.Rounded.Savings, "Start saving", "Create a goal like an emergency fund or a trip, and watch it grow.", "Create savings goal") { adding = true }
         } else item {
             HeroCard {
                 HeroHeader("Total saved", state.money(state.savings.sumOf { it.currentSavedMinor }))
@@ -210,7 +210,7 @@ fun SavingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         items(state.savings, key = { it.id }) { g ->
             val p = FinanceMath.savingsProgress(g)
             ChromiumCard(onClick = { open = g.id }) {
-                CardHeader(g.name, "${state.money(g.currentSavedMinor)} of ${state.money(g.targetAmountMinor)}", Icons.Outlined.Savings, c.success) { Amount(Labels.percent(p), color = c.success) }
+                CardHeader(g.name, "${state.money(g.currentSavedMinor)} of ${state.money(g.targetAmountMinor)}", Icons.Rounded.Savings, c.success) { Amount(Labels.percent(p), color = c.success) }
                 ChromiumProgressIndicator((p / 100).toFloat(), color = c.success)
                 Caption(savingsOutlook(state, g), color = c.textSecondary)
                 FieldPair(
@@ -278,7 +278,7 @@ private fun SavingsMoveSheet(state: LifeOsUiState, vm: LifeOsViewModel, g: Savin
         var adding by remember { mutableStateOf(false) }
         if (adding) AccountSheet(state, vm, null) { adding = false }
         else AppSheet(g.name, onClose) {
-            EmptyState(Icons.Outlined.AccountBalanceWallet, "Add another account", "Savings move between this goal's account and another one of yours.", "Add account") { adding = true }
+            EmptyState(Icons.Rounded.AccountBalanceWallet, "Add another account", "Savings move between this goal's account and another one of yours.", "Add account") { adding = true }
         }
         return
     }

@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -92,12 +92,12 @@ fun FocusScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("Recent sessions", "Log time", { logging = true }) {
                 val recent = state.studySessions.sortedWith(compareByDescending<StudySessionEntity> { DailyLogic.sessionDate(it, state.timezone) }.thenByDescending { it.createdAt }).take(15)
-                if (recent.isEmpty()) ListCard { ListRow("No sessions yet", "Finish a timer or log time you've already spent.", Icons.Outlined.History, onClick = { logging = true }) }
+                if (recent.isEmpty()) ListCard { ListRow("No sessions yet", "Finish a timer or log time you've already spent.", Icons.Rounded.History, onClick = { logging = true }) }
                 else Rows(recent) { s ->
                     val time = if (s.mode == "manual") "Logged manually" else Labels.instantTime(s.startedAt, state.timezone)
                     ListRow("${Labels.duration(s.durationMinutes)} · ${state.subjectName(s.subjectId)}",
                         listOfNotNull(Labels.relative(DailyLogic.sessionDate(s, state.timezone), state.today), time, s.notes).joinToString(" · ")) {
-                        IconAction(Icons.Outlined.Delete, "Delete session", { deleting = s })
+                        IconAction(Icons.Rounded.Delete, "Delete session", { deleting = s })
                     }
                 }
             }
@@ -139,15 +139,15 @@ fun LearningScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     if (subject != null) SubjectDetail(state, vm, subject, { open = null }) { editing = subject.id }
     else AddScreen("Add subject", if (state.subjects.isEmpty()) null else ({ adding = true })) {
         if (state.subjects.isEmpty()) item {
-            EmptyState(Icons.Outlined.School, "What are you learning?", "Add a subject, break it into topics, and set a weekly study target.", "Add subject") { adding = true }
+            EmptyState(Icons.Rounded.School, "What are you learning?", "Add a subject, break it into topics, and set a weekly study target.", "Add subject") { adding = true }
         }
         items(state.subjects, key = { it.id }) { s ->
             val nodes = state.nodes.filter { it.subjectId == s.id }
             val done = nodes.count { it.status == "completed" }
             val review = nodes.count { it.status == "review_needed" || (it.nextRevisionDate != null && it.nextRevisionDate <= state.today) }
             ChromiumCard(onClick = { open = s.id }) {
-                CardHeader(s.name, if (nodes.isEmpty()) "No topics yet" else "$done of ${Labels.count(nodes.size, "topic")} done", Icons.Outlined.School) {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.textMuted)
+                CardHeader(s.name, if (nodes.isEmpty()) "No topics yet" else "$done of ${Labels.count(nodes.size, "topic")} done", Icons.Rounded.School) {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.textMuted)
                 }
                 if (nodes.isNotEmpty()) ChromiumProgressIndicator(done / nodes.size.toFloat())
                 val week = state.studyMinutes(ws, we, s.id)
@@ -181,7 +181,7 @@ private fun SubjectDetail(state: LifeOsUiState, vm: LifeOsViewModel, s: SubjectE
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LinkButton("All subjects", onBack)
                 Spacer(Modifier.weight(1f))
-                IconAction(Icons.Outlined.Edit, "Edit subject", onEdit)
+                IconAction(Icons.Rounded.Edit, "Edit subject", onEdit)
             }
         }
         item {
@@ -189,16 +189,16 @@ private fun SubjectDetail(state: LifeOsUiState, vm: LifeOsViewModel, s: SubjectE
                 HeroHeader(s.name, Labels.duration(week))
                 Text(if (weeklyTarget(s) > 0) "of ${Labels.duration(weeklyTarget(s))} this week" else "studied this week", color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroButton("Focus", Icons.Outlined.PlayArrow, Modifier.weight(1f)) {
+                    HeroButton("Focus", Icons.Rounded.PlayArrow, Modifier.weight(1f)) {
                         if ((state.timer?.status ?: "idle") == "idle") vm.setFocusSubject(s.id)
                         actions.go(Routes.Focus)
                     }
-                    HeroButton("Log time", Icons.Outlined.Add, Modifier.weight(1f), primary = false) { logging = true }
+                    HeroButton("Log time", Icons.Rounded.Add, Modifier.weight(1f), primary = false) { logging = true }
                 }
             }
         }
         s.description?.let { item { Body(it, Modifier.padding(horizontal = 4.dp)) } }
-        if (nodes.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "No topics yet", "List the topics you want to cover.", "Add topic") { adding = true } }
+        if (nodes.isEmpty()) item { EmptyState(Icons.AutoMirrored.Rounded.MenuBook, "No topics yet", "List the topics you want to cover.", "Add topic") { adding = true } }
         else item {
             Section("Topics · ${nodes.count { it.status == "completed" }}/${nodes.size}") {
                 Rows(tree(null, 0)) { (n, depth) ->

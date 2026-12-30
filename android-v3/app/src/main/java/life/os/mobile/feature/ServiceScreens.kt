@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,7 +71,7 @@ fun NotificationsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     ScreenList(24.dp) {
         if (!granted && (wanted || denied)) item {
-            Banner("Android is blocking notifications from AMAX.", "warn", Icons.Outlined.NotificationsOff, "Allow") {
+            Banner("Android is blocking notifications from AMAX.", "warn", Icons.Rounded.NotificationsOff, "Allow") {
                 if (!denied && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystem()
             }
         }
@@ -89,7 +89,7 @@ fun NotificationsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item { Caption("Android checks about twice a day and may deliver the summary a little late.", Modifier.padding(horizontal = 4.dp)) }
         item {
             Section("Due today") {
-                if (today.isEmpty()) ListCard { ListRow("Nothing due today", "You're all caught up.", Icons.Outlined.CheckCircle, LocalChromium.current.success) }
+                if (today.isEmpty()) ListCard { ListRow("Nothing due today", "You're all caught up.", Icons.Rounded.CheckCircle, LocalChromium.current.success) }
                 else Rows(today) { r ->
                     val task = state.tasks.find { r.kind == "task" && it.date == state.today && it.title == r.title }
                     ListRow(r.title, task?.let { taskMeta(it) } ?: if (r.kind == "salary" && rule?.basis != "monthly") "Check your pay in Work" else r.detail, iconForKind(r.kind), onClick = { actions.go(routeForKind(r.kind)) }, chevron = true)
@@ -116,7 +116,7 @@ fun PhoneServicesScreen() {
         item {
             Section("Home screen widgets") {
                 Rows(widgets) { (name, detail, cls) ->
-                    ListRow(name, detail, Icons.Outlined.Widgets, c.info, trailing = if (!canPin) null else ({
+                    ListRow(name, detail, Icons.Rounded.Widgets, c.info, trailing = if (!canPin) null else ({
                         LinkButton("Add", {
                             val ok = runCatching { manager.requestPinAppWidget(ComponentName(context, cls), null, null) }.getOrDefault(false)
                             if (!ok) actions.notify("Add it from your home screen's widget picker.")
@@ -129,9 +129,9 @@ fun PhoneServicesScreen() {
         item {
             Section("Shortcuts") {
                 ListCard {
-                    ListRow("JARVIS quick settings tile", "Edit your quick settings panel and drag in the AMAX JARVIS tile.", Icons.Outlined.AutoAwesome)
+                    ListRow("JARVIS quick settings tile", "Edit your quick settings panel and drag in the AMAX JARVIS tile.", Icons.Rounded.AutoAwesome)
                     Hairline()
-                    ListRow("Focus notification", "Shows while a focus session is active. Tap it to return to the timer.", Icons.Outlined.Timer, c.success)
+                    ListRow("Focus notification", "Shows while a focus session is active. Tap it to return to the timer.", Icons.Rounded.Timer, c.success)
                 }
             }
         }
@@ -143,12 +143,12 @@ fun UnavailableScreen() {
     val c = LocalChromium.current
     val actions = LocalActions.current
     ScreenList(24.dp) {
-        item { Banner("These V2 features aren't available in V3 yet. They stay off until they've been built and tested on a phone.", "warn", Icons.Outlined.Block) }
+        item { Banner("These V2 features aren't available in V3 yet. They stay off until they've been built and tested on a phone.", "warn", Icons.Rounded.Block) }
         listOf(
-            Triple("Cloud sync", "Nothing is uploaded or downloaded. Your data stays on this phone.", Icons.Outlined.CloudOff),
-            Triple("Digital Protection", "Blocking Reels, Shorts, and websites isn't included.", Icons.Outlined.Shield),
-            Triple("Place alerts", "Location-based reminders and GPS work check-in aren't included.", Icons.Outlined.LocationOff),
-            Triple("V2 lock-screen timer", "V3 shows a simple focus notification, without V2's lock-screen controls and exact alarms.", Icons.Outlined.LockClock),
+            Triple("Cloud sync", "Nothing is uploaded or downloaded. Your data stays on this phone.", Icons.Rounded.CloudOff),
+            Triple("Digital Protection", "Blocking Reels, Shorts, and websites isn't included.", Icons.Rounded.Shield),
+            Triple("Place alerts", "Location-based reminders and GPS work check-in aren't included.", Icons.Rounded.LocationOff),
+            Triple("V2 lock-screen timer", "V3 shows a simple focus notification, without V2's lock-screen controls and exact alarms.", Icons.Rounded.LockClock),
         ).forEach { (title, detail, icon) ->
             item {
                 ChromiumCard {

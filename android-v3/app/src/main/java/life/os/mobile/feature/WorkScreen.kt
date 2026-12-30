@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,8 +76,8 @@ fun WorkScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             ChromiumCard {
                 CardHeader("Today · ${workLabel(today)}", today?.let { Labels.timeRange(it.startTime, it.endTime) } ?: Labels.dayDate(state.today),
-                    Icons.Outlined.WorkOutline, today?.let { workColor(it) } ?: c.warning) {
-                    IconAction(Icons.Outlined.Edit, "Edit today's details", { editing = state.today })
+                    Icons.Rounded.Work, today?.let { workColor(it) } ?: c.warning) {
+                    IconAction(Icons.Rounded.Edit, "Edit today's details", { editing = state.today })
                 }
                 Choices(null, WorkStatuses, statusKey(today)) { s ->
                     // Hourly pay needs shift times, so open the details form.
@@ -88,7 +88,7 @@ fun WorkScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item { MonthSwitcher(month, state.month) { month = it } }
         item {
             if (rule == null && salary == null) ChromiumCard {
-                CardHeader("Set up your pay", "Add your salary to estimate earnings and track payday.", Icons.Outlined.Payments)
+                CardHeader("Set up your pay", "Add your salary to estimate earnings and track payday.", Icons.Rounded.Payments)
                 PrimaryButton("Set up pay") { setup = true }
                 LinkButton("Record salary without setup", { salaryOpen = true })
             } else HeroCard {
@@ -96,7 +96,7 @@ fun WorkScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 HeroHeader(if (isPaid) "Salary received" else "Expected salary", state.money(if (isPaid) received else salary?.amountMinor ?: expected))
                 val payday = salary?.date ?: rule?.let { SalaryLedger.paymentDate("$month-01", it.paymentDay) }
                 HeroStats("Payday" to (payday?.let { Labels.shortDate(it) } ?: "–"), "Earned so far" to state.approx(estimate))
-                HeroButton(if (isPaid) "Edit salary" else "Record salary", Icons.Outlined.Payments, Modifier.fillMaxWidth(), primary = !isPaid) { salaryOpen = true }
+                HeroButton(if (isPaid) "Edit salary" else "Record salary", Icons.Rounded.Payments, Modifier.fillMaxWidth(), primary = !isPaid) { salaryOpen = true }
             }
         }
         item {
@@ -126,11 +126,11 @@ fun WorkScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         if (rule != null) item {
             Section("Pay settings") {
                 ListCard {
-                    ListRow("${state.money(rule.rateMinor)} per ${perUnit(rule.basis)}", "Paid on the ${Labels.ordinal(rule.paymentDay)} of each month", Icons.Outlined.Payments, onClick = { setup = true }, chevron = true)
+                    ListRow("${state.money(rule.rateMinor)} per ${perUnit(rule.basis)}", "Paid on the ${Labels.ordinal(rule.paymentDay)} of each month", Icons.Rounded.Payments, onClick = { setup = true }, chevron = true)
                     state.workSettings?.annualPaidLeaveDays?.let { allowance ->
                         val used = state.workDays.filter { it.status == "paid_leave" && it.id.startsWith(month.take(4)) }.sumOf { it.units }
                         Hairline()
-                        ListRow("${days((allowance - used).coerceAtLeast(0.0))} paid leave days left", "${days(used)} of ${days(allowance)} used in ${month.take(4)}", Icons.Outlined.BeachAccess, c.warning)
+                        ListRow("${days((allowance - used).coerceAtLeast(0.0))} paid leave days left", "${days(used)} of ${days(allowance)} used in ${month.take(4)}", Icons.Rounded.BeachAccess, c.warning)
                     }
                 }
             }

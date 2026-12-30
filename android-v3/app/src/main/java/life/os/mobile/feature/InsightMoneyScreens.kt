@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,7 +43,7 @@ fun AnalyticsScreen(state: LifeOsUiState) {
     val totals = FinanceMath.categoryTotals(state.transactions, month)
 
     if (state.transactions.none { it.type != "transfer" }) {
-        ScreenList { item { EmptyState(Icons.Outlined.BarChart, "Nothing to analyze yet", "Add a few expenses to see where your money goes.", "Add expense") { actions.add(QuickAdd.Expense) } } }
+        ScreenList { item { EmptyState(Icons.Rounded.BarChart, "Nothing to analyze yet", "Add a few expenses to see where your money goes.", "Add expense") { actions.add(QuickAdd.Expense) } } }
         return
     }
     ScreenList(24.dp) {
@@ -76,7 +76,7 @@ fun AnalyticsScreen(state: LifeOsUiState) {
                 }) { state.money(it) }
             }
         }
-        if (totals.isEmpty()) item { EmptyState(Icons.Outlined.BarChart, "No spending this month", "Expenses you add will be grouped by category here.") }
+        if (totals.isEmpty()) item { EmptyState(Icons.Rounded.BarChart, "No spending this month", "Expenses you add will be grouped by category here.") }
         else {
             item {
                 Section("By category") {
@@ -127,7 +127,7 @@ fun SimulatorScreen(state: LifeOsUiState) {
     val start = FinanceMath.accountBalances(state.accounts.filter { it.type != "credit" }, state.transactions).sumOf { it.balanceMinor.coerceAtLeast(0) }
 
     if (state.transactions.isEmpty() && state.loans.isEmpty()) {
-        ScreenList { item { EmptyState(Icons.Outlined.Tune, "Add some income first", "The planner uses your real income and spending to project your balance.", "Add income") { actions.add(QuickAdd.Income) } } }
+        ScreenList { item { EmptyState(Icons.Rounded.Tune, "Add some income first", "The planner uses your real income and spending to project your balance.", "Add income") { actions.add(QuickAdd.Income) } } }
         return
     }
     var incomePct by rememberSaveable { mutableIntStateOf(0) }

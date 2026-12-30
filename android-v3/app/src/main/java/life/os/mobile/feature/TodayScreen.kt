@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,7 +71,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                         FitText(state.money(DailyLogic.spentOn(state.transactions, state.today)), MaterialTheme.typography.headlineLarge, c.onHero)
                     }
                 }
-                HeroButton("Add expense", Icons.Outlined.Add, Modifier.fillMaxWidth()) { actions.add(QuickAdd.Expense) }
+                HeroButton("Add expense", Icons.Rounded.Add, Modifier.fillMaxWidth()) { actions.add(QuickAdd.Expense) }
             }
         }
         if ("focus" !in hidden) item {
@@ -87,7 +87,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             Column {
                 SectionHeader(if (tasks.isEmpty()) "Tasks" else "Tasks · ${tasks.count { it.status == "done" }}/${tasks.size}", "Add task") { actions.add(QuickAdd.Task) }
                 ListCard {
-                    if (tasks.isEmpty()) ListRow("Nothing planned today", "Add a task to see it here.", Icons.Outlined.CheckCircle, onClick = { actions.add(QuickAdd.Task) })
+                    if (tasks.isEmpty()) ListRow("Nothing planned today", "Add a task to see it here.", Icons.Rounded.CheckCircle, onClick = { actions.add(QuickAdd.Task) })
                     tasks.take(5).forEachIndexed { i, t ->
                         if (i > 0) Hairline()
                         ChromiumTaskRow(t.title, t.status == "done", { vm.toggleTask(t) }, taskMeta(t), { editing = t.id })
@@ -108,7 +108,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 val done = state.habits.count { state.habitStatus(it.id) == "completed" }
                 SectionHeader(if (state.habits.isEmpty()) "Habits" else "Habits · $done/${state.habits.size}", if (state.habits.isEmpty()) null else "See all") { actions.go(Routes.Habits) }
                 ListCard {
-                    if (state.habits.isEmpty()) ListRow("Start a habit", "Build a streak one day at a time.", Icons.Outlined.LocalFireDepartment, c.warning, { actions.add(QuickAdd.Habit) }, chevron = true)
+                    if (state.habits.isEmpty()) ListRow("Start a habit", "Build a streak one day at a time.", Icons.Rounded.LocalFireDepartment, c.warning, { actions.add(QuickAdd.Habit) }, chevron = true)
                     state.habits.forEachIndexed { i, h ->
                         if (i > 0) Hairline()
                         val stats = state.habitStats(h)
@@ -179,7 +179,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             ListCard {
                 ListRow("Ask JARVIS", if (state.device.jarvisPreview) "Preview mode · no AI model connected" else "Disconnected · no AI model connected",
-                    Icons.Outlined.AutoAwesome, onClick = { actions.go(Routes.Jarvis) }, chevron = true)
+                    Icons.Rounded.AutoAwesome, onClick = { actions.go(Routes.Jarvis) }, chevron = true)
             }
         }
         item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LinkButton("Customize Today", { customizing = true }) } }
@@ -196,7 +196,7 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 private fun Tile(title: String, icon: ImageVector, tint: Color, value: String, detail: String, modifier: Modifier, onOpen: () -> Unit, action: @Composable () -> Unit) {
     ChromiumCard(modifier, onClick = onOpen, padding = 14.dp, spacing = 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconBadge(icon, tint, 28.dp)
+            IconBadge(icon, tint, 32.dp)
             FieldLabel(title)
         }
         Spacer(Modifier.height(2.dp))
@@ -215,7 +215,7 @@ private fun FocusTile(state: LifeOsUiState, vm: LifeOsViewModel, modifier: Modif
     val target = state.prefs?.dailyStudyTargetMinutes ?: 0
     val done = Labels.duration(state.studyMinutes(state.today))
     Tile(
-        "Focus", Icons.Outlined.Timer, LocalChromium.current.info,
+        "Focus", Icons.Rounded.Timer, LocalChromium.current.info,
         if (status == "idle") done else timerDisplay(state.timer, now),
         when (status) {
             "running" -> "In progress"
@@ -243,7 +243,7 @@ private fun WorkTile(state: LifeOsUiState, vm: LifeOsViewModel, modifier: Modifi
         rule != null -> "Payday ${Labels.shortDate(SalaryLedger.paymentDate(state.today, rule.paymentDay))}"
         else -> "Salary not set up"
     }
-    Tile("Work", Icons.Outlined.WorkOutline, LocalChromium.current.warning, workLabel(day), detail, modifier, { actions.go(Routes.Work) }) {
+    Tile("Work", Icons.Rounded.Work, LocalChromium.current.warning, workLabel(day), detail, modifier, { actions.go(Routes.Work) }) {
         when {
             day == null -> ChromiumButton("Mark worked", { vm.markWork("worked") }, Modifier.fillMaxWidth(), filled = false)
             rule == null -> ChromiumButton("Set salary", { actions.go(Routes.Work) }, Modifier.fillMaxWidth(), filled = false)

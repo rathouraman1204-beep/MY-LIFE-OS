@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,7 +64,7 @@ fun TransactionsScreen(state: LifeOsUiState, vm: LifeOsViewModel, initialAccount
 
     AddScreen("Add", if (state.transactions.isEmpty()) null else ({ adding = true })) {
         if (state.transactions.isEmpty()) {
-            item { EmptyState(Icons.AutoMirrored.Outlined.ReceiptLong, "No transactions yet", "Record what you spend and earn to see your balances and habits.", "Add transaction") { adding = true } }
+            item { EmptyState(Icons.AutoMirrored.Rounded.ReceiptLong, "No transactions yet", "Record what you spend and earn to see your balances and habits.", "Add transaction") { adding = true } }
             item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LinkButton("Import from CSV", pickCsv) } }
             return@AddScreen
         }
@@ -86,7 +86,7 @@ fun TransactionsScreen(state: LifeOsUiState, vm: LifeOsViewModel, initialAccount
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { ChromiumSearchBar(query, { query = it }, "Search transactions") }
-                IconAction(Icons.Outlined.FilterList, "Filters", { filters = true }, if (active > 0) c.accent else null)
+                IconAction(Icons.Rounded.FilterList, "Filters", { filters = true }, if (active > 0) c.accent else null)
                 MoreMenu("More options", "Import CSV" to pickCsv, "Export CSV" to { saveCsv("amax-transactions.csv") })
             }
         }
@@ -95,13 +95,13 @@ fun TransactionsScreen(state: LifeOsUiState, vm: LifeOsViewModel, initialAccount
         }
         if (active > 0) item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (account.isNotEmpty()) ChromiumChip(state.accountName(account), true, { account = "" }, icon = Icons.Outlined.Close)
-                if (category.isNotEmpty()) ChromiumChip(category, true, { category = "" }, icon = Icons.Outlined.Close)
+                if (account.isNotEmpty()) ChromiumChip(state.accountName(account), true, { account = "" }, icon = Icons.Rounded.Close)
+                if (category.isNotEmpty()) ChromiumChip(category, true, { category = "" }, icon = Icons.Rounded.Close)
             }
         }
         if (rows.isEmpty()) item {
             val filtered = active > 0 || type != "all" || query.isNotBlank()
-            EmptyState(Icons.Outlined.SearchOff, "Nothing here",
+            EmptyState(Icons.Rounded.SearchOff, "Nothing here",
                 if (filtered) "No transactions match these filters." else "No transactions in ${Labels.month(month)}.",
                 if (filtered) "Clear filters" else "Show all time") {
                 if (filtered) { type = "all"; account = ""; category = ""; query = "" } else month = ""
@@ -175,7 +175,7 @@ fun TransactionSheet(state: LifeOsUiState, vm: LifeOsViewModel, tx: TransactionE
     val accounts = state.allAccounts.filter { !it.isArchived || it.id == tx?.accountId || it.id == tx?.toAccountId }
     if (accounts.isEmpty() || (type == "transfer" && accounts.size < 2)) {
         AppSheet(if (type == "transfer") "Transfer" else "Add ${type}", onClose) {
-            EmptyState(Icons.Outlined.SwapHoriz,
+            EmptyState(Icons.Rounded.SwapHoriz,
                 if (accounts.isEmpty()) "Add an account first" else "You need a second account",
                 if (accounts.isEmpty()) "Every transaction belongs to an account." else "A transfer moves money between two of your accounts, such as from your bank to cash. You only have ${accounts.first().name}.",
                 "Add account") { addingAccount = true }
@@ -247,7 +247,7 @@ fun TransactionSheet(state: LifeOsUiState, vm: LifeOsViewModel, tx: TransactionE
                                 if (tx == null) essentiality = DailyLogic.defaultEssentiality(cat)
                             })
                         }
-                        if (tx == null) ChromiumChip("New", addingCategory, { addingCategory = true }, icon = Icons.Outlined.Add)
+                        if (tx == null) ChromiumChip("New", addingCategory, { addingCategory = true }, icon = Icons.Rounded.Add)
                     }
                 }
                 if (addingCategory) ChromiumTextField(custom, { custom = it }, "New category name")
@@ -310,12 +310,12 @@ fun AccountsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
 
     AddScreen("Add account", if (balances.isEmpty()) null else ({ adding = true })) {
         if (balances.isEmpty()) item {
-            EmptyState(Icons.Outlined.AccountBalanceWallet, "No accounts", "Add the cash, bank, and card accounts you use.", "Add account") { adding = true }
+            EmptyState(Icons.Rounded.AccountBalanceWallet, "No accounts", "Add the cash, bank, and card accounts you use.", "Add account") { adding = true }
         } else {
             item {
                 HeroCard {
                     HeroHeader("Total across ${Labels.count(balances.size, "account")}", state.money(balances.sumOf { it.balanceMinor }))
-                    HeroButton("Transfer money", Icons.Outlined.SwapHoriz, Modifier.fillMaxWidth()) { transferFrom = "" }
+                    HeroButton("Transfer money", Icons.Rounded.SwapHoriz, Modifier.fillMaxWidth()) { transferFrom = "" }
                 }
             }
             item {
@@ -394,18 +394,18 @@ fun BudgetsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
     AddScreen("Set budget", if (statuses.isEmpty()) null else ({ adding = true })) {
         item { MonthSwitcher(month, state.month) { month = it } }
         if (statuses.isEmpty()) {
-            item { EmptyState(Icons.Outlined.PieChart, "No budget for ${Labels.month(month)}", "Set a limit for the whole month or for single categories.", "Set budget") { adding = true } }
+            item { EmptyState(Icons.Rounded.PieChart, "No budget for ${Labels.month(month)}", "Set a limit for the whole month or for single categories.", "Set budget") { adding = true } }
             if (state.budgets.any { it.month == previous }) item {
                 ChromiumButton("Copy budgets from ${Labels.month(previous)}", { vm.copyBudgets(previous, month) }, Modifier.fillMaxWidth(), filled = false)
             }
         }
-        if (over > 0) item { Banner("${Labels.count(over, "budget")} over the limit.", "bad", Icons.Outlined.WarningAmber) }
+        if (over > 0) item { Banner("${Labels.count(over, "budget")} over the limit.", "bad", Icons.Rounded.Warning) }
         items(statuses, key = { it.budget.id }) { s ->
             val tint = when { s.overspent -> c.danger; s.utilizationPercent >= 85 -> c.warning; else -> c.accent }
             val total = s.budget.category == "__TOTAL__"
             ChromiumCard(onClick = { editing = s.budget.id }) {
                 CardHeader(Labels.of(s.budget.category), "${state.money(s.spentMinor)} of ${state.money(s.budget.limitMinor)}",
-                    if (total) Icons.Outlined.PieChart else categoryIcon(s.budget.category), tint) { Amount(Labels.percent(s.utilizationPercent), color = tint) }
+                    if (total) Icons.Rounded.PieChart else categoryIcon(s.budget.category), tint) { Amount(Labels.percent(s.utilizationPercent), color = tint) }
                 ChromiumProgressIndicator((s.utilizationPercent / 100).toFloat(), color = tint)
                 Caption(when {
                     s.overspent -> "${state.money(-s.remainingMinor)} over"

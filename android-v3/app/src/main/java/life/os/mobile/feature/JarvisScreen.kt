@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,13 +51,13 @@ fun JarvisScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             Box(Modifier.weight(1f)) {
                 ChromiumStatusIndicator(if (preview) "Preview · no AI model" else "Disconnected · no AI model", if (preview) "info" else "warn")
             }
-            if (state.jarvis.isNotEmpty()) IconAction(Icons.Outlined.DeleteSweep, "Clear conversation", { clearing = true })
-            IconAction(Icons.Outlined.Tune, "JARVIS settings", { settings = true })
+            if (state.jarvis.isNotEmpty()) IconAction(Icons.Rounded.DeleteSweep, "Clear conversation", { clearing = true })
+            IconAction(Icons.Rounded.Tune, "JARVIS settings", { settings = true })
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.jarvis.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IconBadge(Icons.Outlined.AutoAwesome, size = 64.dp)
+                    IconBadge(Icons.Rounded.AutoAwesome, size = 64.dp)
                     Text("JARVIS isn't connected yet", style = MaterialTheme.typography.titleLarge, color = c.textPrimary, textAlign = TextAlign.Center)
                     Text("You can try the chat layout, but no AI will answer. Messages stay on this phone.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, textAlign = TextAlign.Center)
                     if (!preview) LinkButton("Turn on preview replies", { vm.setJarvisPreview(true) })
@@ -72,12 +72,12 @@ fun JarvisScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             if (state.jarvisThinking) item { Caption("One moment…") }
         }
         Row(Modifier.fillMaxWidth().background(c.surface).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.Outlined.Mic, "Voice input", speak)
+            IconAction(Icons.Rounded.Mic, "Voice input", speak)
             TextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message JARVIS", color = c.textMuted) }, maxLines = 4, shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = TextFieldDefaults.colors(focusedContainerColor = c.elevated, unfocusedContainerColor = c.elevated, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
             Spacer(Modifier.width(8.dp))
-            FilledIconButton({ vm.sendJarvis(draft); draft = "" }, Modifier.size(48.dp), enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Outlined.Send, "Send") }
+            FilledIconButton({ vm.sendJarvis(draft); draft = "" }, Modifier.size(48.dp), enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
         }
     }
     if (settings) AppSheet("JARVIS settings", { settings = false }) {

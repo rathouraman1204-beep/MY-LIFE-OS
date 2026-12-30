@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,11 +51,11 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 if (flow.expectedIncomeMinor > 0) Text("${state.money(flow.expectedIncomeMinor)} more income expected", color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                 val roomy = usableWidth() >= 360
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroButton("Expense", Icons.Outlined.Add.takeIf { roomy }, Modifier.weight(1f)) { actions.add(QuickAdd.Expense) }
-                    HeroButton("Income", Icons.Outlined.SouthWest.takeIf { roomy }, Modifier.weight(1f), primary = false) { actions.add(QuickAdd.Income) }
+                    HeroButton("Expense", Icons.Rounded.Add.takeIf { roomy }, Modifier.weight(1f)) { actions.add(QuickAdd.Expense) }
+                    HeroButton("Income", Icons.Rounded.SouthWest.takeIf { roomy }, Modifier.weight(1f), primary = false) { actions.add(QuickAdd.Income) }
                     FilledIconButton({ actions.add(QuickAdd.Transfer) }, Modifier.size(48.dp), shape = RoundedCornerShape(14.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(Color.White.copy(alpha = 0.14f).compositeOver(c.hero), c.onHero)) {
-                        Icon(Icons.Outlined.SwapHoriz, "Transfer")
+                        Icon(Icons.Rounded.SwapHoriz, "Transfer")
                     }
                 }
             }
@@ -63,7 +63,7 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("Accounts", "Manage", { actions.go(Routes.Accounts) }) {
                 if (balances.isEmpty()) ListCard {
-                    ListRow("Add your first account", "Cash, bank, or card", Icons.Outlined.AccountBalanceWallet, onClick = { actions.go(Routes.Accounts) }, chevron = true)
+                    ListRow("Add your first account", "Cash, bank, or card", Icons.Rounded.AccountBalanceWallet, onClick = { actions.go(Routes.Accounts) }, chevron = true)
                 } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(balances, key = { it.account.id }) { b ->
                         ChromiumCard(Modifier.width(156.dp), onClick = { actions.openTransactions(b.account.id) }, padding = 14.dp, spacing = 6.dp) {
@@ -78,7 +78,7 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("Recent transactions", if (state.transactions.isEmpty()) null else "See all", { actions.go(Routes.Transactions) }) {
                 if (state.transactions.isEmpty()) ListCard {
-                    ListRow("No transactions yet", "Add an expense or import a backup in Settings.", Icons.AutoMirrored.Outlined.ReceiptLong, onClick = { actions.go(Routes.Transactions) }, chevron = true)
+                    ListRow("No transactions yet", "Add an expense or import a backup in Settings.", Icons.AutoMirrored.Rounded.ReceiptLong, onClick = { actions.go(Routes.Transactions) }, chevron = true)
                 } else Rows(state.transactions.take(4)) { tx -> TransactionRow(state, tx) { editing = tx.id } }
             }
         }
@@ -89,18 +89,18 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                         budget == null -> "Set a monthly spending limit"
                         budget.remainingMinor < 0 -> "${state.money(-budget.remainingMinor)} over budget"
                         else -> "${state.money(budget.remainingMinor)} left of ${state.money(budget.limitMinor)}"
-                    }, Icons.Outlined.PieChart, if ((budget?.remainingMinor ?: 0) < 0) c.danger else c.accent, { actions.go(Routes.Budgets) }, chevron = true)
+                    }, Icons.Rounded.PieChart, if ((budget?.remainingMinor ?: 0) < 0) c.danger else c.accent, { actions.go(Routes.Budgets) }, chevron = true)
                     Hairline()
                     ListRow("Loans & EMI", dues.firstOrNull()?.let { (l, d) -> "${l.name}: ${state.money(l.emiMinor)} due ${Labels.shortDate(d)}" }
                         ?: if (state.loans.isEmpty()) "Track loans and EMI payments" else "All loans paid off",
-                        Icons.Outlined.CreditCard, c.warning, { actions.go(Routes.Emi) }, chevron = true)
+                        Icons.Rounded.CreditCard, c.warning, { actions.go(Routes.Emi) }, chevron = true)
                     Hairline()
                     ListRow("Savings", if (state.savings.isEmpty()) "Save toward a goal" else "${state.money(saved)} saved of ${state.money(target)}",
-                        Icons.Outlined.Savings, c.success, { actions.go(Routes.Savings) }, chevron = true)
+                        Icons.Rounded.Savings, c.success, { actions.go(Routes.Savings) }, chevron = true)
                     Hairline()
-                    ListRow("Spending insights", "Where your money goes each month", Icons.Outlined.BarChart, c.info, { actions.go(Routes.Analytics) }, chevron = true)
+                    ListRow("Spending insights", "Where your money goes each month", Icons.Rounded.BarChart, c.info, { actions.go(Routes.Analytics) }, chevron = true)
                     Hairline()
-                    ListRow("What-if planner", "See how changes affect your future balance", Icons.Outlined.Tune, onClick = { actions.go(Routes.Simulator) }, chevron = true)
+                    ListRow("What-if planner", "See how changes affect your future balance", Icons.Rounded.Tune, onClick = { actions.go(Routes.Simulator) }, chevron = true)
                 }
             }
         }

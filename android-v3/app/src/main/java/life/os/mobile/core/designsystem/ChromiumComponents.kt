@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -111,15 +111,6 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-fun IconBadge(icon: ImageVector, tint: Color? = null, size: Dp = 40.dp) {
-    val colors = LocalChromium.current
-    val c = tint ?: colors.accent
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(colors.soft(c)), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = c, modifier = Modifier.size(size * 0.52f))
-    }
-}
-
-@Composable
 fun ListRow(
     title: String,
     subtitle: String? = null,
@@ -143,7 +134,7 @@ fun ListRow(
             if (!subtitle.isNullOrBlank()) Caption(subtitle, maxLines = 2)
         }
         trailing?.invoke()
-        if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.textMuted)
+        if (chevron) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textMuted)
     }
 }
 
@@ -218,7 +209,11 @@ fun ChromiumChip(text: String, selected: Boolean, onClick: () -> Unit, modifier:
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+            if (icon != null) {
+                val hue = iconHue(icon, null, colors)
+                val glyph = if (hue == IconHue.Slate) fg else if (colors.dark) lerp(hue.base, Color.White, 0.4f) else hue.base
+                Icon(icon, null, tint = glyph, modifier = Modifier.size(20.dp))
+            }
             Text(text, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -301,7 +296,7 @@ fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, tint: Colo
 fun MoreMenu(label: String, vararg items: Pair<String, () -> Unit>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconAction(Icons.Outlined.MoreVert, label, { open = true })
+        IconAction(Icons.Rounded.MoreVert, label, { open = true })
         DropdownMenu(open, { open = false }, containerColor = LocalChromium.current.surface) {
             items.forEach { (text, action) ->
                 DropdownMenuItem(text = { Text(text, color = LocalChromium.current.textPrimary) }, onClick = { open = false; action() })
@@ -371,7 +366,7 @@ fun PickerField(label: String, value: String, icon: ImageVector, modifier: Modif
             Text(label, color = colors.textMuted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             Text(value, color = colors.textPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (onClear != null) IconAction(Icons.Outlined.Close, "Clear $label", onClear) else Spacer(Modifier.width(8.dp))
+        if (onClear != null) IconAction(Icons.Rounded.Close, "Clear $label", onClear) else Spacer(Modifier.width(8.dp))
     }
 }
 
@@ -379,8 +374,8 @@ fun PickerField(label: String, value: String, icon: ImageVector, modifier: Modif
 @Composable
 fun DateField(label: String, value: String, modifier: Modifier = Modifier, optional: Boolean = false, compact: String? = null, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    if (compact != null) ChromiumChip(compact, false, { open = true }, modifier.semantics { contentDescription = "$label: $compact" }, Icons.Outlined.CalendarToday)
-    else PickerField(label, if (value.isBlank()) "Not set" else Labels.date(value), Icons.Outlined.CalendarToday, modifier,
+    if (compact != null) ChromiumChip(compact, false, { open = true }, modifier.semantics { contentDescription = "$label: $compact" }, Icons.Rounded.CalendarToday)
+    else PickerField(label, if (value.isBlank()) "Not set" else Labels.date(value), Icons.Rounded.CalendarToday, modifier,
         onClear = if (optional && value.isNotBlank()) ({ onChange("") }) else null) { open = true }
     if (open) {
         val initial = runCatching { LocalDate.parse(value) }.getOrDefault(LocalDate.now())
@@ -402,7 +397,7 @@ fun DateField(label: String, value: String, modifier: Modifier = Modifier, optio
 @Composable
 fun TimeField(label: String, value: String, modifier: Modifier = Modifier, fallback: String = "09:00", onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    PickerField(label, if (value.isBlank()) "None" else Labels.time(value), Icons.Outlined.Schedule, modifier,
+    PickerField(label, if (value.isBlank()) "None" else Labels.time(value), Icons.Rounded.Schedule, modifier,
         onClear = if (value.isNotBlank()) ({ onChange("") }) else null) { open = true }
     if (open) {
         val initial = runCatching { LocalTime.parse(value.ifBlank { fallback }) }.getOrDefault(LocalTime.of(9, 0))
@@ -422,13 +417,13 @@ fun TimeField(label: String, value: String, modifier: Modifier = Modifier, fallb
 fun PeriodSwitcher(label: String, onPrev: () -> Unit, onNext: () -> Unit, onReset: (() -> Unit)? = null) {
     val colors = LocalChromium.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous", onPrev)
+        IconAction(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous", onPrev)
         Box(
             Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                 .then(if (onReset != null) Modifier.clickable(onClickLabel = "Go to today", onClick = onReset) else Modifier),
             contentAlignment = Alignment.Center,
         ) { Text(label, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
-        IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next", onNext)
+        IconAction(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next", onNext)
     }
 }
 
@@ -475,7 +470,7 @@ fun CheckCircle(checked: Boolean, label: String, onToggle: () -> Unit, tint: Col
             Modifier.size(24.dp).clip(CircleShape).background(if (checked) c else Color.Transparent)
                 .border(2.dp, if (checked) c else colors.outline, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { if (checked) Icon(Icons.Outlined.Check, null, tint = colors.accentForeground, modifier = Modifier.size(16.dp)) }
+        ) { if (checked) Icon(Icons.Rounded.Check, null, tint = colors.accentForeground, modifier = Modifier.size(16.dp)) }
     }
 }
 
@@ -540,8 +535,8 @@ fun ChromiumSearchBar(value: String, onValueChange: (String) -> Unit, placeholde
     TextField(
         value, onValueChange, Modifier.fillMaxWidth(), singleLine = true,
         placeholder = { Text(placeholder, color = colors.textMuted, maxLines = 1) },
-        leadingIcon = { Icon(Icons.Outlined.Search, null, tint = colors.textMuted) },
-        trailingIcon = if (value.isNotEmpty()) ({ IconAction(Icons.Outlined.Close, "Clear search", { onValueChange("") }) }) else null,
+        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = colors.textMuted) },
+        trailingIcon = if (value.isNotEmpty()) ({ IconAction(Icons.Rounded.Close, "Clear search", { onValueChange("") }) }) else null,
         shape = RoundedCornerShape(16.dp),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = colors.elevated, unfocusedContainerColor = colors.elevated,

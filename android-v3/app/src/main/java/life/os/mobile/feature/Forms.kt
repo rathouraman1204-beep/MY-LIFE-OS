@@ -9,8 +9,8 @@ import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,7 +89,7 @@ fun AddScreen(addLabel: String, onAdd: (() -> Unit)?, content: LazyListScope.() 
         if (onAdd != null) ExtendedFloatingActionButton(
             onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             containerColor = c.accent, contentColor = c.accentForeground,
-            icon = { Icon(Icons.Outlined.Add, null) }, text = { Text(addLabel) },
+            icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(addLabel) },
         )
     }
 }
