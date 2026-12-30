@@ -96,9 +96,9 @@ object ProtectionNotices {
             .addAction(action(context, "Pause 15 min", PAUSE)).build())
     }
 
-    fun disconnected(context: Context) {
+    fun disconnected(context: Context, text: String = "Android disconnected the service. Tap for steps to reconnect it.") {
         post(context, RECOVERY_ID, STATUS_CHANNEL, builder(context, STATUS_CHANNEL, "Feed protection stopped",
-            "Android disconnected the service. Tap for steps to reconnect it.").setAutoCancel(true).build())
+            text).setAutoCancel(true).build())
     }
 
     fun clear(context: Context, id: Int) = manager(context).cancel(id)

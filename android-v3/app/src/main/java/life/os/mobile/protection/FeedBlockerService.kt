@@ -3,6 +3,16 @@ package life.os.mobile.protection
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import life.os.mobile.core.common.Labels
+import life.os.mobile.core.navigation.Routes
+import life.os.mobile.feature.BlockInfo
+import life.os.mobile.feature.BlockOverlay
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Handler
@@ -43,6 +53,18 @@ open class FeedBlockerService : AccessibilityService() {
     private var wasEnforcing = false
     private val otherScan = Runnable { checkOther() }
     private val refresh = Runnable { refresh() }
+    private var limits: List<AppLimit> = emptyList()
+    private var limitPkg: String? = null
+    private var limitJob: Job? = null
+    private var theme = "system"
+    private var listening = false
+    private val overlay by lazy { BlockOverlay(this) }
+    private val limitCheck = Runnable { checkLimit() }
+    private val system = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) { overlay.hide(); stopLimitWatch() } else refresh()
+        }
+    }
 
     public override fun onServiceConnected() {
         super.onServiceConnected()
@@ -50,12 +72,17 @@ open class FeedBlockerService : AccessibilityService() {
         Protection.onChanged = { refresh() }
         ProtectionNotices.clear(this, ProtectionNotices.RECOVERY_ID)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { s ->
+            s.launch { runCatching { theme = Widgets.database(applicationContext).preferences().get()?.theme ?: "system" } }
             s.launch {
                 runCatching { Widgets.database(applicationContext).study().observeTimer() }.getOrNull()
                     ?.catch { timer = null; refresh() }
                     ?.collect { timer = it; refresh() }
             }
         }
+        val filter = IntentFilter().apply {
+            listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_DATE_CHANGED).forEach(::addAction)
+        }
+        listening = runCatching { ContextCompat.registerReceiver(this, system, filter, ContextCompat.RECEIVER_NOT_EXPORTED) }.isSuccess
         refresh()
     }
 
@@ -66,6 +93,7 @@ open class FeedBlockerService : AccessibilityService() {
         if (scope == null) return
         val now = System.currentTimeMillis()
         config = Protection.load(this)
+        limits = AppLimits.all(this)
         issue = if (subscribe()) null else "Android didn't let AMAX watch the selected apps."
         val left = Protection.focusLeft(timer, now)
         Protection.report(ServiceLink(connected = true, focusing = left > 0, issue = issue))
@@ -76,12 +104,14 @@ open class FeedBlockerService : AccessibilityService() {
             (config.pausedUntil - now).takeIf { it > 0 },
             left.takeIf { config.focusOnly && it in 1 until Long.MAX_VALUE },
             (SnapDiagnostics.checkUntil - now).takeIf { it > 0 },
+            limits.map { it.pausedUntil - now }.filter { it > 0 }.minOrNull(),
         )
         waits.minOrNull()?.let { main.postDelayed(refresh, it + 250) }
         if (status == ProtectionStatus.Active) queue() else cancelScan()
         val enforcing = Protection.enforcing(config, Protection.link.value, now)
         if (other != null && enforcing && !wasEnforcing) queueOther()
         wasEnforcing = enforcing
+        if (limits.isNotEmpty()) watchLimit(limitPkg ?: currentPackage(), 0)
     }
 
     protected open fun currentInfo(): AccessibilityServiceInfo? = serviceInfo
@@ -99,7 +129,8 @@ open class FeedBlockerService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (scope == null) return
         val pkg = event.packageName?.toString()
-        if (pkg != null && pkg in watched()) {
+        if (pkg != null && limits.any { it.pkg == pkg } && (pkg != limitPkg || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) watchLimit(pkg, 150)
+        if (pkg != null && watchesOther(pkg)) {
             other = pkg
             otherWindow = event.windowId
             retried = false
@@ -167,7 +198,61 @@ open class FeedBlockerService : AccessibilityService() {
 
     private fun watched(): Set<String> = buildSet {
         if (config.snap.isNotEmpty() || SnapDiagnostics.checking()) add(SnapDetector.PKG)
+        limits.forEach { add(it.pkg) }
     }
+
+    private fun watchesOther(pkg: String) = pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking())
+
+    private fun currentPackage(): String? = runCatching { activeRoot()?.let { r -> r.packageName?.toString().also { release(r) } } }.getOrNull()
+
+    private fun watchLimit(pkg: String?, delay: Long) {
+        if (pkg == null || limits.none { it.pkg == pkg }) return
+        limitPkg = pkg
+        main.removeCallbacks(limitCheck)
+        main.postDelayed(limitCheck, delay)
+    }
+
+    private fun stopLimitWatch() {
+        main.removeCallbacks(limitCheck)
+        limitJob?.cancel()
+        limitPkg = null
+    }
+
+    /** Runs while a limited app is in front, and wakes when its remaining time should run out. */
+    private fun checkLimit() {
+        val pkg = limitPkg ?: return
+        val limit = limits.find { it.pkg == pkg }
+        val now = System.currentTimeMillis()
+        if (limit == null || limit.paused(now) || issue != null || !usable()) return stopLimitWatch()
+        val front = currentPackage()
+        if (front == null) return watchLimit(pkg, 1000)
+        if (front != pkg) return stopLimitWatch()
+        limitJob?.cancel()
+        limitJob = scope?.launch {
+            val used = withContext(usageDispatcher) { AppLimits.usage(applicationContext, setOf(pkg), now)?.get(pkg) }
+            if (used == null) return@launch stopLimitWatch()
+            val left = limit.limitMs - used
+            if (left > 0) watchLimit(pkg, minOf(left + 500, 60_000, AppLimits.nextReset(now) - now + 500))
+            else if (currentPackage() == pkg) blockLimit(limit, used, now)
+        }
+    }
+
+    private fun blockLimit(limit: AppLimit, used: Long, now: Long) {
+        stopLimitWatch()
+        if (!performGlobalAction(GLOBAL_ACTION_HOME)) return fail("Android couldn't leave ${AppLimits.label(this, limit.pkg)}.")
+        Protection.countBlock(this)
+        val name = AppLimits.label(this, limit.pkg)
+        val info = BlockInfo("Daily limit reached", "$name is done for today", "You've used the time you set for this app.",
+            listOf("Used today" to Labels.duration((used / 60_000).toInt()), "Daily limit" to Labels.duration(limit.minutes),
+                "Resets" to "Midnight (${ProtectionNotices.time(this, AppLimits.nextReset(now))})"),
+            "Manage limits", "Pause this limit for 15 minutes")
+        val open = { runCatching { startActivity(Widgets.openIntent(this, Routes.Limits)) }; Unit }
+        val shown = showPanel(info, open) { AppLimits.pause(this, limit.pkg, System.currentTimeMillis() + Protection.PAUSE_MS) }
+        if (!shown) open()
+    }
+
+    protected open fun showPanel(info: BlockInfo, manage: () -> Unit, pause: () -> Unit) = overlay.show(theme, info, manage, pause)
+    protected open val usageDispatcher: kotlinx.coroutines.CoroutineDispatcher get() = Dispatchers.IO
 
     private fun queueOther(delay: Long = 0) {
         if (otherQueued) return
@@ -194,7 +279,7 @@ open class FeedBlockerService : AccessibilityService() {
     private fun checkOther() {
         otherQueued = false
         val pkg = other ?: return
-        if (scope == null || pkg !in watched() || !usable()) return
+        if (scope == null || !watchesOther(pkg) || !usable()) return
         val now = System.currentTimeMillis()
         if (config.pausedUntil in 1..now) Protection.resume(this)
         else if (Protection.link.value.focusing && Protection.focusLeft(timer, now) == 0L) refresh()
@@ -250,6 +335,9 @@ open class FeedBlockerService : AccessibilityService() {
         queued = false
         pending = null
         other = null
+        limitPkg = null
+        overlay.hide()
+        if (listening) { runCatching { unregisterReceiver(system) }; listening = false }
         otherQueued = false
         SnapDiagnostics.checkUntil = 0
         if (scope == null) return
@@ -265,7 +353,7 @@ open class FeedBlockerService : AccessibilityService() {
         val was = scope != null
         detach()
         // Turning the service off in Settings is deliberate. Only warn when access remains.
-        if (was && config.anyFeedRule && Protection.hasAccess(this)) ProtectionNotices.disconnected(this)
+        if (was && (config.anyFeedRule || limits.isNotEmpty()) && Protection.hasAccess(this)) ProtectionNotices.disconnected(this)
         return super.onUnbind(intent)
     }
 

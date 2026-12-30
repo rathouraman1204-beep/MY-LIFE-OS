@@ -36,6 +36,7 @@ object Routes {
     const val WeeklyReview = "weekly-review"
     const val MonthlyReview = "monthly-review"
     const val Protection = "protection"
+    const val Limits = "app-limits"
     const val SnapCheck = "snap-check"
     const val Phone = "phone"
     const val Backups = "backups"
@@ -72,6 +73,7 @@ val Destinations = listOf(
     Destination(Routes.Focus, "Focus", "Growth"),
     Destination(Routes.Protection, "Protection", "Growth"),
     Destination(Routes.SnapCheck, "Snapchat diagnostics", "Growth"),
+    Destination(Routes.Limits, "App limits", "Growth"),
     Destination(Routes.Learning, "Learning", "Growth"),
     Destination(Routes.Goals, "Goals", "Growth"),
     Destination(Routes.Projects, "Projects", "Growth"),

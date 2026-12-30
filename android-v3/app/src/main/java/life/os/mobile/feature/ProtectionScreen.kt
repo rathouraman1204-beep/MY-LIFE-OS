@@ -41,7 +41,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import life.os.mobile.protection.*
 
 @Composable
-fun ProtectionScreen() {
+fun ProtectionScreen(initial: String = "feeds") {
+    var section by rememberSaveable { mutableStateOf(initial) }
     val c = LocalChromium.current
     val context = LocalContext.current
     val actions = LocalActions.current
@@ -80,7 +81,12 @@ fun ProtectionScreen() {
     }
     fun allowNotices() = if (Build.VERSION.SDK_INT >= 33 && !denied && !notify) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotices()
 
+    val view = ProtectionView(config, access, link, status, revision + tick)
+    LaunchedEffect(revision) { ProtectionHealth.sync(context) }
     ScreenList {
+        item { FilterRow(listOf("feeds", "limits", "setup"), section, { mapOf("feeds" to "Feeds", "limits" to "App limits", "setup" to "Setup & help").getValue(it) }) { section = it } }
+        if (section == "limits") limitItems(view)
+        if (section == "feeds") {
         item {
             ChromiumCard {
                 CardHeader("Feed protection", icon = Icons.Rounded.Shield) { ChromiumStatusIndicator(status.title, status.tone) }
@@ -130,6 +136,8 @@ fun ProtectionScreen() {
                 Segmented(listOf(false, true), config.focusOnly, { if (it) "During focus" else "Always" }) { v -> Protection.update(context) { it.copy(focusOnly = v) } }
             }
         }
+        }
+        if (section == "setup") {
         item {
             Section("Notifications") {
                 ListCard {
@@ -152,7 +160,11 @@ fun ProtectionScreen() {
                     Hairline()
                     ListRow("Notifications", if (notify) "Allowed" else "Off. Optional, but needed for alerts.", Icons.Rounded.Notifications, onClick = { allowNotices() }, chevron = true)
                     Hairline()
-                    ListRow("Battery settings", "If protection stops in the background, allow AMAX to run without battery limits.", Icons.Rounded.BatteryChargingFull,
+                    ListRow("Battery settings", when {
+                        DeviceHealth.restricted(context) -> "Android is restricting AMAX in the background."
+                        DeviceHealth.unrestricted(context) -> "Unrestricted"
+                        else -> "Optimized. Android may stop AMAX in the background."
+                    }, Icons.Rounded.BatteryChargingFull,
                         onClick = { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }, chevron = true)
                     Hairline()
                     ListRow("App info", "Use this for restricted settings or your phone maker's background options.", Icons.Rounded.Info, onClick = { open(appInfo) }, chevron = true)
@@ -160,7 +172,18 @@ fun ProtectionScreen() {
             }
         }
         item {
-            Section("Limits") {
+            Section(if (DeviceHealth.vivo()) "Keeping AMAX running on Vivo" else "If protection keeps stopping") {
+                ChromiumCard {
+                    Body("1. Turn AMAX protection off and on again in Accessibility settings.")
+                    Body("2. In App info, allow background activity and set battery use to Unrestricted.")
+                    Body(if (DeviceHealth.vivo()) "3. In iManager or Settings, allow Autostart for AMAX and allow high background power usage. Lock AMAX in Recents if that option exists."
+                    else "3. On Vivo, Xiaomi, Oppo, and similar phones, also allow Autostart for AMAX.")
+                    Caption("Android doesn't tell apps about phone makers' own battery switches. If one of them stops AMAX, protection shows as Disconnected. Force-stopping AMAX also stops protection.")
+                }
+            }
+        }
+        item {
+            Section("What to expect") {
                 ChromiumCard {
                     Body("AMAX recognizes feeds by their layout in the Instagram, YouTube, and Snapchat apps. An app update, split screen, or a browser can stop it from working, so blocking isn't guaranteed.")
                     Body("AMAX checks layout and, in Snapchat, the labels of selected tabs. Messages aren't read, and AMAX keeps just today's total and the latest Snapchat result.")
@@ -176,6 +199,7 @@ fun ProtectionScreen() {
                     Body("AMAX won't take screenshots, keep browsing history, or decrypt traffic.")
                 }
             }
+        }
         }
     }
 
