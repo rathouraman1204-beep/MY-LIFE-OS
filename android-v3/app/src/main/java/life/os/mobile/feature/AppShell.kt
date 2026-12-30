@@ -106,7 +106,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
     CompositionLocalProvider(LocalActions provides actions) {
       ModalNavigationDrawer(
         drawerContent = {
-            AppDrawer(state, drawer) { r ->
+            // Hidden drawer items stay out of the accessibility tree.
+            if (drawer.isOpen || drawer.targetValue == DrawerValue.Open || drawer.isAnimationRunning) AppDrawer(state, drawer) { r ->
                 scope.launch { drawer.close() }
                 actions.go(r)
             }
