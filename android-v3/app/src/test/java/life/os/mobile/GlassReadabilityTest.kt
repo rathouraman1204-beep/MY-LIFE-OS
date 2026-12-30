@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import life.os.mobile.core.designsystem.DarkPalette
 import life.os.mobile.core.designsystem.LightPalette
+import androidx.compose.ui.graphics.compositeOver
+import life.os.mobile.core.designsystem.backdropTint
+import life.os.mobile.core.designsystem.barGlass
 import life.os.mobile.core.designsystem.glassColors
 import life.os.mobile.core.designsystem.isDarkTheme
 import org.junit.Assert.assertEquals
@@ -38,6 +41,17 @@ class GlassReadabilityTest {
             readable("hero muted", p.onHeroMuted, p.hero)
             readable("hero glass", p.onHeroMuted, if (p.dark) Color(0xFF3D2F5E) else Color(0xFF52388C))
             listOf(p.accent, p.success, p.warning, p.danger, p.info).forEach { readable("status dark=${p.dark}", it, p.soft(it)) }
+        }
+    }
+
+    @Test
+    fun translucentGlassKeepsContrastOverAnyContent() {
+        for (p in listOf(LightPalette, DarkPalette)) for (level in 0..2) {
+            listOf(p.textPrimary, p.textSecondary, p.textMuted, p.accent).forEach { readable("backdrop", it, backdropTint(p, level)) }
+            for (blurred in listOf(true, false)) for (under in listOf(Color.Black, Color.White, p.hero, p.accent, p.canvas)) {
+                val bg = barGlass(p, level, blurred).compositeOver(under)
+                readable("bar dark=${p.dark} level=$level", p.textSecondary, bg)
+            }
         }
     }
 

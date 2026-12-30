@@ -101,6 +101,7 @@ class AppHarness(private val rule: AndroidComposeTestRule<*, ComponentActivity>)
                     canvas.drawColor(android.graphics.Color.argb((params.dimAmount * 255).toInt(), 0, 0, 0))
                 }
                 val loc = IntArray(2).also { view.getLocationOnScreen(it) }
+                if (view === decor && hardwareCopy(bitmap)) return@forEach
                 canvas.save()
                 canvas.translate(loc[0].toFloat(), loc[1].toFloat())
                 view.draw(canvas)
@@ -108,6 +109,32 @@ class AppHarness(private val rule: AndroidComposeTestRule<*, ComponentActivity>)
             }
         }
         return bitmap
+    }
+
+    /** Uses Android's hardware renderer so blur and render layers appear in captures. */
+    private fun hardwareCopy(target: Bitmap): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 31) return false
+        System.setProperty("robolectric.pixelCopyRenderMode", "hardware")
+        var ok = false
+        android.view.PixelCopy.request(rule.activity.window, target, { ok = it == android.view.PixelCopy.SUCCESS }, android.os.Handler(Looper.getMainLooper()))
+        shadowOf(Looper.getMainLooper()).idle()
+        return ok
+    }
+
+    /** Simulates system bars and, optionally, an open keyboard. Sizes are in dp. */
+    fun insets(status: Int = 28, navigation: Int = 24, keyboard: Int = 0) {
+        val d = rule.activity.resources.displayMetrics.density
+        fun px(dp: Int) = androidx.core.graphics.Insets.of(0, 0, 0, (dp * d).toInt())
+        val types = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+        val nav = androidx.core.view.WindowInsetsCompat.Type.navigationBars()
+        val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
+        val built = androidx.core.view.WindowInsetsCompat.Builder()
+            .setInsets(types, androidx.core.graphics.Insets.of(0, (status * d).toInt(), 0, 0)).setVisible(types, true)
+            .setInsets(nav, px(navigation)).setVisible(nav, true)
+            .setInsets(ime, px(keyboard)).setVisible(ime, keyboard > 0)
+            .build()
+        rule.runOnUiThread { androidx.core.view.ViewCompat.dispatchApplyWindowInsets(rule.activity.window.decorView, built) }
+        settle()
     }
 
     fun save(dir: String, name: String) {

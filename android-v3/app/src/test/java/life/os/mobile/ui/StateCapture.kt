@@ -27,6 +27,21 @@ class SheetCapture : StateCapture() {
     @Test fun expenseDark() = expense("dark", "expense-sheet-dark")
     @Test fun drawerLight() = drawer("light", "drawer-light")
     @Test fun drawerDark() = drawer("dark", "drawer-dark")
+    private fun scrolled(route: String?, theme: String, name: String) {
+        open(route, theme); app.insets()
+        rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(startY = centerY, endY = centerY - 260f, durationMillis = 600) }
+        app.save(dir, name)
+    }
+    @Test fun scrolledLight() = scrolled(null, "light", "scrolled-today-light")
+    @Test fun scrolledDark() = scrolled(null, "dark", "scrolled-today-dark")
+    @Test fun scrolledMoney() = scrolled("money", "light", "scrolled-money-light")
+    @Test fun chat() {
+        open("jarvis", "dark"); app.insets()
+        rule.runOnUiThread { repeat(8) { app.vm.sendJarvis("Message number ${it + 1}") } }
+        await("chat") { state.jarvis.size >= 8 }
+        app.save(dir, "jarvis-chat-dark")
+    }
+    @Test fun keyboard() { open("jarvis"); app.insets(keyboard = 300); app.save(dir, "jarvis-keyboard-light") }
     @Test fun quickAdd() { open(null); tapIcon("Quick add"); app.save(dir, "quick-add-light") }
 }
 
