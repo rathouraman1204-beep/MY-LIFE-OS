@@ -107,16 +107,16 @@ fun PhoneServicesScreen() {
     val manager = remember { AppWidgetManager.getInstance(context) }
     val canPin = runCatching { manager.isRequestPinAppWidgetSupported }.getOrDefault(false)
     val widgets = listOf(
-        Triple("Today", "Your day at a glance", TodayWidgetProvider::class.java),
-        Triple("Tasks", "Open tasks for today", TodoWidgetProvider::class.java),
-        Triple("Spending", "What you've spent today", ExpenseWidgetProvider::class.java),
-        Triple("Focus", "Status of your focus timer", TimerWidgetProvider::class.java),
+        Triple("Today", "Spending, tasks, and focus at a glance", TodayWidgetProvider::class.java),
+        Triple("Tasks", "Tick off and add today's tasks", TodoWidgetProvider::class.java),
+        Triple("Spending", "Today's total and quick expense entry", ExpenseWidgetProvider::class.java),
+        Triple("Focus", "Start, pause, and finish your timer", TimerWidgetProvider::class.java),
     )
     ScreenList(24.dp) {
         item {
             Section("Home screen widgets") {
                 Rows(widgets) { (name, detail, cls) ->
-                    ListRow(name, detail, Icons.Rounded.Widgets, c.info, trailing = if (!canPin) null else ({
+                    ListRow(name, detail, routeIcon(mapOf("Today" to "today", "Tasks" to Routes.Planner, "Spending" to "money", "Focus" to Routes.Focus).getValue(name)), c.info, trailing = if (!canPin) null else ({
                         LinkButton("Add", {
                             val ok = runCatching { manager.requestPinAppWidget(ComponentName(context, cls), null, null) }.getOrDefault(false)
                             if (!ok) actions.notify("Add it from your home screen's widget picker.")

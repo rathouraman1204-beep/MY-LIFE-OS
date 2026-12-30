@@ -35,39 +35,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <receiver
-            android:name=".widget.TodoWidgetProvider"
-            android:exported="true"
-            android:label="AMAX tasks">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/today_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.ExpenseWidgetProvider"
-            android:exported="true"
-            android:label="AMAX spending">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/today_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.TimerWidgetProvider"
-            android:exported="true"
-            android:label="AMAX focus">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/today_widget_info" />
-        </receiver>
         <service
             android:name=".assist.JarvisTileService"
             android:exported="true"
@@ -81,13 +48,57 @@
         <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="AMAX Today">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/today_widget_info" />
+                android:resource="@xml/widget_today_info" />
         </receiver>
+        <receiver
+            android:name=".widget.ExpenseWidgetProvider"
+            android:exported="true"
+            android:label="AMAX spending">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_expense_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.TimerWidgetProvider"
+            android:exported="true"
+            android:label="AMAX focus">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_focus_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.TodoWidgetProvider"
+            android:exported="true"
+            android:label="AMAX tasks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tasks_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".widget.QuickAddActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="life.os.mobile.v3.quickadd"
+            android:theme="@style/Theme.QuickAdd"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

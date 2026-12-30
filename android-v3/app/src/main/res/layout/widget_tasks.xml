@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/w_bg" android:padding="14dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/wt_tasks" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+<TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tasks" android:textSize="15sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+<ImageView android:id="@+id/w_add" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_btn" android:padding="9dp" android:src="@drawable/wi_add" android:contentDescription="Add task"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical">
+<LinearLayout android:id="@+id/w_row0" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="46dp" android:gravity="center_vertical" android:visibility="visible" android:orientation="horizontal">
+<FrameLayout android:id="@+id/w_c0" android:layout_width="44dp" android:layout_height="44dp">
+<ImageView android:id="@+id/w_r0" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/w_ring" android:importantForAccessibility="no"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/w_o0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="46dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/w_t0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Task" android:textSize="14sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_m0" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_row1" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="46dp" android:gravity="center_vertical" android:visibility="visible" android:orientation="horizontal">
+<FrameLayout android:id="@+id/w_c1" android:layout_width="44dp" android:layout_height="44dp">
+<ImageView android:id="@+id/w_r1" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/w_ring" android:importantForAccessibility="no"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/w_o1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="46dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/w_t1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Task" android:textSize="14sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_m1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_row2" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="46dp" android:gravity="center_vertical" android:visibility="visible" android:orientation="horizontal">
+<FrameLayout android:id="@+id/w_c2" android:layout_width="44dp" android:layout_height="44dp">
+<ImageView android:id="@+id/w_r2" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/w_ring" android:importantForAccessibility="no"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/w_o2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="46dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/w_t2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Task" android:textSize="14sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_m2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_row3" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="46dp" android:gravity="center_vertical" android:visibility="gone" android:orientation="horizontal">
+<FrameLayout android:id="@+id/w_c3" android:layout_width="44dp" android:layout_height="44dp">
+<ImageView android:id="@+id/w_r3" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/w_ring" android:importantForAccessibility="no"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/w_o3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="46dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/w_t3" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Task" android:textSize="14sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_m3" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_row4" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="46dp" android:gravity="center_vertical" android:visibility="gone" android:orientation="horizontal">
+<FrameLayout android:id="@+id/w_c4" android:layout_width="44dp" android:layout_height="44dp">
+<ImageView android:id="@+id/w_r4" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/w_ring" android:importantForAccessibility="no"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/w_o4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="46dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/w_t4" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Task" android:textSize="14sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_m4" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_row5" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="46dp" android:gravity="center_vertical" android:visibility="gone" android:orientation="horizontal">
+<FrameLayout android:id="@+id/w_c5" android:layout_width="44dp" android:layout_height="44dp">
+<ImageView android:id="@+id/w_r5" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/w_ring" android:importantForAccessibility="no"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/w_o5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="46dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/w_t5" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Task" android:textSize="14sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_m5" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+<TextView android:id="@+id/w_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:visibility="gone" android:text="" android:textSize="12sp" android:textColor="@color/w_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="Nothing planned today" android:textSize="14sp" android:textColor="@color/w_sub" android:visibility="gone"/>
+</LinearLayout>

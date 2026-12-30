@@ -227,8 +227,16 @@ class LifeOsViewModel @Inject constructor(
         noticeChannel.trySend(Notice(message, undo))
     }
 
+    /** Writes still in progress, so the widget pop-up can wait for them before closing. */
+    val pendingWrites = MutableStateFlow(0)
+
     /** Runs a write and reports the outcome to the user. */
-    private fun write(done: String? = null, block: suspend () -> Unit) = viewModelScope.launch {
+    private fun write(done: String? = null, block: suspend () -> Unit): kotlinx.coroutines.Job {
+        pendingWrites.value++
+        return viewModelScope.launch { runWrite(done, block) }.also { job -> job.invokeOnCompletion { pendingWrites.value-- } }
+    }
+
+    private suspend fun runWrite(done: String?, block: suspend () -> Unit) {
         try {
             block()
             if (done != null) notify(done)

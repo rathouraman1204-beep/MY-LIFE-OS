@@ -9,6 +9,12 @@ import javax.inject.Inject
 @HiltAndroidApp
 class LifeOsApplication : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var database: dagger.Lazy<life.os.mobile.core.database.LifeOsDatabase>
+
+    override fun onCreate() {
+        super.onCreate()
+        life.os.mobile.widget.Widgets.observe(this, database.get())
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()

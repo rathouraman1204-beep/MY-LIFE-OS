@@ -33,7 +33,6 @@ import life.os.mobile.core.database.WorkSettingsEntity
 import life.os.mobile.core.database.ensureInitialized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import life.os.mobile.widget.WidgetSnapshot
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -746,7 +745,15 @@ class LifeOsRepository @Inject constructor(
         refreshWidget()
     }
 
+    private val stopLock = kotlinx.coroutines.sync.Mutex()
+
+    /** The app and the widget can both end the same countdown, so only one may save it. */
     suspend fun stopTimer(date: String, save: Boolean = true) {
+        stopLock.lock()
+        try { finishTimer(date, save) } finally { stopLock.unlock() }
+    }
+
+    private suspend fun finishTimer(date: String, save: Boolean) {
         val current = db.study().getTimer() ?: return
         if (current.status == "idle") return
         val started = current.startedAtMs
@@ -852,20 +859,8 @@ class LifeOsRepository @Inject constructor(
     )
 
     suspend fun refreshWidget() {
-        val prefs = db.preferences().get()
-        val timezone = prefs?.timezone ?: "Asia/Kolkata"
-        val today = LifeOsTime.todayIso(timezone)
-        val open = db.tasks().all().filter { it.date == today && it.status != "done" }
-        val spent = db.transactions().all().filter { it.date == today && it.type == "expense" }.sumOf { it.amountMinor }
-        WidgetSnapshot.writeTimer(context, db.study().getTimer()?.status ?: "idle")
-        WidgetSnapshot.write(
-            context = context,
-            date = today,
-            openTasks = open.size,
-            titles = open.take(4).map { it.title },
-            spentMinor = spent,
-            currency = prefs?.currency ?: "INR",
-        )
+        // A widget problem must never fail the save that triggered it.
+        try { life.os.mobile.widget.Widgets.refresh(context, db) } catch (e: Exception) { android.util.Log.w("Widgets", "Refresh failed", e) }
     }
 
     private suspend fun queue(table: String, recordId: String, op: String) {

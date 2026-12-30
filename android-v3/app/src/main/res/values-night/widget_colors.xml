@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_bg">#1E1C24</color>
+    <color name="w_edge">#3A3744</color>
+    <color name="w_tile">#2C2A35</color>
+    <color name="w_text">#F5F2F7</color>
+    <color name="w_sub">#BDB6C6</color>
+    <color name="w_accent">#CBB5F7</color>
+    <color name="w_onaccent">#24163F</color>
+    <color name="w_soft">#3F3458</color>
+    <color name="w_onsoft">#E6DAFF</color>
+    <color name="w_ring">#9A93A4</color>
+</resources>

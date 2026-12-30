@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AMAX</string>
-    <string name="widget_today_desc">Today tasks and spending from AMAX</string>
+    <string name="widget_today_desc">Today’s spending, tasks, and focus</string>
+    <string name="widget_expense_desc">Today’s spending and a quick way to add an expense</string>
+    <string name="widget_focus_desc">Start, pause, and finish your focus timer</string>
+    <string name="widget_tasks_desc">See today’s tasks and tick them off</string>
 </resources>

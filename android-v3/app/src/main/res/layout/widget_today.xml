@@ -1,36 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
-    android:orientation="vertical"
-    android:padding="16dp">
-
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="LIFE OS · Today"
-        android:textColor="#F7F3EE"
-        android:textSize="15sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/widget_meta"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="0 open"
-        android:textColor="#C9C0CC"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/widget_tasks"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="Open LIFE OS V3"
-        android:textColor="#F7F3EE"
-        android:textSize="13sp" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/w_bg" android:padding="14dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+<ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/wt_today" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+<TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today" android:textSize="15sp" android:textColor="@color/w_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Your day at a glance" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>
+<ImageView android:id="@+id/w_add" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_btn" android:padding="9dp" android:src="@drawable/wi_add" android:contentDescription="Add expense"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+<LinearLayout android:id="@+id/w_s1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/w_tile" android:paddingLeft="10dp" android:paddingRight="8dp" android:paddingTop="8dp" android:paddingBottom="6dp" android:layout_marginStart="0dp" android:orientation="vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Spent" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_s1_v" android:layout_width="match_parent" android:layout_height="28dp" android:text="₹0" android:gravity="center_vertical" android:textColor="@color/w_text" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12dp" android:autoSizeMaxTextSize="20dp"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_s2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/w_tile" android:paddingLeft="10dp" android:paddingRight="8dp" android:paddingTop="8dp" android:paddingBottom="6dp" android:layout_marginStart="8dp" android:orientation="vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tasks" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_s2_v" android:layout_width="match_parent" android:layout_height="28dp" android:text="0/0" android:gravity="center_vertical" android:textColor="@color/w_text" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12dp" android:autoSizeMaxTextSize="20dp"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_s3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/w_tile" android:paddingLeft="10dp" android:paddingRight="8dp" android:paddingTop="8dp" android:paddingBottom="6dp" android:layout_marginStart="8dp" android:orientation="vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Focus" android:textSize="12sp" android:textColor="@color/w_sub" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/w_s3_v" android:layout_width="match_parent" android:layout_height="28dp" android:text="0m" android:gravity="center_vertical" android:textColor="@color/w_text" android:textStyle="bold" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12dp" android:autoSizeMaxTextSize="20dp"/>
+</LinearLayout>
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+<TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Next: your first open task" android:textSize="13sp" android:textColor="@color/w_sub" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
 </LinearLayout>
