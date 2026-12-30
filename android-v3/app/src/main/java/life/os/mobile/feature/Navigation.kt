@@ -110,7 +110,7 @@ fun BottomNav(selected: RootTab, onSelect: (RootTab) -> Unit, onAdd: () -> Unit)
                         .backdropBlur(CircleShape)
                         .clip(CircleShape).background(fill).border(1.dp, edge, CircleShape).padding(inset),
                 ) {
-                    Box(Modifier.offset(x = offset).width(animated[index]).fillMaxHeight().clip(CircleShape).background(c.accent))
+                    Box(Modifier.offset { IntOffset(offset.roundToPx(), 0) }.width(animated[index]).fillMaxHeight().clip(CircleShape).background(c.accent))
                     Row(Modifier.fillMaxSize().selectableGroup()) {
                         tabs.forEachIndexed { i, t ->
                             val on = t == selected
