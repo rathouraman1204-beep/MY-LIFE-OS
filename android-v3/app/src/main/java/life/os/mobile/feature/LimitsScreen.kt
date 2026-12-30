@@ -54,6 +54,7 @@ internal fun UsageSheet(onClose: () -> Unit) {
 
 internal fun LazyListScope.limitItems(v: ProtectionView) {
     item { LimitsContent(v) }
+    item { SuppressionCard(v) }
 }
 
 @Composable
@@ -171,4 +172,39 @@ private fun AppPicker(taken: Set<String>, onClose: () -> Unit, onPick: (String) 
             else -> Rows(list.take(60)) { (pkg, name) -> ListRow(name, onClick = { onPick(pkg) }, chevron = true) }
         }
     }
+}
+
+@Composable
+private fun SuppressionCard(v: ProtectionView) {
+    val context = LocalContext.current
+    val connected by Suppression.connected.collectAsState()
+    val on = remember(v.tick) { Suppression.enabled(context) }
+    val access = remember(v.tick, connected) { Suppression.hasAccess(context) }
+    val status = remember(v.tick, connected) { Suppression.status(context) }
+    var explain by remember { mutableStateOf(false) }
+    LaunchedEffect(on, access) { LimitNotificationListener.reconnect(context) }
+    Section("Notification suppression") {
+        ChromiumCard(padding = 0.dp, spacing = 0.dp) {
+            SwitchRow("Hold notifications at the limit", "Optional. Applies only to apps with a limit, after their time runs out.", on) {
+                Suppression.set(context, it)
+                if (it && !access) explain = true
+            }
+            if (on) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChromiumStatusIndicator(status.title, status.tone)
+                Body(when (status) {
+                    ProtectionStatus.NeedsAccess -> "Nothing is being held. ${if (!access) "Notification access" else "Usage access"} is needed."
+                    ProtectionStatus.Disconnected -> "Nothing is being held because Android disconnected the listener. Turn AMAX limit notifications off and on in Notification access."
+                    else -> "Notifications from apps over their limit are held until midnight. Calls, alarms, and AMAX notifications always come through."
+                })
+                Caption("Held notifications return at midnight, even if you turn this off sooner.")
+                if (status == ProtectionStatus.NeedsAccess && !access) PrimaryButton("Allow notification access") { explain = true }
+                if (status == ProtectionStatus.Disconnected) PrimaryButton("Fix connection") { explain = true }
+            }
+        }
+    }
+    if (explain) PermissionSheet("Allow notification access",
+        "AMAX needs notification access to hold back notifications from apps that have reached their daily limit.",
+        "Android lets apps with this access see and dismiss all notifications. AMAX checks only which app sent a notification. It never reads or saves the message.",
+        "Choose AMAX limit notifications and allow access. Turning the switch off here stops suppression right away.",
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) { explain = false }
 }

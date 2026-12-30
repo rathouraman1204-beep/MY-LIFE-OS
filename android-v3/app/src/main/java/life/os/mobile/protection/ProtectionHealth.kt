@@ -25,6 +25,7 @@ object ProtectionHealth {
             !Protection.hasAccess(c) -> "Accessibility access for AMAX is off, so blocking has stopped. Tap to review."
             !Protection.link.value.connected -> "Android hasn't connected AMAX protection, so blocking has stopped. Tap for recovery steps."
             AppLimits.all(c).isNotEmpty() && !AppLimits.hasUsageAccess(c) -> "Usage access for AMAX is off, so app limits have stopped. Tap to review."
+            Suppression.enabled(c) && !Suppression.hasAccess(c) -> "Notification access for AMAX is off, so notifications from limited apps aren't being held. Tap to review."
             else -> null
         }
     }
