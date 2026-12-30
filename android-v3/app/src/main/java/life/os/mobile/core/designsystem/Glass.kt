@@ -133,6 +133,7 @@ fun Modifier.backdropSource(backdrop: Backdrop?): Modifier {
     val c = LocalChromium.current
     val level = LocalChromiumMotion.current.glassLevel
     return onGloballyPositioned { backdrop.origin = it.positionInRoot() }.drawWithContent {
+        if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) return@drawWithContent drawContent()
         backdrop.layer.record {
             drawBackdrop(c, level)
             this@drawWithContent.drawContent()
@@ -158,6 +159,7 @@ fun Modifier.backdropBlur(shape: Shape): Modifier {
         blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
         blurred.topLeft = IntOffset(-margin, -margin)
         onDrawBehind {
+            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) return@onDrawBehind
             val shift = backdrop.origin - origin
             blurred.record(area) { translate(shift.x + margin, shift.y + margin) { drawLayer(backdrop.layer) } }
             clipPath(clip) { drawLayer(blurred) }
