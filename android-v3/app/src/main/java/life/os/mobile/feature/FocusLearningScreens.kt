@@ -61,17 +61,20 @@ fun FocusScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Amount(timerDisplay(timer, now), large = true)
-                            Caption(when (status) { "running" -> "Focusing"; "paused" -> "Paused"; else -> "Ready" })
+                            ChromiumStatusIndicator(when (status) { "running" -> "Focusing"; "paused" -> "Paused"; else -> "Ready" }, when (status) { "running" -> "ok"; "paused" -> "warn"; else -> "muted" })
+                            life.os.mobile.core.work.FocusAlarms.dueAt(timer)?.let { due ->
+                                Caption("Ends ${life.os.mobile.protection.ProtectionNotices.time(LocalContext.current, due)}", Modifier.padding(top = 6.dp))
+                            }
                         }
                     }
                 }
                 if (status == "idle") {
                     if (countdown) Choices(null, listOf(15, 25, 45, 60, 90), timer?.focusMinutes, { "${it}m" }) { vm.configureFocus("pomodoro", it) }
-                    PrimaryButton("Start focus") { vm.startFocus() }
+                    ChromiumButton("Start focus", { vm.startFocus() }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
                 } else {
                     FieldPair(
-                        { m -> ChromiumButton(if (status == "running") "Pause" else "Resume", { if (status == "running") vm.pauseFocus() else vm.startFocus() }, m, filled = false) },
-                        { m -> ChromiumButton("Finish", { vm.stopFocus() }, m) },
+                        { m -> ChromiumButton(if (status == "running") "Pause" else "Resume", { if (status == "running") vm.pauseFocus() else vm.startFocus() }, m, filled = status != "running", icon = if (status == "running") Icons.Rounded.Pause else Icons.Rounded.PlayArrow) },
+                        { m -> ChromiumButton("Finish", { vm.stopFocus() }, m, filled = status == "running", icon = Icons.Rounded.Stop) },
                     )
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LinkButton("Discard session", { discard = true }) }
                 }
@@ -89,6 +92,7 @@ fun FocusScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 ChromiumBarChart((6 downTo 0).map { PlannerMath.addDays(state.today, -it.toLong()) }.map { Labels.weekday(it) to state.studyMinutes(it).toLong() }) { Labels.duration(it.toInt()) }
             }
         }
+        item { FocusAlerts(countdown) }
         item {
             Section("Recent sessions", "Log time", { logging = true }) {
                 val recent = state.studySessions.sortedWith(compareByDescending<StudySessionEntity> { DailyLogic.sessionDate(it, state.timezone) }.thenByDescending { it.createdAt }).take(15)

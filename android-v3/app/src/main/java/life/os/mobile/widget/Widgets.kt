@@ -117,6 +117,12 @@ object Widgets {
 
     internal fun database(context: Context): LifeOsDatabase = deps(context).first
 
+    /** Restores the focus alarm and notification outside of a broadcast. */
+    fun restoreFocus(context: Context) {
+        val app = context.applicationContext
+        scope.launch { runCatching { val (db, repo) = deps(app); life.os.mobile.core.work.FocusAlarms.restore(app, db, repo) } }
+    }
+
     private fun placed(context: Context): Map<WidgetKind, IntArray> {
         val manager = AppWidgetManager.getInstance(context) ?: return emptyMap()
         return WidgetKind.entries.associateWith { manager.getAppWidgetIds(ComponentName(context, it.provider)) }.filterValues { it.isNotEmpty() }
