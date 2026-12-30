@@ -55,13 +55,15 @@ open class FeedBlockerService : AccessibilityService() {
     private val refresh = Runnable { refresh() }
     private var limits: List<AppLimit> = emptyList()
     private var limitPkg: String? = null
+    private var limitCooldown = 0L
+    private var recheckLimits = false
     private var limitJob: Job? = null
     private var listening = false
     private val overlay by lazy { BlockOverlay(this) }
     private val limitCheck = Runnable { checkLimit() }
     private val system = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) { overlay.hide(); stopLimitWatch() } else refresh()
+            if (intent.action == Intent.ACTION_SCREEN_OFF) { overlay.hide(); stopLimitWatch() } else { recheckLimits = true; refresh() }
         }
     }
 
@@ -91,6 +93,7 @@ open class FeedBlockerService : AccessibilityService() {
         if (scope == null) return
         val now = System.currentTimeMillis()
         config = Protection.load(this)
+        val before = limits
         limits = AppLimits.all(this)
         issue = if (subscribe()) null else "Android didn't let AMAX watch the selected apps."
         val left = Protection.focusLeft(timer, now)
@@ -109,7 +112,8 @@ open class FeedBlockerService : AccessibilityService() {
         val enforcing = Protection.enforcing(config, Protection.link.value, now)
         if (other != null && enforcing && !wasEnforcing) queueOther()
         wasEnforcing = enforcing
-        if (limits.isNotEmpty()) watchLimit(limitPkg ?: currentPackage(), 0)
+        if (limits.isNotEmpty() && (limits != before || recheckLimits)) watchLimit(limitPkg ?: currentPackage(), 0)
+        recheckLimits = false
     }
 
     protected open fun currentInfo(): AccessibilityServiceInfo? = serviceInfo
@@ -207,7 +211,7 @@ open class FeedBlockerService : AccessibilityService() {
         if (pkg == null || limits.none { it.pkg == pkg }) return
         limitPkg = pkg
         main.removeCallbacks(limitCheck)
-        main.postDelayed(limitCheck, delay)
+        main.postDelayed(limitCheck, maxOf(delay, limitCooldown - SystemClock.uptimeMillis()))
     }
 
     private fun stopLimitWatch() {
@@ -237,6 +241,8 @@ open class FeedBlockerService : AccessibilityService() {
 
     private fun blockLimit(limit: AppLimit, used: Long, now: Long) {
         stopLimitWatch()
+        // Give Android a moment to leave the app before checking again.
+        limitCooldown = SystemClock.uptimeMillis() + 1200
         if (!performGlobalAction(GLOBAL_ACTION_HOME)) return fail("Android couldn't leave ${AppLimits.label(this, limit.pkg)}.")
         Protection.countBlock(this)
         val name = AppLimits.label(this, limit.pkg)
