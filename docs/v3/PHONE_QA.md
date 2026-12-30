@@ -1,48 +1,42 @@
 # LIFE OS V3 phone QA
 
-Use this on a real phone. This build environment cannot run the app.
+Use this on a real phone. VersionCode `13` has only been tested with Robolectric, which renders the real Compose screens without a device, keyboard, or system bars.
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.0.0` · versionCode `12`  
+Version: `3.1.0` · versionCode `13`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
-Phone report on 27 December 2026 used versionCode `11` and stopped early. That run is incomplete. Sections that were not tested are not passed. Light onboarding left Today cards and drawer labels washed out while the greeting stayed readable. Retest default Light with the default Glass setting on versionCode `12` before treating readability as fixed. This environment has not retested that build on a phone.
+The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removes the blur setup entirely. Confirm readability on the phone.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.0.0`, versionCode `12`.
-2. Finish onboarding with Light and the default Glass setting. Confirm Today card text and drawer labels are readable, not only the greeting.
-3. Repeat step 2 in Dark.
+1. Install the APK and confirm version `3.1.0`, versionCode `13`.
+2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
+3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
-5. Import it in V3 Backups.
+5. In V3 open Settings → Backup & import, choose the file, review the counts, and tap Import now.
 6. Compare accounts, transactions, loans, savings, tasks, habits, and journal counts.
-7. Force-stop V3, reopen it, and confirm the same counts and amounts.
+7. Import the same file again and confirm the counts stay the same.
+8. Force-stop V3, reopen it, and confirm the same counts and amounts.
+
+## Navigation
+
+- Switch between Today, Money, Plan, Growth, and Work.
+- Open JARVIS and Settings from the top bar. Back returns to the tab you came from.
+- Back from any tab returns to Today.
 
 ## Module pass
 
-- Today: balances, 7-day spending, salary or EMI due, savings progress, tasks, habits, study
-- Calendar: month, week, day; open a salary, EMI, savings, or task event
-- Salary & work: save pay rule, mark a date, mark expected, then received; confirm one salary row
-- EMI: log a payment and confirm the expense and payment history
-- Savings: contribute and withdraw; confirm transfers, not spending
-- Transactions, accounts, budgets, analytics, what-if
-- Planner: add a timed task with category and priority
-- Goals: set a date and link a savings goal
-- Focus: choose a subject, stop the timer, log minutes, delete a session
-- Habits, journal, learning, projects, coding
-- Notifications: turn on and confirm today’s due items are listed
-- Settings: light, dark, glass, study target
-- Backups: export and re-import
-
-## Journey
-
-1. Save salary and payment day.
-2. Confirm Calendar shows that salary date.
-3. Mark expected, then received.
-4. Contribute to savings, withdraw a smaller amount, log one EMI.
-5. Confirm Transactions, Today, and the monthly review changed.
-6. Switch Light and Dark.
-7. Restart and confirm the new records remain.
+- Today: add an expense, check Balance and Spent today, undo it, start and pause focus, mark worked, complete a task and a habit
+- Money: transfer between accounts and confirm spending is unchanged; edit and delete a transaction; set a budget
+- Loans & EMI: record a payment and check the confirmation
+- Savings: deposit from a chosen account and withdraw
+- Spending insights and What-if planner
+- Work: set up pay, mark a day in the grid, record salary for the selected month
+- Plan: tasks, calendar, habits, journal, reviews, insights
+- Growth: focus countdown and stopwatch, learning, goals, projects, coding
+- Reminders: deny permission once and confirm the fix is offered, then allow it
+- Keyboard: confirm the save button stays visible in the Add expense sheet
 
 Report the screen, the tap, and what happened for any failure.
