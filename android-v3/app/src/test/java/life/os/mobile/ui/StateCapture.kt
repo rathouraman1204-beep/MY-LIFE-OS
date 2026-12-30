@@ -11,62 +11,63 @@ import org.robolectric.annotation.GraphicsMode
 /** Opt-in screenshots of interactive states and a small phone. Uses the same -Pscreenshots flag. */
 abstract class StateCapture : UiTest() {
     protected val dir: String get() = System.getProperty("lifeos.screenshots").orEmpty()
-    protected fun open(route: String?, theme: String = "light", scale: Float = 1f) {
+    protected fun open(route: String?, theme: String = "light") {
         assumeTrue(dir.isNotBlank())
-        app.prepare(theme)
-        db { app.device.setTextScale(scale) }
-        app.seed()
-        app.launch(route)
+        start(route, theme = theme)
     }
+    protected fun drawer(theme: String, name: String) { open(null, theme); tapIcon("Open menu"); app.save(dir, name) }
+    protected fun expense(theme: String, name: String) { open(null, theme); tap("Add expense"); app.save(dir, name) }
 }
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
 class SheetCapture : StateCapture() {
-    private fun expense(theme: String) {
-        open(null, theme)
-        tap("Add expense")
-        rule.onNodeWithTag("expense-amount").performTextReplacement("250")
-        tap("Petrol")
-        app.save(dir, "expense-sheet-$theme")
-    }
-    private fun backup(theme: String) {
-        open("backups", theme)
-        tap("Paste backup text")
-        type("Backup JSON", db { app.vm.exportBackup() })
-        tap("Review")
-        app.save(dir, "import-review-$theme")
-        tap("Import now")
-        see("Backup imported.")
-        app.save(dir, "import-done-$theme")
-    }
-    private fun jarvis(theme: String) {
-        open("jarvis", theme)
-        tap("Turn on preview replies")
-        await("preview") { state.device.jarvisPreview }
-        tap("What EMI is due soon?")
-        await("reply") { state.jarvis.size == 2 }
-        app.save(dir, "jarvis-chat-$theme")
-    }
-    @Test fun expenseLight() = expense("light")
-    @Test fun expenseDark() = expense("dark")
-    @Test fun backupLight() = backup("light")
-    @Test fun backupDark() = backup("dark")
-    @Test fun jarvisLight() = jarvis("light")
-    @Test fun jarvisDark() = jarvis("dark")
+    @Test fun expenseLight() = expense("light", "expense-sheet-light")
+    @Test fun expenseDark() = expense("dark", "expense-sheet-dark")
+    @Test fun drawerLight() = drawer("light", "drawer-light")
+    @Test fun drawerDark() = drawer("dark", "drawer-dark")
+    @Test fun quickAdd() { open(null); tapIcon("Quick add"); app.save(dir, "quick-add-light") }
 }
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w320dp-h640dp-xhdpi")
 class SmallScreenCapture : StateCapture() {
-    private fun shot(route: String) { open(route.takeUnless { it == "today" }); app.save(dir, "small-$route") }
+    @Test fun today() { open(null); app.save(dir, "small-today") }
+    @Test fun money() { open("money"); app.save(dir, "small-money") }
+    @Test fun jarvis() { open("jarvis"); app.save(dir, "small-jarvis") }
+    @Test fun drawer() = drawer("light", "small-drawer")
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.5f)
+class LargeFontCapture : StateCapture() {
+    private fun shot(r: String) { open(r.takeUnless { it == "today" }); app.save(dir, "font150-$r") }
     @Test fun today() = shot("today")
     @Test fun money() = shot("money")
+    @Test fun jarvis() = shot("jarvis")
     @Test fun work() = shot("work")
     @Test fun focus() = shot("focus")
     @Test fun settings() = shot("settings")
-    @Test fun largeText() { open(null, scale = 1.3f); app.save(dir, "small-today-large-text") }
-    @Test fun expense() { open(null); tap("Add expense"); app.save(dir, "small-expense") }
+    @Test fun planner() = shot("planner")
+    @Test fun habits() = shot("habits")
+    @Test fun drawer() = drawer("dark", "font150-drawer")
+    @Test fun expense() = expense("light", "font150-expense")
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi", fontScale = 2f)
+class HugeFontCapture : StateCapture() {
+    private fun shot(r: String) { open(r.takeUnless { it == "today" }); app.save(dir, "font200-$r") }
+    @Test fun today() = shot("today")
+    @Test fun money() = shot("money")
+    @Test fun jarvis() = shot("jarvis")
+    @Test fun work() = shot("work")
+    @Test fun settings() = shot("settings")
+    @Test fun focus() = shot("focus")
+    @Test fun drawer() = drawer("light", "font200-drawer")
+    @Test fun expense() = expense("light", "font200-expense")
 }

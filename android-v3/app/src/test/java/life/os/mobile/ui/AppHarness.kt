@@ -47,7 +47,6 @@ class AppHarness(private val rule: AndroidComposeTestRule<*, ComponentActivity>)
         repo.updatePreferences { it.copy(profileName = "Asha", theme = theme, onboardingCompleted = onboarded) }
         device.setReducedMotion(true)
         device.setGlassLevel(2)
-        device.setTextScale(1f)
         device.setJarvisPreview(false)
     }
 

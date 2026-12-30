@@ -17,7 +17,8 @@ class TodayFlowTest : UiTest() {
     @Test
     fun todayShowsTheDailyActions() {
         start()
-        listOf("Balance", "Spent today", "Add expense", "Focus", "Start", "Work", "Mark worked", "Tasks · 1/3", "JARVIS").forEach { see(it) }
+        listOf("Balance", "Spent today", "Add expense", "Focus", "Start", "Work", "Mark worked", "Tasks · 1/3", "AMAX").forEach { see(it) }
+        rule.onNodeWithContentDescription("JARVIS").assertExists()
         see("Habits · 1/2")
     }
 
@@ -66,15 +67,31 @@ class TodayFlowTest : UiTest() {
     @Test
     fun tabsAndBackBehaveConsistently() {
         start(seeded = false)
-        tab("money"); tab("plan"); tab("growth"); tab("work")
-        rule.onNodeWithTag("tab-work").assertIsSelected()
+        rule.onNodeWithTag("tab-work").assertDoesNotExist()
+        tab("money"); tab("jarvis")
+        rule.onNodeWithTag("tab-jarvis").assertIsSelected()
+        see("Disconnected · no AI model")
         tapIcon("Settings")
         see("Settings")
         app.back()
-        rule.onNodeWithTag("tab-work").assertIsSelected()
-        tap("JARVIS")
+        rule.onNodeWithTag("tab-jarvis").assertIsSelected()
+        tapIcon("Open menu")
+        tap("Work & salary")
+        see("Set up pay")
         tapIcon("Back")
-        rule.onNodeWithTag("tab-work").assertIsSelected()
+        rule.onNodeWithTag("tab-jarvis").assertIsSelected()
+        tapIcon("Open menu")
+        app.back()
+        rule.onNodeWithTag("tab-jarvis").assertIsSelected()
+        tapIcon("Quick add")
+        tap("Expense")
+        see("Save expense")
+    }
+
+    @Test
+    fun backFromATabReturnsToToday() {
+        start(seeded = false)
+        tab("money")
         app.back()
         rule.onNodeWithTag("tab-today").assertIsSelected()
     }
@@ -84,7 +101,7 @@ class TodayFlowTest : UiTest() {
         start(seeded = false, onboarded = false)
         type("Your name", "Ravi")
         tap("Dark")
-        tap("Enter LIFE OS")
+        tap("Enter AMAX")
         await("onboarded") { state.prefs?.onboardingCompleted == true }
         assertEquals("dark", state.prefs?.theme)
         see("Ravi", substring = true)

@@ -33,8 +33,7 @@ class SettingsFlowTest : UiTest() {
         await("system") { state.prefs?.theme == "system" }
         tap("Subtle")
         await("glass") { state.device.glassLevel == 1 }
-        tap("115%")
-        await("scale") { state.device.textScale == 1.15f }
+        assertFalse(exists("Text size"))
         tap("Asha")
         type("Time zone", "Nowhere")
         tap("Save")
@@ -55,7 +54,7 @@ class SettingsFlowTest : UiTest() {
         start("backups")
         val before = state.transactions.map { it.id }.toSet()
         review("""{"app":"other"}""")
-        see("This file is not a LIFE OS backup.")
+        see("That doesn't look like an AMAX or V2 backup file.")
         review(sampleBackup(app.today))
         see("Import this backup?")
         assertEquals(before, db { app.db.transactions().all() }.map { it.id }.toSet())
@@ -113,7 +112,7 @@ class SettingsFlowTest : UiTest() {
         app.prepare()
         db { app.repo.updatePreferences { it.copy(notificationsEnabled = true) } }
         app.launch("notifications")
-        see("Android is blocking notifications from LIFE OS.")
+        see("Android is blocking notifications from AMAX.")
         see("Allow")
     }
 
