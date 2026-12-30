@@ -2,6 +2,7 @@
 
 package life.os.mobile.ui
 
+import androidx.compose.ui.test.*
 import android.accessibilityservice.AccessibilityService
 import android.app.Application
 import android.app.Notification
@@ -33,6 +34,10 @@ class FakeBlocker : FeedBlockerService() {
     var root: AccessibilityNodeInfo? = null
     var info: android.accessibilityservice.AccessibilityServiceInfo? = android.accessibilityservice.AccessibilityServiceInfo()
     override fun activeRoot() = root
+    var panel: life.os.mobile.feature.BlockInfo? = null
+    var pausePanel: () -> Unit = {}
+    override val usageDispatcher get() = kotlinx.coroutines.Dispatchers.Unconfined
+    override fun showPanel(theme: String, info: life.os.mobile.feature.BlockInfo, manage: () -> Unit, pause: () -> Unit): Boolean { panel = info; pausePanel = pause; return true }
     override fun currentInfo() = info
     override fun applyInfo(info: android.accessibilityservice.AccessibilityServiceInfo) { this.info = info }
 }
@@ -205,6 +210,8 @@ class ProtectionTest : ProtectionBase() {
         see("Active")
         tap("Pause for 15 minutes")
         see("Paused")
+        rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0)
+        tap("Setup & help")
         see("Adult website filtering")
     }
 }
