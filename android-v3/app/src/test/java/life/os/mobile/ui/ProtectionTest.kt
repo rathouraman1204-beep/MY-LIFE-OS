@@ -125,7 +125,7 @@ class ProtectionTest : ProtectionBase() {
         reels()
         assertEquals(1, backs)
         notice(ProtectionNotices.STATUS_ID)!!.press("Resume now")
-        reels()
+        // Resuming rechecks a viewer that is still open.
         assertEquals(2, backs)
     }
 
