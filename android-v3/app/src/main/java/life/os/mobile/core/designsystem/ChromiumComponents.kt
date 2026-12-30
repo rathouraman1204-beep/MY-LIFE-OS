@@ -64,9 +64,16 @@ fun ScreenList(bottomSpace: Dp = 24.dp, content: LazyListScope.() -> Unit) {
     )
 }
 
+/** True when Android's font or display scaling leaves little room for side-by-side content. */
+@Composable
+fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.3f
+
+@Composable
+fun lines(normal: Int): Int = if (largeText() && normal < 50) normal * 2 else normal
+
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) =
-    Text(text, modifier, color = LocalChromium.current.textPrimary, style = MaterialTheme.typography.titleMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = LocalChromium.current.textPrimary, style = MaterialTheme.typography.titleMedium, maxLines = lines(maxLines), overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun Body(text: String, modifier: Modifier = Modifier, color: Color? = null, maxLines: Int = Int.MAX_VALUE) =
@@ -74,7 +81,7 @@ fun Body(text: String, modifier: Modifier = Modifier, color: Color? = null, maxL
 
 @Composable
 fun Caption(text: String, modifier: Modifier = Modifier, color: Color? = null, maxLines: Int = 3) =
-    Text(text, modifier, color = color ?: LocalChromium.current.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = color ?: LocalChromium.current.textMuted, style = MaterialTheme.typography.bodySmall, maxLines = lines(maxLines), overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun Amount(text: String, modifier: Modifier = Modifier, color: Color? = null, large: Boolean = false) =
@@ -106,7 +113,7 @@ fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)?
 @Composable
 fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     TextButton(onClick, modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
-        Text(text, color = LocalChromium.current.accent, maxLines = 1)
+        Text(text, color = LocalChromium.current.accent, maxLines = lines(1))
     }
 }
 
@@ -129,11 +136,13 @@ fun ListRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) IconBadge(icon, tint)
+        val below = trailing != null && LocalDensity.current.fontScale >= 1.5f
         Column(Modifier.weight(1f)) {
-            Text(title, color = colors.textPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = colors.textPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = lines(2), overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Caption(subtitle, maxLines = 2)
+            if (below) Box(Modifier.padding(top = 4.dp)) { trailing?.invoke() }
         }
-        trailing?.invoke()
+        if (!below) trailing?.invoke()
         if (chevron) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textMuted)
     }
 }
@@ -157,8 +166,14 @@ fun Stat(label: String, value: String, modifier: Modifier = Modifier, color: Col
 
 @Composable
 fun StatRow(vararg stats: Pair<String, String>) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        stats.forEach { (l, v) -> Stat(l, v, Modifier.weight(1f)) }
+    val perRow = if (largeText()) 2 else stats.size.coerceAtLeast(1)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.toList().chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (l, v) -> Stat(l, v, Modifier.weight(1f)) }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
@@ -214,7 +229,7 @@ fun ChromiumChip(text: String, selected: Boolean, onClick: () -> Unit, modifier:
                 val glyph = if (hue == IconHue.Slate) fg else if (colors.dark) lerp(hue.base, Color.White, 0.4f) else hue.base
                 Icon(icon, null, tint = glyph, modifier = Modifier.size(20.dp))
             }
-            Text(text, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = lines(1), overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -249,7 +264,7 @@ fun <T> Segmented(options: List<T>, selected: T, text: (T) -> String = { Labels.
                     .selectable(on, role = Role.Tab) { onSelect(o) }.padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text(o), color = if (on) colors.accentForeground else colors.textSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text(o), color = if (on) colors.accentForeground else colors.textSecondary, style = MaterialTheme.typography.labelLarge, maxLines = lines(1), overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
         }
     }
@@ -270,7 +285,7 @@ fun ChromiumButton(
             Icon(icon, null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, maxLines = lines(1), overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
     val shape = RoundedCornerShape(14.dp)
     val pad = PaddingValues(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360) 8.dp else 16.dp, vertical = 10.dp)
@@ -422,7 +437,7 @@ fun PeriodSwitcher(label: String, onPrev: () -> Unit, onNext: () -> Unit, onRese
             Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                 .then(if (onReset != null) Modifier.clickable(onClickLabel = "Go to today", onClick = onReset) else Modifier),
             contentAlignment = Alignment.Center,
-        ) { Text(label, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+        ) { Text(label, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium, maxLines = lines(1), textAlign = TextAlign.Center) }
         IconAction(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next", onNext)
     }
 }
@@ -495,7 +510,7 @@ fun ChromiumTaskRow(
         ) {
             Text(
                 title, color = if (done) colors.textMuted else colors.textPrimary, style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Medium, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = lines(2), overflow = TextOverflow.Ellipsis,
             )
             if (!meta.isNullOrBlank()) Caption(meta, maxLines = 1)
         }

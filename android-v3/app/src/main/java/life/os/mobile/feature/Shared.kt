@@ -195,7 +195,7 @@ fun HeroCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() 
 fun HeroStat(label: String, value: String, modifier: Modifier = Modifier) {
     val c = LocalChromium.current
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(label, color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Text(label, color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall, maxLines = lines(1))
         FitText(value, MaterialTheme.typography.titleMedium, c.onHero)
     }
 }
@@ -209,7 +209,7 @@ fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, 
     val c = LocalChromium.current
     Button(
         onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         colors = if (primary) ButtonDefaults.buttonColors(c.onHero, c.hero)
         else ButtonDefaults.buttonColors(Color.White.copy(alpha = 0.14f).compositeOver(c.hero), c.onHero),
     ) {
@@ -217,7 +217,7 @@ fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, 
             Icon(icon, null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, maxLines = lines(1), overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 

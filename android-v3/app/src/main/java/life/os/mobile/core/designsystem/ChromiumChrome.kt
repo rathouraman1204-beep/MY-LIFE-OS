@@ -157,7 +157,7 @@ fun ChromiumStatusIndicator(label: String, tone: String = "accent") {
     val colors = LocalChromium.current
     val tint = toneColor(tone)
     Text(
-        label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = lines(1), overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.soft(tint)).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }

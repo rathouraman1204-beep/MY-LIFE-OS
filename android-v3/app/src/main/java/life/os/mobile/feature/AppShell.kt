@@ -186,7 +186,8 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             }
         }
       }
-    androidx.activity.compose.BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
+      // Registered after NavHost so Back closes an open drawer first.
+      if (drawer.isOpen) androidx.activity.compose.BackHandler { scope.launch { drawer.close() } }
 
         if (menuOpen) AppSheet("Quick add", { menuOpen = false }) {
             fun pick(q: QuickAdd) { menuOpen = false; quick = q }

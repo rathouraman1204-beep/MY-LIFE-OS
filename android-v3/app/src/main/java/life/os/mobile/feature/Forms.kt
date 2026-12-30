@@ -98,11 +98,13 @@ fun AddScreen(addLabel: String, onAdd: (() -> Unit)?, content: LazyListScope.() 
 fun CardHeader(title: String, subtitle: String? = null, icon: ImageVector? = null, tint: Color? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon != null) IconBadge(icon, tint)
+        val below = trailing != null && largeText()
         Column(Modifier.weight(1f)) {
             Title(title)
             if (!subtitle.isNullOrBlank()) Caption(subtitle, maxLines = 2)
+            if (below) Box(Modifier.padding(top = 4.dp)) { trailing?.invoke() }
         }
-        trailing?.invoke()
+        if (!below) trailing?.invoke()
     }
 }
 
@@ -116,7 +118,10 @@ fun Section(title: String, action: String? = null, onAction: (() -> Unit)? = nul
 
 @Composable
 fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        first(Modifier.fillMaxWidth())
+        second(Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         first(Modifier.weight(1f))
         second(Modifier.weight(1f))
     }

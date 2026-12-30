@@ -135,29 +135,36 @@ object Widgets {
         }
     }
 
-    suspend fun refresh(context: Context, db: LifeOsDatabase) = renderLock.withLock {
+    suspend fun refresh(context: Context, db: LifeOsDatabase, fromWorker: Boolean = false) {
+        if (placed(context).isEmpty()) return
+        // Saving an ended countdown refreshes again, so do it before taking the lock.
+        val t = db.study().getTimer()
+        if (t != null && t.status == "running" && t.mode == "pomodoro" && t.targetDurationMs > 0 &&
+            DailyLogic.timerElapsed(t, System.currentTimeMillis()) >= t.targetDurationMs) {
+            deps(context).second.stopTimer(LifeOsTime.todayIso(db.preferences().get()?.timezone ?: "Asia/Kolkata"))
+        }
+        render(context, db, fromWorker)
+    }
+
+    private suspend fun render(context: Context, db: LifeOsDatabase, fromWorker: Boolean) = renderLock.withLock {
         val placed = placed(context)
         if (placed.isEmpty()) return@withLock
         val manager = AppWidgetManager.getInstance(context)
-        var data = WidgetData.load(db)
-        if (data.status == "running" && data.countdown && data.remaining == 0L) {
-            deps(context).second.stopTimer(data.today)
-            data = WidgetData.load(db)
-        }
+        val data = WidgetData.load(db)
         placed.forEach { (kind, ids) ->
             ids.forEach { id ->
                 val height = manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
                 manager.updateAppWidget(id, render(context, kind, data, height))
             }
         }
-        schedule(context, data)
+        schedule(context, data, if (fromWorker) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE)
     }
 
     /** Wakes up when a countdown ends or the day changes. */
-    private fun schedule(context: Context, d: WidgetData) = runCatching {
+    private fun schedule(context: Context, d: WidgetData, policy: ExistingWorkPolicy) = runCatching {
         val midnight = LocalDate.parse(d.today).plusDays(1).atStartOfDay(LifeOsTime.zone(d.timezone)).toInstant().toEpochMilli() - d.now
         val wait = if (d.status == "running" && d.countdown) minOf(d.remaining, midnight) else midnight
-        WorkManager.getInstance(context).enqueueUniqueWork("amax-widget-refresh", ExistingWorkPolicy.REPLACE,
+        WorkManager.getInstance(context).enqueueUniqueWork("amax-widget-refresh", policy,
             OneTimeWorkRequestBuilder<WidgetRefreshWorker>().setInitialDelay(wait.coerceAtLeast(0) + 1000, TimeUnit.MILLISECONDS).build())
     }
 
@@ -204,13 +211,13 @@ object Widgets {
         .putExtra(MainActivity.EXTRA_ROUTE, route)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-    private fun open(context: Context, route: String) = PendingIntent.getActivity(context, 0, openIntent(context, route), FLAGS)
+    private fun open(context: Context, route: String) = PendingIntent.getActivity(context, route.hashCode(), openIntent(context, route), FLAGS)
 
-    private fun quick(context: Context, route: String) = PendingIntent.getActivity(context, 0,
+    private fun quick(context: Context, route: String) = PendingIntent.getActivity(context, route.hashCode(),
         Intent(context, QuickAddActivity::class.java).setData(Uri.parse("amax://quick/$route")).putExtra(MainActivity.EXTRA_ROUTE, route)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), FLAGS)
 
-    private fun act(context: Context, action: String, taskId: String = "") = PendingIntent.getBroadcast(context, 0,
+    private fun act(context: Context, action: String, taskId: String = "") = PendingIntent.getBroadcast(context, action.hashCode(),
         Intent(context, WidgetActionReceiver::class.java).setAction(action).setData(Uri.fromParts("amax-widget", "$action/$taskId", null))
             .putExtra("task", taskId), FLAGS)
 
@@ -347,7 +354,7 @@ class WidgetRefreshWorker @AssistedInject constructor(
     private val db: LifeOsDatabase,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        Widgets.refresh(applicationContext, db)
+        Widgets.refresh(applicationContext, db, fromWorker = true)
         return Result.success()
     }
 }
