@@ -1,12 +1,15 @@
-# LIFE OS V3 native Android
+# AMAX (LIFE OS V3) native Android
 
 This is the native Kotlin / Jetpack Compose app. It installs beside the current hybrid LIFE OS app and does not replace it.
 
 ## Identity
 
 - Package: `life.os.mobile.v3`
-- Current source version: `3.1.0`
-- Current versionCode: `13`
+- Current source version: `3.2.0`
+- Current versionCode: `14`
+- Navigation: Today, Money, and JARVIS in the bottom bar. Work, Planning, and Growth are in the side menu.
+- Text size follows Android's font and display settings.
+- Days off earn a normal day's pay. Only unpaid leave is deducted.
 - Light, Dark, and System themes with an optional Glass tint on solid surfaces
 - JARVIS is a disconnected or preview interface. It does not call a model and does not claim access to LIFE OS records as AI.
 

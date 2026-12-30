@@ -1,17 +1,17 @@
 # LIFE OS V3 phone QA
 
-Use this on a real phone. VersionCode `13` has only been tested with Robolectric, which renders the real Compose screens without a device, keyboard, or system bars.
+Use this on a real phone. VersionCode `14` has only been tested with Robolectric, which renders the real Compose screens without a device, keyboard, or system bars.
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.1.0` · versionCode `13`  
+Version: `3.2.0` · versionCode `14`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
-The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removes the blur setup entirely. Confirm readability on the phone.
+The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. Confirm readability on the phone.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.1.0`, versionCode `13`.
+1. Install the APK and confirm version `3.2.0`, versionCode `14`.
 2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
 3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
@@ -22,8 +22,9 @@ The phone report on 27 December 2026 used versionCode `11` and stopped early. Li
 
 ## Navigation
 
-- Switch between Today, Money, Plan, Growth, and Work.
-- Open JARVIS and Settings from the top bar. Back returns to the tab you came from.
+- Switch between Today, Money, and JARVIS. Open Quick add with the round + button.
+- Open the side menu and go to Work & salary. Back returns to the tab you came from.
+- Raise Android's font size and confirm the bottom bar and forms stay usable.
 - Back from any tab returns to Today.
 
 ## Module pass
@@ -37,6 +38,8 @@ The phone report on 27 December 2026 used versionCode `11` and stopped early. Li
 - Plan: tasks, calendar, habits, journal, reviews, insights
 - Growth: focus countdown and stopwatch, learning, goals, projects, coding
 - Reminders: deny permission once and confirm the fix is offered, then allow it
+- Work: mark a day off and confirm pay is not reduced.
+- Widgets: add all four. Tick a task, add an expense, and start, pause, and finish focus from the home screen.
 - Keyboard: confirm the save button stays visible in the Add expense sheet
 
 Report the screen, the tap, and what happened for any failure.
