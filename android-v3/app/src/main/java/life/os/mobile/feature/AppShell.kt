@@ -184,6 +184,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.Settings) { SettingsScreen(state, viewModel) }
                 composable(Routes.SnapCheck) { SnapCheckScreen() }
                 composable(Routes.Limits) { ProtectionScreen("limits") }
+                composable(Routes.WebFilter) { ProtectionScreen("web") }
                 composable(Routes.Protection) { ProtectionScreen() }
                 composable(Routes.Focus) { FocusScreen(state, viewModel) }
                 composable(Routes.Learning) { LearningScreen(state, viewModel) }

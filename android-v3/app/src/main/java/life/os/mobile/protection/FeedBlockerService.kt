@@ -54,6 +54,8 @@ open class FeedBlockerService : AccessibilityService() {
     private val otherScan = Runnable { checkOther() }
     private val refresh = Runnable { refresh() }
     private var limits: List<AppLimit> = emptyList()
+    private var web: WebRules? = null
+    private var webOn = false
     private var limitPkg: String? = null
     private var limitCooldown = 0L
     private var recheckLimits = false
@@ -93,6 +95,8 @@ open class FeedBlockerService : AccessibilityService() {
         if (scope == null) return
         val now = System.currentTimeMillis()
         config = Protection.load(this)
+        webOn = WebFilter.load(this).browser
+        if (webOn) scope?.launch { web = withContext(usageDispatcher) { WebFilter.rules(applicationContext) } } else web = null
         val before = limits
         limits = AppLimits.all(this)
         issue = if (subscribe()) null else "Android didn't let AMAX watch the selected apps."
@@ -201,9 +205,10 @@ open class FeedBlockerService : AccessibilityService() {
     private fun watched(): Set<String> = buildSet {
         if (config.snap.isNotEmpty() || SnapDiagnostics.checking()) add(SnapDetector.PKG)
         limits.forEach { add(it.pkg) }
+        if (webOn) addAll(Browsers.ids.keys)
     }
 
-    private fun watchesOther(pkg: String) = pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking())
+    private fun watchesOther(pkg: String) = (webOn && pkg in Browsers.ids) || pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking())
 
     private fun currentPackage(): String? = runCatching { activeRoot()?.let { r -> r.packageName?.toString().also { release(r) } } }.getOrNull()
 
@@ -288,7 +293,9 @@ open class FeedBlockerService : AccessibilityService() {
         if (config.pausedUntil in 1..now) Protection.resume(this)
         else if (Protection.link.value.focusing && Protection.focusLeft(timer, now) == 0L) refresh()
         try {
-            if (pkg == SnapDetector.PKG) { nextScan = SystemClock.uptimeMillis() + 320; checkSnap() }
+            nextScan = SystemClock.uptimeMillis() + 320
+            if (pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking())) checkSnap()
+            else if (webOn && pkg in Browsers.ids) checkBrowser(pkg)
         } catch (e: RuntimeException) {
             // The window went away mid-scan.
         }
@@ -314,6 +321,18 @@ open class FeedBlockerService : AccessibilityService() {
         if (withRoot(SnapDetector.PKG) { SnapDetector.scan(it).section } != found.section) return
         val ok = leave(GLOBAL_ACTION_BACK, "Snapchat ${rule.label}", "AMAX took you back. Chat and camera are still available.")
         SnapDiagnostics.record(this, found, if (ok) reason else "Android couldn't leave this screen.", ok)
+    }
+
+    private fun checkBrowser(pkg: String) {
+        val rules = web ?: return retryOther()
+        if (issue != null) return
+        val reason = withRoot(pkg) { root -> Browsers.read(root, pkg)?.let { rules.check(it) } } ?: return retryOther()
+        if (withRoot(pkg) { root -> Browsers.read(root, pkg)?.let { rules.check(it) } } != reason) return
+        nextScan = SystemClock.uptimeMillis() + 1500
+        if (!performGlobalAction(GLOBAL_ACTION_BACK)) return
+        Protection.countBlock(this)
+        showPanel(AppLimits.theme(this), BlockInfo("Website filter", "This page is blocked", "AMAX took you back from a page that matches your filter.",
+            listOf("Reason" to reason), "Manage website filter", null), { runCatching { startActivity(Widgets.openIntent(this, Routes.WebFilter)) } }, {})
     }
 
     private fun leave(action: Int, label: String, text: String): Boolean {
@@ -357,7 +376,7 @@ open class FeedBlockerService : AccessibilityService() {
         val was = scope != null
         detach()
         // Turning the service off in Settings is deliberate. Only warn when access remains.
-        if (was && (config.anyFeedRule || limits.isNotEmpty()) && Protection.hasAccess(this)) ProtectionNotices.disconnected(this)
+        if (was && (config.anyFeedRule || limits.isNotEmpty() || webOn) && Protection.hasAccess(this)) ProtectionNotices.disconnected(this)
         return super.onUnbind(intent)
     }
 

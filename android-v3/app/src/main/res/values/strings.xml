@@ -6,6 +6,6 @@
     <string name="widget_focus_desc">Start, pause, and finish your focus timer</string>
     <string name="widget_tasks_desc">See today’s tasks and tick them off</string>
     <string name="feed_service_label">AMAX protection</string>
-    <string name="feed_service_description">Recognizes the Instagram, YouTube, and Snapchat sections you chose to block, notices when an app with a daily limit is open, and leaves those screens for you. AMAX does not read, save, or send your messages or other screen text.</string>
+    <string name="feed_service_description">Recognizes the Instagram, YouTube, and Snapchat sections you chose to block, notices when an app with a daily limit is open, checks the address bar of supported browsers if you turn on browser filtering, and leaves those screens for you. AMAX does not read, save, or send your messages or other screen text.</string>
     <string name="limit_listener_label">AMAX limit notifications</string>
 </resources>

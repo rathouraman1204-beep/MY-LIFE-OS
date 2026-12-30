@@ -88,7 +88,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("About") {
                 ListCard {
-                    ListRow("Unavailable in V3", "Cloud sync, website filtering, and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
+                    ListRow("Unavailable in V3", "Cloud sync, place alerts, and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
                     Hairline()
                     ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Rounded.Info, c.textMuted)
                 }

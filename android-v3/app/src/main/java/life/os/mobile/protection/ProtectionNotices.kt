@@ -20,6 +20,7 @@ object ProtectionNotices {
     const val STATUS_ID = 81
     const val BLOCK_ID = 82
     const val RECOVERY_ID = 83
+    const val VPN_ID = 84
     const val PAUSE = "life.os.mobile.protection.PAUSE"
     const val RESUME = "life.os.mobile.protection.RESUME"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -100,6 +101,9 @@ object ProtectionNotices {
         post(context, RECOVERY_ID, STATUS_CHANNEL, builder(context, STATUS_CHANNEL, "Feed protection stopped",
             text).setAutoCancel(true).build())
     }
+
+    fun vpn(context: Context, stop: PendingIntent) = post(context, VPN_ID, STATUS_CHANNEL, builder(context, STATUS_CHANNEL, "Website filter is on", "Known and blocked domains are filtered on this phone.")
+        .setOngoing(true).setShowWhen(false).setCategory(NotificationCompat.CATEGORY_SERVICE).addAction(0, "Turn off", stop).build())
 
     fun clear(context: Context, id: Int) = manager(context).cancel(id)
 }

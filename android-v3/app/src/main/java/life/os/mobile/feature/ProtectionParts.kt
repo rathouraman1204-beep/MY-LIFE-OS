@@ -83,7 +83,7 @@ internal fun PermissionSheet(title: String, why: String, allows: String, steps: 
 internal fun AccessSheet(onClose: () -> Unit) = PermissionSheet(
     "Allow accessibility access",
     "AMAX uses accessibility access to recognize the screens and apps you chose to limit and to leave them.",
-    "Android gives accessibility services broad access to the screen. AMAX checks only the apps covered by your rules. It doesn't read messages, take screenshots, or send anything off this phone.",
+    "Android gives accessibility services broad access to the screen. AMAX checks only the apps covered by your rules, and the address bar of supported browsers if you turn that on. It doesn't read messages, take screenshots, or send anything off this phone.",
     "Open Downloaded apps or Installed apps, choose AMAX protection, and turn it on. If Android calls it restricted, open App info and choose Allow restricted settings from the three-dot menu.",
     Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), onClose,
 )

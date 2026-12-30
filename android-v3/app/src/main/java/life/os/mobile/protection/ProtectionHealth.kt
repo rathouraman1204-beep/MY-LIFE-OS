@@ -17,7 +17,7 @@ object ProtectionHealth {
     private const val PERIODIC = "amax-protection-health"
     private const val ONCE = "amax-protection-check"
 
-    fun wanted(c: Context) = Protection.load(c).anyFeedRule || AppLimits.all(c).isNotEmpty()
+    fun wanted(c: Context) = Protection.load(c).anyFeedRule || AppLimits.all(c).isNotEmpty() || WebFilter.load(c).browser
 
     fun problem(c: Context): String? {
         if (!wanted(c)) return null
@@ -64,6 +64,7 @@ class ProtectionBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         context.getSharedPreferences("amax_health", Context.MODE_PRIVATE).edit().clear().apply()
+        if (WebFilter.load(context).vpn && android.net.VpnService.prepare(context) == null && !DnsFilter.otherVpnActive(context)) DnsFilter.start(context)
         ProtectionHealth.sync(context)
         ProtectionHealth.checkSoon(context)
     }

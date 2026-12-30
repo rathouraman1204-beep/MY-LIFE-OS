@@ -84,8 +84,9 @@ fun ProtectionScreen(initial: String = "feeds") {
     val view = ProtectionView(config, access, link, status, revision + tick)
     LaunchedEffect(revision) { ProtectionHealth.sync(context) }
     ScreenList {
-        item { FilterRow(listOf("feeds", "limits", "setup"), section, { mapOf("feeds" to "Feeds", "limits" to "App limits", "setup" to "Setup & help").getValue(it) }) { section = it } }
+        item { FilterRow(listOf("feeds", "limits", "web", "setup"), section, { mapOf("feeds" to "Feeds", "limits" to "App limits", "web" to "Websites", "setup" to "Setup & help").getValue(it) }) { section = it } }
         if (section == "limits") limitItems(view)
+        if (section == "web") item { WebFilterContent(view) }
         if (section == "feeds") {
         item {
             ChromiumCard {
@@ -190,16 +191,6 @@ fun ProtectionScreen(initial: String = "feeds") {
                 }
             }
         }
-        item {
-            Section("Not available yet") {
-                ChromiumCard {
-                    CardHeader("Adult website filtering", icon = Icons.Rounded.PublicOff, tint = c.textMuted) { ChromiumStatusIndicator("Unavailable", "muted") }
-                    Body("V3 doesn't filter websites. The planned design is a local VPN that you turn on yourself and that checks only site names (DNS) on this phone.")
-                    Body("Android runs one VPN at a time, so that filter would conflict with other VPNs. Browsers with their own secure DNS, Android's Private DNS, and direct IP addresses could get around it.")
-                    Body("AMAX won't take screenshots, keep browsing history, or decrypt traffic.")
-                }
-            }
-        }
         }
     }
 
@@ -208,7 +199,7 @@ fun ProtectionScreen(initial: String = "feeds") {
         ChromiumButton("Not now", { explain = false }, Modifier.fillMaxWidth(), filled = false)
     }) {
         Body("Android gives accessibility services broad access to the screen. AMAX uses it only for the apps covered by your rules, to spot blocked screens and leave them.")
-        Body("It checks layout names, sizes, and selected Snapchat tabs. It doesn't read your messages, take screenshots, or send anything off this phone.")
+        Body("It checks layout names, sizes, selected Snapchat tabs, and browser addresses if you turn on the browser filter. It doesn't read your messages, take screenshots, or send anything off this phone.")
         Title("How to turn it on")
         Body("In Accessibility, open Downloaded apps or Installed apps, choose AMAX protection, and turn it on. You can turn it off there at any time.")
         if (Build.VERSION.SDK_INT >= 33) {
