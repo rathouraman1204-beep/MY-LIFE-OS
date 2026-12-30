@@ -200,8 +200,12 @@ fun HeroStat(label: String, value: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Screen width adjusted for text size, so layouts can adapt to narrow phones and large text. */
 @Composable
-fun HeroButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, primary: Boolean = true, onClick: () -> Unit) {
+fun usableWidth(): Float = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
+
+@Composable
+fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, primary: Boolean = true, onClick: () -> Unit) {
     val c = LocalChromium.current
     Button(
         onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),
@@ -209,8 +213,10 @@ fun HeroButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, p
         colors = if (primary) ButtonDefaults.buttonColors(c.onHero, c.hero)
         else ButtonDefaults.buttonColors(Color.White.copy(alpha = 0.14f).compositeOver(c.hero), c.onHero),
     ) {
-        Icon(icon, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+        }
         Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

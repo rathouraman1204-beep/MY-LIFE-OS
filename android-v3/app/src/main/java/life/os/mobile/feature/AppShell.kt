@@ -117,14 +117,15 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                     if (tab == null) IconAction(Icons.AutoMirrored.Outlined.ArrowBack, "Back", { if (backDispatcher != null) backDispatcher.onBackPressed() else nav.popBackStack() }, c.textPrimary)
                     else Spacer(Modifier.width(16.dp))
                     Text(
-                        if (tab == RootTab.Today) "LIFE OS" else titleForRoute(route),
+                        if (tab == RootTab.Today) "LIFE OS" else tab?.label ?: titleForRoute(route),
                         Modifier.weight(1f).padding(start = if (tab == null) 4.dp else 0.dp).semantics { heading() },
                         style = if (tab == RootTab.Today) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                         color = if (tab == RootTab.Today) c.accent else c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         letterSpacing = if (tab == RootTab.Today) 1.5.sp else 0.sp,
                     )
                     if (tab != null) {
-                        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open JARVIS") { actions.go(Routes.Jarvis) }, contentAlignment = Alignment.Center) {
+                        if (usableWidth() < 300) IconAction(Icons.Outlined.AutoAwesome, "JARVIS", { actions.go(Routes.Jarvis) }, c.accent)
+                        else Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open JARVIS") { actions.go(Routes.Jarvis) }, contentAlignment = Alignment.Center) {
                             Row(
                                 Modifier.clip(CircleShape).background(c.accentSoft).padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),

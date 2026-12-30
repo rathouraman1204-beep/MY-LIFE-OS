@@ -49,9 +49,10 @@ fun MoneyHubScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 HeroHeader("Total balance", state.money(balances.sumOf { it.balanceMinor }))
                 HeroStats("Income in ${Labels.monthName(state.month)}" to state.money(flow.incomeMinor), "Spent in ${Labels.monthName(state.month)}" to state.money(flow.expenseMinor))
                 if (flow.expectedIncomeMinor > 0) Text("${state.money(flow.expectedIncomeMinor)} more income expected", color = c.onHeroMuted, style = MaterialTheme.typography.bodySmall)
+                val roomy = usableWidth() >= 360
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroButton("Expense", Icons.Outlined.Add, Modifier.weight(1f)) { actions.add(QuickAdd.Expense) }
-                    HeroButton("Income", Icons.Outlined.SouthWest, Modifier.weight(1f), primary = false) { actions.add(QuickAdd.Income) }
+                    HeroButton("Expense", Icons.Outlined.Add.takeIf { roomy }, Modifier.weight(1f)) { actions.add(QuickAdd.Expense) }
+                    HeroButton("Income", Icons.Outlined.SouthWest.takeIf { roomy }, Modifier.weight(1f), primary = false) { actions.add(QuickAdd.Income) }
                     FilledIconButton({ actions.add(QuickAdd.Transfer) }, Modifier.size(48.dp), shape = RoundedCornerShape(14.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(Color.White.copy(alpha = 0.14f).compositeOver(c.hero), c.onHero)) {
                         Icon(Icons.Outlined.SwapHoriz, "Transfer")

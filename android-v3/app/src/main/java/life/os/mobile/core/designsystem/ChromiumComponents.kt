@@ -278,7 +278,7 @@ fun ChromiumButton(
         Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     val shape = RoundedCornerShape(14.dp)
-    val pad = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+    val pad = PaddingValues(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360) 8.dp else 16.dp, vertical = 10.dp)
     if (filled) {
         Button(onClick, modifier.heightIn(min = 48.dp), enabled, shape = shape, contentPadding = pad, content = inner,
             colors = ButtonDefaults.buttonColors(colors.accent, colors.accentForeground, colors.elevated, colors.textMuted))

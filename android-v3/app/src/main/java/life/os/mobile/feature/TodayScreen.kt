@@ -75,7 +75,10 @@ fun TodayScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             }
         }
         if ("focus" !in hidden) item {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (usableWidth() < 300) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FocusTile(state, vm, Modifier.fillMaxWidth())
+                WorkTile(state, vm, Modifier.fillMaxWidth())
+            } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FocusTile(state, vm, Modifier.weight(1f).fillMaxHeight())
                 WorkTile(state, vm, Modifier.weight(1f).fillMaxHeight())
             }
