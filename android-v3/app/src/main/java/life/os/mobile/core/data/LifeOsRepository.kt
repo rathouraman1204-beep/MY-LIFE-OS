@@ -1,5 +1,6 @@
 package life.os.mobile.core.data
 
+import androidx.room.withTransaction
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import life.os.mobile.core.common.LifeOsTime
@@ -588,6 +589,8 @@ class LifeOsRepository @Inject constructor(
         db.work().upsertSettings(settings.copy(updatedAt = LifeOsTime.nowIso()))
         queue("workSettings", "default", "upsert")
     }
+
+    suspend fun <T> importAtomically(block: suspend () -> T): T = withContext(Dispatchers.IO) { db.withTransaction { block() } }
 
     suspend fun wipeLocalData() {
         withContext(Dispatchers.IO) { db.clearAllTables() }

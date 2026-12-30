@@ -194,7 +194,6 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.Goals) { GoalsScreen(state, viewModel) }
                 composable(Routes.Projects) { ProjectsScreen(state, viewModel) }
                 composable(Routes.Coding) { CodingScreen(state, viewModel) }
-                composable(Routes.Sync) { SyncScreen(state, viewModel) }
                 composable(Routes.Transactions) { TransactionsScreen(state, viewModel, txAccount) }
                 composable(Routes.Accounts) { AccountsScreen(state, viewModel) }
                 composable(Routes.Budgets) { BudgetsScreen(state, viewModel) }
@@ -205,11 +204,10 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.WeeklyReview) { ReviewScreen(state, weekly = true) }
                 composable(Routes.MonthlyReview) { ReviewScreen(state, weekly = false) }
                 composable(Routes.Insights) { InsightsScreen(state) }
-                composable(Routes.Protection) { ProtectionScreen() }
                 composable(Routes.Phone) { PhoneServicesScreen() }
-                composable(Routes.Unavailable) { PhoneServicesScreen() }
+                composable(Routes.Unavailable) { UnavailableScreen() }
                 composable(Routes.Notifications) { NotificationsScreen(state, viewModel) }
-                composable(Routes.Backups) { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { BackupsScreen(state, viewModel) } }
+                composable(Routes.Backups) { BackupsScreen(state, viewModel) }
             }
         }
 

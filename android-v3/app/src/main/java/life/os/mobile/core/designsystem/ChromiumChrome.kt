@@ -62,10 +62,6 @@ fun Modifier.chromiumGlass(shape: Shape = RoundedCornerShape(20.dp), strong: Boo
         .border(1.dp, edge, shape)
 }
 
-@Composable
-fun <T> motionSpec(durationMs: Int = 200): FiniteAnimationSpec<T> =
-    if (LocalChromiumMotion.current.reducedMotion) snap() else tween(durationMs)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -95,10 +91,6 @@ fun AppSheet(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnSc
         }
     }
 }
-
-@Composable
-fun ChromiumDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    AppSheet(title, onDismiss, content = content)
 
 @Composable
 fun ConfirmDialog(

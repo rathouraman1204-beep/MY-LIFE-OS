@@ -77,8 +77,6 @@ val Destinations = listOf(
     Destination(Routes.Backups, "Backup & import", "Settings"),
     Destination(Routes.Phone, "Widgets & shortcuts", "Settings"),
     Destination(Routes.Unavailable, "Unavailable in V3", "Settings"),
-    Destination(Routes.Sync, "Cloud sync", "Settings"),
-    Destination(Routes.Protection, "Digital Protection", "Settings"),
 )
 
 fun rootTabFor(route: String): RootTab? = RootTab.entries.find { it.route == route }
@@ -89,6 +87,7 @@ fun titleForRoute(route: String): String = Destinations.find { it.route == route
 fun resolveRoute(route: String?): String? = when {
     route.isNullOrBlank() -> null
     route == Routes.Overview -> RootTab.Money.route
+    route == Routes.Sync || route == Routes.Protection -> Routes.Unavailable
     Destinations.any { it.route == route } -> route
     else -> null
 }

@@ -48,6 +48,8 @@ class ReminderWorker @AssistedInject constructor(
             .setContentTitle("LIFE OS")
             .setContentText(text)
             .setAutoCancel(true)
+            .setContentIntent(android.app.PendingIntent.getActivity(context, 42, android.content.Intent(context, life.os.mobile.MainActivity::class.java),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE))
             .build()
         manager.notify(42, notification)
         return Result.success()

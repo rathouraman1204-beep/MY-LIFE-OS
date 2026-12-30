@@ -202,23 +202,6 @@ fun ChromiumBarChart(values: List<Pair<String, Long>>, modifier: Modifier = Modi
 }
 
 @Composable
-fun ChromiumPageHeader(title: String, subtitle: String? = null, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Body(subtitle ?: title, Modifier.weight(1f))
-        if (action != null && onAction != null) ChromiumButton(action, onAction)
-    }
-}
-
-@Composable
-fun ChromiumKpi(label: String, value: String, detail: String? = null, modifier: Modifier = Modifier) {
-    ChromiumCard(modifier, spacing = 2.dp) {
-        Caption(label, maxLines = 1)
-        Text(value, color = LocalChromium.current.textPrimary, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (!detail.isNullOrBlank()) Caption(detail, maxLines = 2)
-    }
-}
-
-@Composable
 fun ChromiumChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     val colors = LocalChromium.current
     val shape = RoundedCornerShape(12.dp)
@@ -543,10 +526,6 @@ fun EmptyState(icon: ImageVector, title: String, detail: String, action: String?
         }
     }
 }
-
-@Composable
-fun ChromiumEmptyState(title: String, detail: String, action: String? = null, onAction: (() -> Unit)? = null) =
-    EmptyState(Icons.Outlined.Inbox, title, detail, action, onAction)
 
 @Composable
 fun ChromiumLoadingState() {
