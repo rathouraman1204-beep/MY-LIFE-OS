@@ -54,10 +54,10 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                         Spacer(Modifier.height(4.dp))
                         FieldLabel("Glass effect")
                         Segmented(listOf(0, 1, 2), state.device.glassLevel, { listOf("Off", "Subtle", "Full")[it] }) { vm.setGlassLevel(it) }
-                        Caption("Adds a soft tint and edge to cards.")
+                        Caption(if (blurSupported()) "Adds translucency and a soft edge to cards, and blurs what scrolls behind the bottom bar." else "Adds translucency and a soft edge. Background blur needs Android 12 or later.")
                     }
                     Hairline()
-                    SwitchRow("Reduce motion", "Turn off screen transitions", LocalChromiumMotion.current.reducedMotion) { vm.setReducedMotion(it) }
+                    SwitchRow("Reduce motion", if (systemMotionOff()) "On because Android animations are turned off" else "Turn off transitions and navigation animation", LocalChromiumMotion.current.reducedMotion) { vm.setReducedMotion(it) }
                 }
             }
         }

@@ -51,7 +51,7 @@ fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
     ChromiumTheme(theme) {
         CompositionLocalProvider(
             LocalChromiumMotion provides ChromiumMotion(
-                reducedMotion = state.device.reducedMotion || prefs?.reducedMotion == true,
+                reducedMotion = state.device.reducedMotion || prefs?.reducedMotion == true || systemMotionOff(),
                 glassLevel = state.device.glassLevel,
             ),
         ) {

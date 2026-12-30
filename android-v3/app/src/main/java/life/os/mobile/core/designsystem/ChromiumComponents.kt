@@ -58,7 +58,7 @@ fun ListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 fun ScreenList(bottomSpace: Dp = 24.dp, content: LazyListScope.() -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpace),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpace + LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
@@ -563,12 +563,13 @@ fun ChromiumSearchBar(value: String, onValueChange: (String) -> Unit, placeholde
 @Composable
 fun ChromiumChatBubble(text: String, fromUser: Boolean) {
     val colors = LocalChromium.current
+    val shape = RoundedCornerShape(18.dp, 18.dp, if (fromUser) 4.dp else 18.dp, if (fromUser) 18.dp else 4.dp)
     Box(Modifier.fillMaxWidth(), contentAlignment = if (fromUser) Alignment.CenterEnd else Alignment.CenterStart) {
         Text(
             text, color = if (fromUser) colors.accentForeground else colors.textPrimary, style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.widthIn(max = 300.dp)
-                .clip(RoundedCornerShape(18.dp, 18.dp, if (fromUser) 4.dp else 18.dp, if (fromUser) 18.dp else 4.dp))
-                .background(if (fromUser) colors.accent else colors.elevated).padding(horizontal = 14.dp, vertical = 10.dp),
+                .then(if (fromUser) Modifier.clip(shape).background(colors.accent) else Modifier.chromiumGlass(shape))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         )
     }
 }

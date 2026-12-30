@@ -184,6 +184,7 @@ fun HeroCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() 
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(c.hero, end)))
+            .then(if (glass) Modifier.border(1.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.4f to Color.White.copy(alpha = 0.04f)), RoundedCornerShape(24.dp)) else Modifier)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

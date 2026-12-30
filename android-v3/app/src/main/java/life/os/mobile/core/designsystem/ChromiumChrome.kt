@@ -33,32 +33,28 @@ data class ChromiumMotion(
 val LocalChromiumMotion = compositionLocalOf { ChromiumMotion() }
 
 /**
- * Opaque card colours for each Glass level. Glass adds a faint accent tint and a lighter edge.
- * Nothing is blurred or made see-through.
+ * The effective card colour over the strongest backdrop tint, and the card edge.
+ * The drawn fill is translucent ([cardGlass]); this is its worst case for contrast.
  */
 fun glassColors(colors: ChromiumPalette, level: Int): Pair<Color, Color> = when (level) {
     0 -> colors.surface to colors.border
-    1 -> colors.accent.copy(alpha = 0.025f).compositeOver(colors.surface) to
-        colors.accent.copy(alpha = 0.10f).compositeOver(colors.border)
-    else -> colors.accent.copy(alpha = 0.045f).compositeOver(colors.surface) to
-        colors.accent.copy(alpha = 0.18f).compositeOver(colors.border)
+    1 -> cardGlass(colors, 1).compositeOver(backdropTint(colors, 1)) to
+        colors.accent.copy(alpha = 0.08f).compositeOver(colors.border)
+    else -> cardGlass(colors, 2).compositeOver(backdropTint(colors, 2)) to
+        colors.accent.copy(alpha = 0.14f).compositeOver(colors.border)
 }
 
 @Composable
-fun Modifier.chromiumGlass(shape: Shape = RoundedCornerShape(20.dp), strong: Boolean = false): Modifier {
+fun Modifier.chromiumGlass(shape: Shape = RoundedCornerShape(20.dp)): Modifier {
     val colors = LocalChromium.current
     val level = LocalChromiumMotion.current.glassLevel
-    val (fill, edge) = glassColors(colors, level)
-    val background = if (level > 0) {
-        Modifier.background(Brush.verticalGradient(listOf(if (colors.dark) fill else colors.surface, if (colors.dark) colors.surface else fill)))
-    } else {
-        Modifier.background(fill)
-    }
+    val edge = glassColors(colors, level).second
+    if (level == 0) return this.clip(shape).background(colors.surface).border(1.dp, edge, shape)
     return this
-        .then(if (level > 0 && !colors.dark) Modifier.shadow(if (strong) 6.dp else 2.dp, shape, ambientColor = colors.accent, spotColor = colors.accent.copy(alpha = 0.35f)) else Modifier)
+        .then(if (colors.dark) Modifier else Modifier.outerShadow(shape, colors.accent.copy(alpha = 0.06f), 6.dp, 2.dp))
         .clip(shape)
-        .then(background)
-        .border(1.dp, edge, shape)
+        .background(cardGlass(colors, level))
+        .border(1.dp, glassEdge(colors, edge), shape)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

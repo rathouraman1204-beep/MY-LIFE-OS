@@ -94,7 +94,11 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             notify = { viewModel.notify(it) },
         )
     }
-    val imeOpen = WindowInsets.isImeVisible
+    val imeOpen = WindowInsets.isImeVisible || WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val floating = tab != null && !imeOpen
+    val backdrop = rememberBackdrop()
+    // Remembered so a tab keeps its end padding while it fades out.
+    var barHeight by remember { mutableStateOf(0.dp) }
     val timer = state.timer
     LaunchedEffect(timer) {
         if (timer != null && timer.status == "running" && timer.mode == "pomodoro" && timer.targetDurationMs > 0) {
@@ -117,12 +121,13 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
         scrimColor = Color.Black.copy(alpha = 0.45f),
       ) {
         Scaffold(
-            containerColor = c.canvas,
+            Modifier.fillMaxSize().appBackdrop(),
+            containerColor = Color.Transparent,
             contentColor = c.textPrimary,
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 Row(
-                    Modifier.fillMaxWidth().background(c.canvas).statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 56.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (tab == null) IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", { if (backDispatcher != null) backDispatcher.onBackPressed() else nav.popBackStack() }, c.textPrimary)
@@ -141,24 +146,34 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 }
             },
             bottomBar = {
-                if (tab != null && !imeOpen) BottomNav(tab, { t -> if (t != tab) actions.go(t.route) }, { menuOpen = true })
+                if (tab != null && floating) CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                    BottomNav(tab, { t -> if (t != tab) actions.go(t.route) }, { menuOpen = true })
+                }
             },
         ) { padding ->
             val fade = if (reduced) 0 else 180
+            val bottom = padding.calculateBottomPadding()
+            if (floating && bottom != barHeight) SideEffect { barHeight = bottom }
+            val direction = LocalLayoutDirection.current
+            // On tabs the page runs under the floating bar.
+            val frame = PaddingValues(padding.calculateStartPadding(direction), padding.calculateTopPadding(), padding.calculateEndPadding(direction), if (floating) 0.dp else bottom)
+            fun androidx.navigation.NavGraphBuilder.floatingTab(route: String, content: @Composable () -> Unit) = composable(route) {
+                CompositionLocalProvider(LocalBottomInset provides if (imeOpen) 0.dp else if (floating) bottom else barHeight, content = content)
+            }
             NavHost(
                 nav, RootTab.Today.route,
-                Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+                Modifier.fillMaxSize().backdropSource(if (floating) backdrop else null).padding(frame).consumeWindowInsets(padding).imePadding(),
                 enterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) },
                 exitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
                 popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) },
                 popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
             ) {
-                composable(RootTab.Today.route) { TodayScreen(state, viewModel) }
-                composable(RootTab.Money.route) { MoneyHubScreen(state, viewModel) }
+                floatingTab(RootTab.Today.route) { TodayScreen(state, viewModel) }
+                floatingTab(RootTab.Money.route) { MoneyHubScreen(state, viewModel) }
                 composable(Routes.Plan) { PlanHubScreen(state, viewModel) }
                 composable(Routes.Growth) { GrowthHubScreen(state, viewModel) }
                 composable(Routes.Work) { WorkScreen(state, viewModel) }
-                composable(Routes.Jarvis) { JarvisScreen(state, viewModel) }
+                floatingTab(Routes.Jarvis) { JarvisScreen(state, viewModel) }
                 composable(Routes.Planner) { PlannerScreen(state, viewModel, plannerDate) }
                 composable(Routes.Calendar) { CalendarScreen(state, viewModel) }
                 composable(Routes.Habits) { HabitsScreen(state, viewModel) }

@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Every surface colour is opaque so text contrast never depends on what sits behind it. */
+/** Palette colours are opaque. Translucent glass fills are derived from them and tested at their worst case. */
 data class ChromiumPalette(
     val canvas: Color,
     val surface: Color,

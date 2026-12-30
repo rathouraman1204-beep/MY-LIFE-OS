@@ -46,7 +46,7 @@ fun JarvisScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         if (state.jarvis.isNotEmpty()) { if (reduced) list.scrollToItem(state.jarvis.lastIndex) else list.animateScrollToItem(state.jarvis.lastIndex) }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(bottom = LocalBottomInset.current)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 ChromiumStatusIndicator(if (preview) "Preview · no AI model" else "Disconnected · no AI model", if (preview) "info" else "warn")
@@ -71,7 +71,7 @@ fun JarvisScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
             }
             if (state.jarvisThinking) item { Caption("One moment…") }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.Rounded.Mic, "Voice input", speak)
             TextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message JARVIS", color = c.textMuted) }, maxLines = 4, shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
