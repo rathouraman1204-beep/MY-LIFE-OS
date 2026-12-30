@@ -693,6 +693,8 @@ class LifeOsRepository @Inject constructor(
         )
     }
 
+    suspend fun savedWorkDay(date: String): WorkDayEntity? = db.work().allDays().find { it.id == date }
+
     suspend fun saveWorkDay(
         date: String,
         status: String,

@@ -321,7 +321,7 @@ class LifeOsViewModel @Inject constructor(
 
     /** One-tap attendance that keeps any times and notes already on that day. */
     fun markWork(status: String, date: String = state.value.today) = write {
-        val existing = state.value.workDays.find { it.id == date }
+        val existing = repository.savedWorkDay(date)
         val mapped = if (status == "half") "worked" else status
         val keepTimes = mapped == "worked"
         repository.saveWorkDay(
