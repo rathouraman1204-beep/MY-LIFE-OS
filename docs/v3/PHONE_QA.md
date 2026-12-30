@@ -1,17 +1,17 @@
 # LIFE OS V3 phone QA
 
-Use this on a real phone. VersionCode `14` has only been tested with Robolectric, which renders the real Compose screens without a device, keyboard, or system bars.
+Use this on a real phone. VersionCode `15` has only been tested with Robolectric, which renders the real Compose screens without a device. Keyboard and system bar spacing were simulated.
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.2.0` · versionCode `14`  
+Version: `3.3.0` · versionCode `15`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
-The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. Confirm readability on the phone.
+The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. VersionCode `15` adds translucent cards and blurs only the content behind the bottom bar. Confirm readability on the phone.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.2.0`, versionCode `14`.
+1. Install the APK and confirm version `3.3.0`, versionCode `15`.
 2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
 3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
@@ -26,6 +26,17 @@ The phone report on 27 December 2026 used versionCode `11` and stopped early. Li
 - Open the side menu and go to Work & salary. Back returns to the tab you came from.
 - Raise Android's font size and confirm the bottom bar and forms stay usable.
 - Back from any tab returns to Today.
+- Scroll Today and Money. Content should pass behind the floating bar, labels on the bar should stay sharp, and the last item should scroll clear of it.
+- Check the bar with gesture and three-button navigation. In JARVIS, opening the keyboard should hide the bar.
+- Try Glass Off, Subtle, and Full, and Android's Remove animations setting.
+
+## Protection
+
+- Open Protection from the side menu. Turn on Instagram Reels and allow accessibility access. Status should change from Needs access to Active.
+- Open Reels and confirm AMAX goes back and notifies you. Instagram messages should still work. Repeat with YouTube Shorts and a regular video.
+- Pause and resume from the notification. Check what the lock screen shows with sensitive content hidden.
+- Choose During focus and confirm blocking follows the timer. Use Pause, Resume, and Finish on the focus notification.
+- Turn accessibility access off and confirm the status notification disappears and the app no longer says Active.
 
 ## Module pass
 
