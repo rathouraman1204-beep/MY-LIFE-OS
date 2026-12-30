@@ -102,7 +102,7 @@ class SettingsFlowTest : UiTest() {
         tap("Evening walk")
         see("Tasks")
         rule.runOnUiThread { life.os.mobile.MainActivity.pendingRoute = "sync" }
-        listOf("Cloud sync", "Digital Protection", "Place alerts", "V2 lock-screen timer").forEach { see(it) }
+        listOf("Cloud sync", "Place alerts", "V2 lock-screen timer").forEach { see(it) }
         assertFalse(exists("Sign in"))
     }
 

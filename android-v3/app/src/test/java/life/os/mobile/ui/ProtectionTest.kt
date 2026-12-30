@@ -212,7 +212,7 @@ class ProtectionTest : ProtectionBase() {
         see("Paused")
         rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0)
         tap("Setup & help")
-        see("Adult website filtering")
+        see("What to expect")
     }
 }
 
