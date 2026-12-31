@@ -225,5 +225,5 @@ class ProtectionCapture : ProtectionBase() {
     @Test fun setup() { open("light"); tap("Instagram Reels"); app.save(dir, "protection-setup-light") }
     @Test fun disconnected() { assumeTrue(dir.isNotBlank()); enable(Feed.Reels); access(true); open("dark"); app.save(dir, "protection-disconnected-dark") }
     @Test fun active() { assumeTrue(dir.isNotBlank()); enable(Feed.Reels, Feed.Shorts); connect(); open("light"); app.save(dir, "protection-simulated-active-light") }
-    @Test fun limits() { open("dark"); see("Snapchat and other apps"); app.save(dir, "protection-limits-dark") }
+    @Test fun limits() { open("dark"); tap("Setup & help"); app.save(dir, "protection-help-dark") }
 }
