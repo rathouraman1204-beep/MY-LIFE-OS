@@ -137,7 +137,9 @@ fun SnapCheckScreen() {
     val installed = remember(v.tick) { SnapDiagnostics.version(context) != null }
     val verified = remember(v.tick) { SnapDiagnostics.verified(context) }
     val checking = SnapDiagnostics.checking()
+    val collecting = SnapTrace.collecting(context)
     val ready = v.access && v.link.connected
+    var copied by remember { mutableStateOf(false) }
     ScreenList {
         if (!installed) item { Banner("Snapchat isn't installed on this phone.", "warn", Icons.Rounded.Info) }
         item {
@@ -175,6 +177,23 @@ fun SnapCheckScreen() {
                     if (trace.labels.isNotEmpty()) KeyValue("Bottom labels", trace.labels)
                     if (trace.nodes > 0) KeyValue("Layout items checked", "${trace.nodes} (${trace.ids} named)")
                     Caption("Open Snapchat, visit Home, Spotlight, Stories, and Discover, then come back here. Only bottom navigation labels are kept. Messages are not read or saved.")
+                }
+            }
+        }
+        item {
+            Section("Full diagnostics") {
+                ChromiumCard {
+                    Body("Collect for up to 15 minutes while blocking stays on. Visit Chat, Camera, Spotlight, Stories, and Discover, then export the report.")
+                    if (checking) Caption("Stop the layout check first. That check pauses Snapchat blocking, so Discover blocks would not be recorded.")
+                    if (collecting) {
+                        PrimaryButton("Open Snapchat") { context.packageManager.getLaunchIntentForPackage(SnapDetector.PKG)?.let { runCatching { context.startActivity(it) } } }
+                        ChromiumButton("Stop collecting", { SnapTrace.stop(context) }, Modifier.fillMaxWidth(), filled = false)
+                    } else PrimaryButton("Start collecting", ready) { SnapTrace.start(context) }
+                    ChromiumButton("Copy full diagnostics", { SnapTrace.copy(context); copied = true }, Modifier.fillMaxWidth(), filled = false)
+                    ChromiumButton("Export as TXT", { SnapTrace.share(context, json = false) }, Modifier.fillMaxWidth(), filled = false)
+                    ChromiumButton("Export as JSON", { SnapTrace.share(context, json = true) }, Modifier.fillMaxWidth(), filled = false)
+                    if (copied) Caption("Full diagnostics copied.")
+                    Caption("The report includes app version, Android version, device model, detection decisions, and failed attempts. It does not include messages, passwords, or personal Snapchat information.")
                 }
             }
         }
