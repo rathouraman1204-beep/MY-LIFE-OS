@@ -33,6 +33,8 @@ import java.time.Duration
 class FakeBlocker : FeedBlockerService() {
     var root: AccessibilityNodeInfo? = null
     var info: android.accessibilityservice.AccessibilityServiceInfo? = android.accessibilityservice.AccessibilityServiceInfo()
+    var stopped = false
+    override fun stopForPayment() { stopped = true }
     override fun activeRoot() = root
     var panel: life.os.mobile.feature.BlockInfo? = null
     var pausePanel: () -> Unit = {}
@@ -213,6 +215,18 @@ class ProtectionTest : ProtectionBase() {
         rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0)
         tap("Setup & help")
         see("What to expect")
+    }
+
+    @Test fun paymentPauseTurnsOffAccessibilityWithoutChangingBlocks() {
+        enable(Feed.Reels)
+        connect()
+        start("protection", seeded = false)
+        see("Payment apps")
+        see("Paytm, Google Pay, PhonePe, WhatsApp Pay, and other payment apps stop working while AMAX accessibility is on.", substring = true)
+        tap("Turn off AMAX accessibility")
+        assertTrue(service.stopped)
+        reels()
+        assertEquals(1, backs)
     }
 }
 

@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 class SnapchatTest : ProtectionBase() {
     private val pkg = SnapDetector.PKG
     @Before fun install() { SnapDiagnostics.versionOverride = 10 }
-    @After fun reset() { SnapDiagnostics.versionOverride = null; SnapDiagnostics.checkUntil = 0; SnapTrace.clear(ctx) }
+    @After fun reset() { SnapDiagnostics.versionOverride = null; SnapDiagnostics.checkUntil = 0 }
 
     private fun rules(vararg r: SnapRule) = Protection.update(ctx) { it.copy(snap = r.toSet()) }
     private fun status() = Protection.status(Protection.load(ctx), true, Protection.link.value, System.currentTimeMillis())
@@ -142,45 +142,15 @@ class SnapchatTest : ProtectionBase() {
         assertEquals(0, backs)
     }
 
-    @Test fun fullDiagnosticsExportKeepsRealScanValues() {
-        rules(SnapRule.Discover)
-        connect()
-        SnapTrace.start(ctx)
-        screen("discover_feed")
-        screen("obfuscated")
-        val json = SnapTrace.report(ctx)
-        assertEquals(life.os.mobile.BuildConfig.VERSION_NAME, json.getString("appVersion"))
-        assertTrue(json.getString("deviceModel").isNotEmpty())
-        assertTrue(json.getString("androidVersion").isNotEmpty())
-        assertTrue(json.getJSONObject("groups").has("Discover"))
-        assertTrue(json.getJSONObject("groups").has("Unrecognized layout"))
-        val discover = json.getJSONObject("groups").getJSONArray("Discover").getJSONObject(0)
-        assertEquals("Discover", discover.getString("matchedRule"))
-        assertTrue(discover.getBoolean("backDispatched"))
-        assertEquals("Blocked", discover.getString("decision"))
-        val missed = json.getJSONObject("groups").getJSONArray("Unrecognized layout").getJSONObject(0)
-        assertEquals("None", missed.getString("matchedRule"))
-        assertFalse(missed.getBoolean("backDispatched"))
-        assertTrue(missed.getString("reason").contains("wasn't recognized"))
-        assertTrue(json.getJSONObject("eventGroups").length() > 0)
-        assertTrue(SnapTrace.text(ctx).contains("Unrecognized layout"))
-        SnapTrace.copy(ctx)
-        val clip = ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
-        assertTrue(clip.contains("AMAX Snapchat diagnostics"))
-        SnapTrace.stop(ctx)
-        assertEquals(1, backs)
-    }
-
-    @Test fun probeKeepsSectionLabelsAndDropsOtherText() {
+    @Test fun bottomLabelsKeepTabNamesAndDropOtherText() {
         val secret = node(pkg, null).with2 {
-            setBoundsInScreen(Rect(40, 400, 900, 520))
-            text = "private chat message"
+            setBoundsInScreen(Rect(40, 1800, 400, 1900))
+            text = "Ash5"
         }
-        val tab = snapTap("spotlight tap")
-        val nodes = SnapDetector.probe(node(pkg, null, 2000, false, secret, tab, node(pkg, "spotlight_viewer")))
-        assertTrue(nodes.any { it.id == "spotlight_viewer" })
-        assertTrue(nodes.any { it.label.contains("spotlight", ignoreCase = true) })
-        assertTrue(nodes.none { it.label.contains("private") })
+        val tab = snapTap("Spotlight")
+        val labels = SnapDetector.bottomLabels(node(pkg, null, 2000, false, secret, tab))
+        assertTrue(labels.contains("Spotlight"))
+        assertFalse(labels.contains("Ash5"))
     }
 
     @Test fun diagnosticsScreenExplainsResult() {
@@ -190,9 +160,6 @@ class SnapchatTest : ProtectionBase() {
         start("snap-check", seeded = false)
         see("Unrecognized layout")
         see("This layout wasn't recognized, so it was left open.")
-        see("Copy full diagnostics")
-        see("Export as TXT")
-        see("Export as JSON")
         tap("Start layout check")
         see("Checking")
         tap("Stop check")
