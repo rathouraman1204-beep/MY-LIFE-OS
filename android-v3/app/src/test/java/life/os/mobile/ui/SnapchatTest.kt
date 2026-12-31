@@ -128,6 +128,20 @@ class SnapchatTest : ProtectionBase() {
         assertEquals("YouTube Shorts blocked", notice(ProtectionNotices.BLOCK_ID)!!.title())
     }
 
+    @Test fun diagnosticTraceRecordsAnUnmatchedSnapchatScreen() {
+        rules(SnapRule.Spotlight)
+        connect()
+        screen("obfuscated")
+        val trace = SnapTrace.last(ctx)
+        assertEquals(SnapDetector.PKG, trace.pkg)
+        assertEquals(SnapDetector.PKG, trace.foreground)
+        assertEquals("Unrecognized layout", trace.section)
+        assertEquals("None", trace.rule)
+        assertEquals("Not called", trace.action)
+        assertTrue(trace.error.contains("wasn't recognized"))
+        assertEquals(0, backs)
+    }
+
     @Test fun diagnosticsScreenExplainsResult() {
         rules(SnapRule.Discover)
         connect()
