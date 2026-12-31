@@ -112,8 +112,12 @@ open class FeedBlockerService : AccessibilityService() {
             limits.map { it.pausedUntil - now }.filter { it > 0 }.minOrNull(),
         )
         waits.minOrNull()?.let { main.postDelayed(refresh, it + 250) }
-        if (status == ProtectionStatus.Active) queue() else cancelScan()
         val enforcing = Protection.enforcing(config, Protection.link.value, now)
+        // A timer or settings refresh must not Back again while the same viewer is still open.
+        // Recheck only when blocking resumes, the same way Snapchat and the browser filter do.
+        if (status == ProtectionStatus.Active) {
+            if (!wasEnforcing) queue()
+        } else cancelScan()
         if (other != null && enforcing && !wasEnforcing) queueOther()
         wasEnforcing = enforcing
         if (limits.isNotEmpty() && (limits != before || recheckLimits)) watchLimit(limitPkg ?: currentPackage(), 0)
