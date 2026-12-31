@@ -133,6 +133,7 @@ fun SnapCheckScreen() {
     val v = rememberProtection()
     var explain by remember { mutableStateOf(false) }
     val report = remember(v.tick) { SnapDiagnostics.last(context) }
+    val trace = remember(v.tick) { SnapTrace.last(context) }
     val installed = remember(v.tick) { SnapDiagnostics.version(context) != null }
     val verified = remember(v.tick) { SnapDiagnostics.verified(context) }
     val checking = SnapDiagnostics.checking()
@@ -155,6 +156,25 @@ fun SnapCheckScreen() {
                     }
                     ready -> PrimaryButton("Start layout check", installed) { SnapDiagnostics.startCheck() }
                     else -> PrimaryButton(if (v.access) "Fix connection" else "Set up access") { explain = true }
+                }
+            }
+        }
+        item {
+            Section("Detection pipeline") {
+                ChromiumCard {
+                    KeyValue("Accessibility service", if (!v.access) "Off" else if (v.link.connected) "Connected" else "Enabled, not connected")
+                    KeyValue("Last event", trace.event.ifEmpty { "None yet" })
+                    if (trace.at > 0) KeyValue("Event time", ProtectionNotices.time(context, trace.at))
+                    KeyValue("Event package", trace.pkg.ifEmpty { "None" })
+                    KeyValue("Event class", trace.cls.ifEmpty { "None" })
+                    KeyValue("Foreground package", trace.foreground.ifEmpty { "None" })
+                    KeyValue("Detected section", trace.section.ifEmpty { "None" })
+                    KeyValue("Matched rule", trace.rule.ifEmpty { "None" })
+                    KeyValue("Blocking action", trace.action.ifEmpty { "None" })
+                    KeyValue("Last error", trace.error.ifEmpty { "None" })
+                    if (trace.labels.isNotEmpty()) KeyValue("Bottom labels", trace.labels)
+                    if (trace.nodes > 0) KeyValue("Layout items checked", "${trace.nodes} (${trace.ids} named)")
+                    Caption("Open Snapchat, visit Home, Spotlight, Stories, and Discover, then come back here. Only bottom navigation labels are kept. Messages are not read or saved.")
                 }
             }
         }

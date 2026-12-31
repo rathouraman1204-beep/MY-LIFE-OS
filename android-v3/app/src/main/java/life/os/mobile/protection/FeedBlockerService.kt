@@ -138,7 +138,11 @@ open class FeedBlockerService : AccessibilityService() {
     }.isSuccess
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (scope == null) return
+        SnapTrace.event(this, event)
+        if (scope == null) {
+            SnapTrace.window(this, event.packageName?.toString(), "Service received an event before it was connected.")
+            return
+        }
         val pkg = event.packageName?.toString()
         if (pkg != null && limits.any { it.pkg == pkg } && (pkg != limitPkg || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) watchLimit(pkg, 150)
         if (pkg != null && pkg != SnapDetector.PKG) snapNav = null
@@ -315,23 +319,49 @@ open class FeedBlockerService : AccessibilityService() {
         val checking = SnapDiagnostics.checking()
         val state = if (Protection.enforcing(config, Protection.link.value, System.currentTimeMillis())) ProtectionStatus.Active else status()
         if (!checking && SnapRule.All in config.snap && state == ProtectionStatus.Active) {
-            withRoot(SnapDetector.PKG) { true } ?: return retryOther()
+            withRoot(SnapDetector.PKG) { true } ?: run {
+                val missed = activeRoot()
+                SnapTrace.window(this, missed?.packageName?.toString(), "Snapchat window was not available for the full-app block.")
+                missed?.let { release(it) }
+                return retryOther()
+            }
             val ok = leave(GLOBAL_ACTION_HOME, "Snapchat", "All of Snapchat is blocked in AMAX.")
+            SnapTrace.action(this, ok, if (ok) "Home for full Snapchat block" else "Android refused Home")
             SnapDiagnostics.record(this, SnapScan(SnapSection.Unknown, "App opened"), if (ok) "All of Snapchat is blocked." else "Android couldn't leave Snapchat.", ok)
             return
         }
-        val found = withRoot(SnapDetector.PKG) { SnapDetector.scan(it, snapNav) } ?: return retryOther()
-        if (found.section == SnapSection.Essential) snapNav = null
-        val (rule, reason) = SnapDiagnostics.reason(found, config.snap, state, checking)
+        val root = activeRoot()
+        if (root == null) {
+            SnapTrace.window(this, null, "No active window while Snapchat was in front.")
+            return retryOther()
+        }
+        val foreground = root.packageName?.toString()
+        val found = try {
+            if (foreground != SnapDetector.PKG || (otherWindow >= 0 && root.windowId != otherWindow)) {
+                SnapTrace.window(this, foreground, "Foreground window did not match Snapchat.")
+                return retryOther()
+            }
+            SnapTrace.window(this, foreground)
+            SnapDetector.scan(root, snapNav) to SnapDetector.bottomLabels(root)
+        } finally { release(root) }
+        val scan = found.first
+        if (scan.section == SnapSection.Essential) snapNav = null
+        val (rule, reason) = SnapDiagnostics.reason(scan, config.snap, state, checking)
+        SnapTrace.scan(this, scan, rule, reason, found.second)
         if (rule == null) {
-            SnapDiagnostics.record(this, found, reason, false)
-            if (found.section == SnapSection.Unknown) retryOther()
+            SnapDiagnostics.record(this, scan, reason, false)
+            if (scan.section == SnapSection.Unknown) retryOther()
             return
         }
         // Tabs share one window, so confirm the section is still showing.
-        if (withRoot(SnapDetector.PKG) { SnapDetector.scan(it, snapNav).let { scan -> scan.section to scan.discover } } != (found.section to found.discover)) return
+        val again = withRoot(SnapDetector.PKG) { SnapDetector.scan(it, snapNav).let { next -> next.section to next.discover } }
+        if (again != (scan.section to scan.discover)) {
+            SnapTrace.window(this, foreground, "The Snapchat section changed before the block.")
+            return
+        }
         val ok = leave(GLOBAL_ACTION_BACK, "Snapchat ${rule.label}", "AMAX took you back. Chat and camera are still available.")
-        SnapDiagnostics.record(this, found, if (ok) reason else "Android couldn't leave this screen.", ok)
+        SnapTrace.action(this, ok, if (ok) "Back for ${rule.label}" else "Android refused Back")
+        SnapDiagnostics.record(this, scan, if (ok) reason else "Android couldn't leave this screen.", ok)
     }
 
     private fun checkBrowser(pkg: String) {

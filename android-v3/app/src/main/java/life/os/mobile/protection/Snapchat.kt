@@ -175,6 +175,32 @@ object SnapDetector {
         }
         return SnapScan(section, how, nodes, ids, conflict, discover)
     }
+
+    /** Short labels from the bottom navigation band only. Used by the diagnostic screen. */
+    fun bottomLabels(root: AccessibilityNodeInfo): String {
+        val frame = Rect().also { root.getBoundsInScreen(it) }
+        if (frame.isEmpty) return ""
+        val found = linkedSetOf<String>()
+        fun walk(n: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22 || found.size >= 8 || n.packageName?.toString() != PKG || n.isEditable || n.isPassword) return
+            if (n.isVisibleToUser) {
+                val r = Rect().also { n.getBoundsInScreen(it) }
+                if (r.intersect(frame) && r.top >= frame.bottom - frame.height() * 0.24) {
+                    listOf(n.contentDescription, n.text).forEach { raw ->
+                        val label = raw?.toString()?.trim().orEmpty()
+                        if (label.isNotEmpty() && label.length <= 40) found += label
+                    }
+                }
+            }
+            var i = 0
+            while (i < n.childCount && found.size < 8) {
+                val child = n.getChild(i++) ?: continue
+                try { walk(child, depth + 1) } finally { releaseNode(child) }
+            }
+        }
+        walk(root, 0)
+        return found.joinToString(" | ")
+    }
 }
 
 @Suppress("DEPRECATION")
