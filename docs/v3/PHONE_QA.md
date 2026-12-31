@@ -4,14 +4,14 @@ Use this on a real phone. VersionCode `16` has only been tested with Robolectric
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.4.4` · versionCode `20`  
+Version: `3.4.5` · versionCode `21`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
 The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. VersionCode `15` adds translucent cards and blurs only the content behind the bottom bar. Confirm readability on the phone. VersionCode `16` adds Snapchat rules, app limits, notification holding, website filtering, and focus alarms. Those still need a phone check.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.4.4`, versionCode `20`.
+1. Install the APK and confirm version `3.4.5`, versionCode `21`.
 2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
 3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
@@ -46,6 +46,16 @@ AMAX never turns these permissions on for you. Each screen explains the permissi
 - Website filter: approve the VPN only after reading the explanation. Confirm a blocked domain fails to open and a normal site still loads. Turn the filter off and confirm browsing still works. If another VPN or Private DNS is on, the screen should say domain filtering cannot run. With the browser filter on, a blocked search term in Chrome should go back. AMAX should not keep the address.
 - Revoke accessibility, usage, or notification access and confirm the matching feature stops and explains how to restore it.
 - Reboot the phone with a rule on and confirm protection does not claim to be Active until the service connects again.
+
+## Places
+
+These checks have not been run on a phone.
+
+- Open Settings → Places. Allow location, all-the-time location, and notifications only after the screen asks.
+- Stand at the office and tap Save current location for Office. Repeat at Home and Gym.
+- Turn on Place checks. At the office, tap Check now and confirm a Checked in at the office notification and a work start time.
+- Leave the office, check again, and confirm a Checkout notification. Tap Mark checkout done and confirm the work end time is saved.
+- Confirm a JSON backup does not contain the saved coordinates.
 
 ## Focus timer
 
