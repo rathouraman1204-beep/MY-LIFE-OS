@@ -4,14 +4,14 @@ Use this on a real phone. VersionCode `16` has only been tested with Robolectric
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.4.1` · versionCode `17`  
+Version: `3.4.2` · versionCode `18`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
 The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. VersionCode `15` adds translucent cards and blurs only the content behind the bottom bar. Confirm readability on the phone. VersionCode `16` adds Snapchat rules, app limits, notification holding, website filtering, and focus alarms. Those still need a phone check.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.4.1`, versionCode `17`.
+1. Install the APK and confirm version `3.4.2`, versionCode `18`.
 2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
 3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
