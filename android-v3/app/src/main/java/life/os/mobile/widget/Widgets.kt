@@ -117,6 +117,8 @@ object Widgets {
 
     internal fun database(context: Context): LifeOsDatabase = deps(context).first
 
+    internal fun repository(context: Context): LifeOsRepository = deps(context).second
+
     /** Restores the focus alarm and notification outside of a broadcast. */
     fun restoreFocus(context: Context) {
         val app = context.applicationContext

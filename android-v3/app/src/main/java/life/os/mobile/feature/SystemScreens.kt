@@ -72,6 +72,8 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                     Hairline()
                     ListRow("Reminders", if (prefs.notificationsEnabled) "On" else "Off", Icons.Rounded.Notifications, c.warning, { actions.go(Routes.Notifications) }, chevron = true)
                     Hairline()
+                    ListRow("Places", "Home, office, and gym stay on this phone", Icons.Rounded.LocationOn, c.info, { actions.go(Routes.Places) }, chevron = true)
+                    Hairline()
                     ListRow("Widgets & shortcuts", "Home screen widgets and the JARVIS tile", Icons.Rounded.Widgets, c.info, { actions.go(Routes.Phone) }, chevron = true)
                 }
             }
@@ -88,7 +90,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("About") {
                 ListCard {
-                    ListRow("Unavailable in V3", "Cloud sync, place alerts, and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
+                    ListRow("Unavailable in V3", "Cloud sync and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
                     Hairline()
                     ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Rounded.Info, c.textMuted)
                 }

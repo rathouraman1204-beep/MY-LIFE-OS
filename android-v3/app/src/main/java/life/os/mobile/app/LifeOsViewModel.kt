@@ -478,6 +478,7 @@ class LifeOsViewModel @Inject constructor(
     fun wipeData() = write {
         _backup.value = null
         repository.wipeLocalData()
+        life.os.mobile.places.PlaceStore.clear(context)
     }
 
     fun exportTransactionsCsv(): String {

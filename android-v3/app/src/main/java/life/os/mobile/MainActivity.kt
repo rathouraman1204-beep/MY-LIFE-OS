@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) pendingRoute = intent?.getStringExtra(EXTRA_ROUTE)
         // Revoking exact-alarm access kills the process and drops its alarms.
         life.os.mobile.widget.Widgets.restoreFocus(this)
+        life.os.mobile.places.PlaceScheduler.sync(this)
         setContent { LifeOsRoot() }
     }
 

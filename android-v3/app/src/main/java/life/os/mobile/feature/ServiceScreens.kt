@@ -146,7 +146,7 @@ fun UnavailableScreen() {
         item { Banner("These V2 features aren't available in V3 yet. They stay off until they've been built and tested on a phone.", "warn", Icons.Rounded.Block) }
         listOf(
             Triple("Cloud sync", "Nothing is uploaded or downloaded. Your data stays on this phone.", Icons.Rounded.CloudOff),
-            Triple("Place alerts", "Location-based reminders and GPS work check-in aren't included.", Icons.Rounded.LocationOff),
+            Triple("Place alerts", "V2 location reminders and cloud work geofence aren't included. Local Home, Office, and Gym places are in Settings.", Icons.Rounded.LocationOff),
         ).forEach { (title, detail, icon) ->
             item {
                 ChromiumCard {

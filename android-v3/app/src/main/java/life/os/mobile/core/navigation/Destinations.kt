@@ -44,6 +44,7 @@ object Routes {
     const val Notifications = "notifications"
     const val Insights = "insights"
     const val Unavailable = "unavailable"
+    const val Places = "places"
 }
 
 data class Destination(val route: String, val label: String, val group: String)
@@ -86,6 +87,7 @@ val Destinations = listOf(
     Destination(Routes.Backups, "Backup & import", "Settings"),
     Destination(Routes.Phone, "Widgets & shortcuts", "Settings"),
     Destination(Routes.Unavailable, "Unavailable in V3", "Settings"),
+    Destination(Routes.Places, "Places", "Settings"),
 )
 
 fun rootTabFor(route: String): RootTab? = RootTab.entries.find { it.route == route }
