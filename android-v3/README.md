@@ -5,8 +5,8 @@ This is the native Kotlin / Jetpack Compose app. It installs beside the current 
 ## Identity
 
 - Package: `life.os.mobile.v3`
-- Current source version: `3.4.3`
-- Current versionCode: `19`
+- Current source version: `3.4.4`
+- Current versionCode: `20`
 - Navigation: Today, Money, and JARVIS in the bottom bar. Work, Planning, and Growth are in the side menu.
 - Text size follows Android's font and display settings.
 - Days off earn a normal day's pay. Only unpaid leave is deducted.
@@ -39,6 +39,8 @@ The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The side-by-side d
 The backup does not contain the active timer, the unsynced outbox, or V2 device settings such as places and protection. Those stay in the current app.
 
 Protection can block Instagram Reels, YouTube Shorts, and chosen Snapchat sections after you allow accessibility access. Snapchat section detection uses the current tab labels, including "spotlight tap" and "stories tap", and a tap on that tab. Chat and camera stay available. An unrecognized layout stays open. Blocking all of Snapchat is a separate opt-in and includes chat and camera.
+
+Payment apps such as Paytm, Google Pay, PhonePe, and WhatsApp Pay refuse to run while an unrecognized accessibility service is on. AMAX cannot hide that access. Protection includes Turn off AMAX accessibility for payments. Turn AMAX protection back on in Accessibility settings after paying. Google Pay may also need a phone restart.
 
 Daily app limits need usage access and accessibility access. Reaching a limit sends you Home and shows a block screen. You can pause a limit for 15 minutes or until midnight. Holding notifications from an app that is over its limit is optional and needs notification access. AMAX does not read notification text.
 
