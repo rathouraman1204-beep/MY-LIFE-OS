@@ -4,14 +4,14 @@ Use this on a real phone. VersionCode `16` has only been tested with Robolectric
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.4.2` · versionCode `18`  
+Version: `3.4.3` · versionCode `19`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
 The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. VersionCode `15` adds translucent cards and blurs only the content behind the bottom bar. Confirm readability on the phone. VersionCode `16` adds Snapchat rules, app limits, notification holding, website filtering, and focus alarms. Those still need a phone check.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.4.2`, versionCode `18`.
+1. Install the APK and confirm version `3.4.3`, versionCode `19`.
 2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
 3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
@@ -40,6 +40,7 @@ AMAX never turns these permissions on for you. Each screen explains the permissi
 - Choose During focus and confirm blocking follows the timer. Use Pause, Resume, and Finish on the focus notification.
 - Turn accessibility access off and confirm the status notification disappears and the app no longer says Active.
 - Snapchat: leave Block all of Snapchat off. Turn on Spotlight, Stories, and Discover. Open chat and confirm it stays open. Open Spotlight, Stories, and Discover and confirm AMAX leaves those sections. An unrecognized layout should stay open. Then try Block all of Snapchat and confirm it leaves the app, including chat.
+- Snapchat diagnostics: open AMAX Protection → Snapchat Diagnostics, tap Start collecting, visit Chat, Camera, Spotlight, Stories, and Discover, then use Copy full diagnostics or Export as TXT or JSON. The report should show the real detection result for each visit, including failed Spotlight and Stories attempts and any successful Discover block. It should not contain messages or passwords.
 - App limits: allow usage access, set a short limit on one app, and confirm AMAX goes Home and shows the block screen when the time is used. Pause the limit for 15 minutes and confirm the app opens again. AMAX, the launcher, Settings, and the phone app should not accept a limit.
 - Notification holding: turn it on only after a limit exists, allow notification access, and confirm a clearable notification from the limited app is held after the limit. Calls, alarms, and AMAX notifications should still appear. Held notifications should return at midnight.
 - Website filter: approve the VPN only after reading the explanation. Confirm a blocked domain fails to open and a normal site still loads. Turn the filter off and confirm browsing still works. If another VPN or Private DNS is on, the screen should say domain filtering cannot run. With the browser filter on, a blocked search term in Chrome should go back. AMAX should not keep the address.
