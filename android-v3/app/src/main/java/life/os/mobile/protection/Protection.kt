@@ -87,6 +87,17 @@ object Protection {
     val revision: StateFlow<Int> = _revision
 
     internal var onChanged: (() -> Unit)? = null
+    internal var stopAccess: (() -> Unit)? = null
+
+    /**
+     * Turns off AMAX accessibility so a payment app can run. Android does not let an app
+     * hide an enabled accessibility service, and AMAX cannot turn itself back on.
+     */
+    fun stopAccessibilityForPayment(): Boolean {
+        val stop = stopAccess ?: return false
+        stop()
+        return true
+    }
 
     /** Whether rules should be enforced now. Unverified sections can still be tried. */
     fun enforcing(config: ProtectionConfig, link: ServiceLink, now: Long) =

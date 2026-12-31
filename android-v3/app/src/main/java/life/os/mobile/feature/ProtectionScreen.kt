@@ -133,6 +133,17 @@ fun ProtectionScreen(initial: String = "feeds") {
         }
         item { Section("Snapchat") { SnapchatRules(ProtectionView(config, access, link, status, revision + tick)) { explain = true } } }
         item {
+            Section("Payment apps") {
+                ChromiumCard {
+                    Body("Paytm, Google Pay, PhonePe, WhatsApp Pay, and other payment apps stop working while AMAX accessibility is on. Those apps check Android's list of enabled accessibility services. AMAX cannot stay on that list and hide from them.")
+                    Body("Turn AMAX accessibility off before you pay. After paying, turn AMAX protection back on in Accessibility settings. Google Pay may also need a phone restart.")
+                    if (access) PrimaryButton("Turn off AMAX accessibility") {
+                        if (!Protection.stopAccessibilityForPayment()) openAccess()
+                    } else PrimaryButton("Open accessibility settings") { openAccess() }
+                }
+            }
+        }
+        item {
             Section("When to block") {
                 Segmented(listOf(false, true), config.focusOnly, { if (it) "During focus" else "Always" }) { v -> Protection.update(context) { it.copy(focusOnly = v) } }
             }

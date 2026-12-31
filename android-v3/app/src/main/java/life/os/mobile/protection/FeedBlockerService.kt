@@ -74,6 +74,7 @@ open class FeedBlockerService : AccessibilityService() {
         super.onServiceConnected()
         detach()
         Protection.onChanged = { refresh() }
+        Protection.stopAccess = { stopForPayment() }
         ProtectionNotices.clear(this, ProtectionNotices.RECOVERY_ID)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { s ->
             s.launch {
@@ -110,7 +111,6 @@ open class FeedBlockerService : AccessibilityService() {
             (config.pausedUntil - now).takeIf { it > 0 },
             left.takeIf { config.focusOnly && it in 1 until Long.MAX_VALUE },
             (SnapDiagnostics.checkUntil - now).takeIf { it > 0 },
-            (SnapTrace.collectUntil(this) - now).takeIf { it > 0 },
             limits.map { it.pausedUntil - now }.filter { it > 0 }.minOrNull(),
         )
         waits.minOrNull()?.let { main.postDelayed(refresh, it + 250) }
@@ -218,12 +218,12 @@ open class FeedBlockerService : AccessibilityService() {
     }
 
     private fun watched(): Set<String> = buildSet {
-        if (config.snap.isNotEmpty() || SnapDiagnostics.checking() || SnapTrace.collecting(this@FeedBlockerService)) add(SnapDetector.PKG)
+        if (config.snap.isNotEmpty() || SnapDiagnostics.checking()) add(SnapDetector.PKG)
         limits.forEach { add(it.pkg) }
         if (webOn) addAll(Browsers.ids.keys)
     }
 
-    private fun watchesOther(pkg: String) = (webOn && pkg in Browsers.ids) || pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking() || SnapTrace.collecting(this))
+    private fun watchesOther(pkg: String) = (webOn && pkg in Browsers.ids) || pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking())
 
     private fun currentPackage(): String? = runCatching { activeRoot()?.let { r -> r.packageName?.toString().also { release(r) } } }.getOrNull()
 
@@ -309,7 +309,7 @@ open class FeedBlockerService : AccessibilityService() {
         else if (Protection.link.value.focusing && Protection.focusLeft(timer, now) == 0L) refresh()
         try {
             nextScan = SystemClock.uptimeMillis() + 320
-            if (pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking() || SnapTrace.collecting(this))) checkSnap()
+            if (pkg == SnapDetector.PKG && (config.snap.isNotEmpty() || SnapDiagnostics.checking())) checkSnap()
             else if (webOn && pkg in Browsers.ids) checkBrowser(pkg)
         } catch (e: RuntimeException) {
             // The window went away mid-scan.
@@ -343,15 +343,13 @@ open class FeedBlockerService : AccessibilityService() {
                 return retryOther()
             }
             SnapTrace.window(this, foreground)
-            Triple(SnapDetector.scan(root, snapNav), SnapDetector.bottomLabels(root), if (SnapTrace.collecting(this)) runCatching { SnapDetector.probe(root) }.getOrDefault(emptyList()) else emptyList())
+            SnapDetector.scan(root, snapNav) to SnapDetector.bottomLabels(root)
         } finally { release(root) }
         val scan = found.first
         if (scan.section == SnapSection.Essential) snapNav = null
         val (rule, reason) = SnapDiagnostics.reason(scan, config.snap, state, checking)
         SnapTrace.scan(this, scan, rule, reason, found.second)
-        fun note(back: Boolean?, error: String) = SnapTrace.capture(this, scan, rule, reason, found.second, found.third, back, error)
         if (rule == null) {
-            note(null, reason)
             SnapDiagnostics.record(this, scan, reason, false)
             if (scan.section == SnapSection.Unknown) retryOther()
             return
@@ -360,12 +358,10 @@ open class FeedBlockerService : AccessibilityService() {
         val again = withRoot(SnapDetector.PKG) { SnapDetector.scan(it, snapNav).let { next -> next.section to next.discover } }
         if (again != (scan.section to scan.discover)) {
             SnapTrace.window(this, foreground, "The Snapchat section changed before the block.")
-            note(null, "The Snapchat section changed before the block.")
             return
         }
         val ok = leave(GLOBAL_ACTION_BACK, "Snapchat ${rule.label}", "AMAX took you back. Chat and camera are still available.")
         SnapTrace.action(this, ok, if (ok) "Back for ${rule.label}" else "Android refused Back")
-        note(ok, if (ok) "" else "Android couldn't leave this screen.")
         SnapDiagnostics.record(this, scan, if (ok) reason else "Android couldn't leave this screen.", ok)
     }
 
@@ -393,6 +389,8 @@ open class FeedBlockerService : AccessibilityService() {
         return true
     }
 
+    protected open fun stopForPayment() { disableSelf() }
+
     override fun onInterrupt() {
         cancelScan()
         main.removeCallbacks(otherScan)
@@ -414,6 +412,7 @@ open class FeedBlockerService : AccessibilityService() {
         scope?.cancel()
         scope = null
         Protection.onChanged = null
+        Protection.stopAccess = null
         Protection.report(ServiceLink())
         ProtectionNotices.clear(this, ProtectionNotices.STATUS_ID)
         ProtectionNotices.clear(this, ProtectionNotices.BLOCK_ID)

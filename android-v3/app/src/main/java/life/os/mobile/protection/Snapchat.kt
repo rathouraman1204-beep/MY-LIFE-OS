@@ -176,61 +176,6 @@ object SnapDetector {
         return SnapScan(section, how, nodes, ids, conflict, discover)
     }
 
-    data class SnapNode(
-        val id: String,
-        val cls: String,
-        val selected: Boolean,
-        val checked: Boolean,
-        val collectionSelected: Boolean,
-        val focused: Boolean,
-        val clickable: Boolean,
-        val bottom: Boolean,
-        val label: String,
-    )
-
-    /**
-     * Detection-only node facts. Message text, passwords, and editable fields are skipped.
-     * A label is kept only when it already matches a Snapchat section or tab name.
-     */
-    fun probe(root: AccessibilityNodeInfo): List<SnapNode> {
-        val frame = Rect().also { root.getBoundsInScreen(it) }
-        if (frame.isEmpty) return emptyList()
-        val found = mutableListOf<SnapNode>()
-        fun remember(node: SnapNode) {
-            if (found.size < 80) { found += node; return }
-            val replace = found.indexOfFirst { !it.bottom && !it.selected && !it.focused && it.label.isEmpty() }
-            if (replace >= 0 && (node.bottom || node.selected || node.focused || node.label.isNotEmpty())) found[replace] = node
-        }
-        fun walk(n: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 22 || n.packageName?.toString() != PKG || n.isEditable || n.isPassword) return
-            val cls = n.className?.toString().orEmpty()
-            if (cls.endsWith("WebView")) return
-            if (n.isVisibleToUser) {
-                val r = Rect().also { n.getBoundsInScreen(it) }
-                if (r.intersect(frame)) {
-                    val id = n.viewIdResourceName?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX).orEmpty()
-                    val bottom = r.top >= frame.bottom - frame.height() * 0.24
-                    val item = n.collectionItemInfo
-                    val selected = n.isSelected
-                    val collectionSelected = item?.isSelected == true
-                    val focused = n.isAccessibilityFocused
-                    val raw = listOf(n.contentDescription, n.text).mapNotNull { it?.toString()?.trim() }.firstOrNull { it.isNotEmpty() && it.length <= 56 }.orEmpty()
-                    val label = if (raw.isNotEmpty() && (tabName(raw) != null || navLabel(raw) != null)) raw else ""
-                    if (id.isNotEmpty() || label.isNotEmpty() || selected || n.isChecked || collectionSelected || focused || (bottom && (n.isClickable || n.isCheckable))) {
-                        remember(SnapNode(id, cls.substringAfterLast('.'), selected, n.isChecked, collectionSelected, focused, n.isClickable, bottom, label))
-                    }
-                }
-            }
-            var i = 0
-            while (i < n.childCount) {
-                val child = n.getChild(i++) ?: continue
-                try { walk(child, depth + 1) } finally { releaseNode(child) }
-            }
-        }
-        walk(root, 0)
-        return found
-    }
-
     /** Short labels from the bottom navigation band only. Used by the diagnostic screen. */
     fun bottomLabels(root: AccessibilityNodeInfo): String {
         val frame = Rect().also { root.getBoundsInScreen(it) }
@@ -243,7 +188,7 @@ object SnapDetector {
                 if (r.intersect(frame) && r.top >= frame.bottom - frame.height() * 0.24) {
                     listOf(n.contentDescription, n.text).forEach { raw ->
                         val label = raw?.toString()?.trim().orEmpty()
-                        if (label.isNotEmpty() && label.length <= 40) found += label
+                        if (label.isNotEmpty() && label.length <= 40 && (tabName(label) != null || navLabel(label) != null)) found += label
                     }
                 }
             }
