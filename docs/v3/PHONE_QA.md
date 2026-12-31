@@ -1,17 +1,17 @@
 # LIFE OS V3 phone QA
 
-Use this on a real phone. VersionCode `15` has only been tested with Robolectric, which renders the real Compose screens without a device. Keyboard and system bar spacing were simulated.
+Use this on a real phone. VersionCode `16` has only been tested with Robolectric, which renders the real Compose screens without a device. Keyboard and system bar spacing were simulated. No phone was connected for this build.
 
 APK: `android-v3/releases/LIFE-OS-V3-debug.apk`  
 Package: `life.os.mobile.v3`  
-Version: `3.3.0` · versionCode `15`  
+Version: `3.4.0` · versionCode `16`  
 Install beside the current LIFE OS app. Do not uninstall the current app.
 
-The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. VersionCode `15` adds translucent cards and blurs only the content behind the bottom bar. Confirm readability on the phone.
+The phone report on 27 December 2026 used versionCode `11` and stopped early. Light onboarding left Today cards and drawer labels washed out. VersionCode `13` removed the blur setup entirely. VersionCode `15` adds translucent cards and blurs only the content behind the bottom bar. Confirm readability on the phone. VersionCode `16` adds Snapchat rules, app limits, notification holding, website filtering, and focus alarms. Those still need a phone check.
 
 ## Install and data
 
-1. Install the APK and confirm version `3.3.0`, versionCode `15`.
+1. Install the APK and confirm version `3.4.0`, versionCode `16`.
 2. Finish onboarding with Light and the default Glass setting. Confirm all text on Today is readable.
 3. Repeat in Dark and System from Settings.
 4. Export a JSON backup from the current LIFE OS app.
@@ -32,11 +32,27 @@ The phone report on 27 December 2026 used versionCode `11` and stopped early. Li
 
 ## Protection
 
+AMAX never turns these permissions on for you. Each screen explains the permission before it opens Android settings. If Vivo disconnects a service, the feature should show as unavailable and offer the recovery steps.
+
 - Open Protection from the side menu. Turn on Instagram Reels and allow accessibility access. Status should change from Needs access to Active.
 - Open Reels and confirm AMAX goes back and notifies you. Instagram messages should still work. Repeat with YouTube Shorts and a regular video.
 - Pause and resume from the notification. Check what the lock screen shows with sensitive content hidden.
 - Choose During focus and confirm blocking follows the timer. Use Pause, Resume, and Finish on the focus notification.
 - Turn accessibility access off and confirm the status notification disappears and the app no longer says Active.
+- Snapchat: leave Block all of Snapchat off. Turn on Spotlight, run Check Snapchat layout, open Spotlight, and confirm chat and camera still open. Repeat for Stories and Discover. An unrecognized layout should stay open and show Not verified, not Active. Then try Block all of Snapchat and confirm it leaves the app.
+- App limits: allow usage access, set a short limit on one app, and confirm AMAX goes Home and shows the block screen when the time is used. Pause the limit for 15 minutes and confirm the app opens again. AMAX, the launcher, Settings, and the phone app should not accept a limit.
+- Notification holding: turn it on only after a limit exists, allow notification access, and confirm a clearable notification from the limited app is held after the limit. Calls, alarms, and AMAX notifications should still appear. Held notifications should return at midnight.
+- Website filter: approve the VPN only after reading the explanation. Confirm a blocked domain fails to open and a normal site still loads. Turn the filter off and confirm browsing still works. If another VPN or Private DNS is on, the screen should say domain filtering cannot run. With the browser filter on, a blocked search term in Chrome should go back. AMAX should not keep the address.
+- Revoke accessibility, usage, or notification access and confirm the matching feature stops and explains how to restore it.
+- Reboot the phone with a rule on and confirm protection does not claim to be Active until the service connects again.
+
+## Focus timer
+
+- Start a countdown and confirm the notification shows Pause, Resume, and Finish.
+- If exact alarms are allowed, the countdown should end on time. If they are denied, the screen should say the alert may be late and offer the settings page. AMAX must not turn the permission on itself.
+- Lock-screen content should stay private unless Always show controls on lock screen is on.
+- Reboot during a running countdown and confirm the notification and alarm return.
+- Finish should show a completion alert without taking over the screen.
 
 ## Module pass
 

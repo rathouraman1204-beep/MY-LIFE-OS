@@ -45,21 +45,25 @@ The UI talks to `JarvisGateway`. A later AI service can replace `DisconnectedJar
 | --- | --- |
 | Today widget | Present. Read-only snapshot |
 | Task, spending, and focus widgets | Added as home-screen snapshots that open V3 |
-| Focus timer notification | Ongoing notification with a live clock and Pause, Resume, and Finish actions. Uses private lock-screen visibility |
+| Focus timer notification | Ongoing notification with a live clock and Pause, Resume, and Finish. Private on the lock screen unless the user opts in. An exact alarm is used when Android allows it, with an inexact fallback otherwise. Restored after reboot, update, and time changes. Tested with Robolectric only |
 | Local reminders | WorkManager reminder for today’s tasks, EMI, salary, and savings deadlines |
-| Feed blocking and accessibility protection | Reels and Shorts blocking ported to `protection/FeedBlockerService.kt`, with Always and During focus modes. Tested with Robolectric only. Snapchat, whole-app blocking, schedules, and website filtering are unavailable |
+| Feed blocking and accessibility protection | Reels, Shorts, and experimental Snapchat section rules in `protection/FeedBlockerService.kt`, with Always and During focus modes. Unrecognized Snapchat layouts stay open. Full Snapchat blocking is a separate opt-in. Tested with Robolectric only. Schedules and temporary passes from V2 are not included |
+| App limits | Daily limits use usage access and accessibility. Usage is counted from Android events and is not stored. A limit can be paused for 15 minutes or until midnight. Optional notification holding needs notification access and does not read notification text. Tested with Robolectric only |
+| Website filtering | Local DNS filter through `VpnService`, plus address-bar checks in supported browsers. The adult list is the GPL-3.0 oisd NSFW Small list. The VPN turns itself off if DNS fails. Not verified on a phone |
 | Place alerts | Not restored. Needs location permission and device verification |
-| Lock-screen timer controls from the V2 service | Replaced by the V3 focus notification and its standard actions. The V2 exact-alarm controls were not ported |
+| Lock-screen timer controls from the V2 service | Replaced by the V3 focus notification. Exact alarms are used only when the user has allowed them |
 | JARVIS assist tile and protected browser | Not restored. JARVIS AI is deferred, and the protected browser belongs to the V2 protection flow |
 
-### What adult website filtering still needs
+### What still needs a phone
 
-V2 filtered websites by reading browser address bars through accessibility. V3 does not do that. A local DNS filter using `VpnService` needs a phone or emulator to verify that:
+Robolectric covered the rules, status text, and permission explanations. A phone or emulator is still required to verify that:
 
-- only DNS traffic enters the tunnel and allowed lookups resolve over IPv4 and IPv6;
-- the phone keeps working internet across Wi-Fi, mobile data, sleep, and VPN revocation;
-- conflicts with other VPNs, Private DNS, and browser secure DNS are detected or explained;
-- no lookup history is stored and no traffic is decrypted;
-- the blocklist license is acceptable (V2 ships the GPL-3.0 oisd list).
+- Snapchat layouts on the installed app are recognized, and chat and camera stay available when only sections are blocked;
+- Vivo battery controls do not silently disconnect accessibility, the notification listener, or the VPN;
+- only DNS traffic enters the tunnel, allowed lookups resolve, and the phone stays online across Wi-Fi, mobile data, sleep, and VPN revocation;
+- another VPN, Private DNS, and browser secure DNS are detected or explained;
+- notification holding snoozes only the intended notifications and returns them at midnight;
+- exact alarms, the lock screen, and reboot recovery behave as the focus screen describes;
+- no lookup history, message text, Snapchat content, or notification text is stored.
 
-The current LIFE OS app remains the place those unrestored services still run.
+The current LIFE OS app remains the place unrestored services such as place alerts still run.

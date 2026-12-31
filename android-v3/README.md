@@ -5,8 +5,8 @@ This is the native Kotlin / Jetpack Compose app. It installs beside the current 
 ## Identity
 
 - Package: `life.os.mobile.v3`
-- Current source version: `3.3.0`
-- Current versionCode: `15`
+- Current source version: `3.4.0`
+- Current versionCode: `16`
 - Navigation: Today, Money, and JARVIS in the bottom bar. Work, Planning, and Growth are in the side menu.
 - Text size follows Android's font and display settings.
 - Days off earn a normal day's pay. Only unpaid leave is deducted.
@@ -38,6 +38,14 @@ The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The side-by-side d
 
 The backup does not contain the active timer, the unsynced outbox, or V2 device settings such as places and protection. Those stay in the current app.
 
-Protection can block Instagram Reels and YouTube Shorts after you allow accessibility access. It has only been tested with Robolectric.
+Protection can block Instagram Reels, YouTube Shorts, and chosen Snapchat sections after you allow accessibility access. Snapchat section detection is experimental: an unrecognized layout stays open, and a section counts as verified only after AMAX has seen it in the installed Snapchat version. Blocking all of Snapchat is a separate opt-in and includes chat and camera.
 
-Cloud sync, website filtering, Snapchat blocking, place alerts, and the V2 lock-screen timer are unavailable in this build. Nothing is uploaded.
+Daily app limits need usage access and accessibility access. Reaching a limit sends you Home and shows a block screen. You can pause a limit for 15 minutes or until midnight. Holding notifications from an app that is over its limit is optional and needs notification access. AMAX does not read notification text.
+
+The website filter can block chosen domains and adult domains with a local VPN that handles DNS only, and it can check the address bar of supported browsers for blocked domains and search terms. The VPN stays off until you approve it. Another VPN or Private DNS can stop domain filtering.
+
+The focus timer can show an ongoing notification with Pause, Resume, and Finish. An exact alarm is used only when Android allows it. Otherwise the alert may be late. Lock-screen controls stay private unless you choose to show them.
+
+These protection and timer features have been tested with Robolectric only. They have not been verified on a phone.
+
+Cloud sync and place alerts are unavailable in this build. Nothing is uploaded.
