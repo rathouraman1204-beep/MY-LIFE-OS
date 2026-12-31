@@ -109,7 +109,7 @@ internal fun SnapchatRules(v: ProtectionView, needAccess: () -> Unit) {
         ListCard {
             SnapRule.sections.forEach { r ->
                 val (label, _) = snapState(r, v)
-                SwitchRow("Snapchat ${r.label}", if (r in v.config.snap) "Status: $label" else "Experimental. Chat and camera stay available.", r in v.config.snap) { set(r, it) }
+                SwitchRow("Snapchat ${r.label}", if (r in v.config.snap) "Status: $label" else "Blocks this section. Chat and camera stay available.", r in v.config.snap) { set(r, it) }
                 Hairline()
             }
             SwitchRow("Block all of Snapchat", if (SnapRule.All in v.config.snap) "Status: ${snapState(SnapRule.All, v).first}. Includes chat and camera." else "Optional. Also blocks chat and camera.", SnapRule.All in v.config.snap) {
@@ -118,8 +118,10 @@ internal fun SnapchatRules(v: ProtectionView, needAccess: () -> Unit) {
             Hairline()
             ListRow("Snapchat diagnostics", "Check which sections AMAX can recognize", Icons.Rounded.Troubleshoot, onClick = { actions.go(Routes.SnapCheck) }, chevron = true)
         }
-        if (SnapRule.All !in v.config.snap && v.config.snap.any { it !in v.config.snapVerified }) {
-            Banner("Section blocking isn't verified on this phone. Run a layout check. If AMAX can't recognize a section, you can block all of Snapchat.", "warn", Icons.AutoMirrored.Rounded.HelpOutline)
+        if (SnapRule.All in v.config.snap) {
+            Banner("All of Snapchat is blocked, including chat. Turn that off to keep chat available and block only Spotlight, Stories, or Discover.", "warn", Icons.Rounded.Info)
+        } else if (v.config.snap.any { it !in v.config.snapVerified }) {
+            Banner("Section blocking isn't verified on this phone yet. Open the section once so AMAX can recognize it. Chat stays available.", "warn", Icons.AutoMirrored.Rounded.HelpOutline)
         }
     }
     if (confirm) ConfirmDialog("Block all of Snapchat?", "You won't be able to use Snapchat chat or camera while protection is on.", "Block all", onDismiss = { confirm = false }) { set(SnapRule.All, true) }
@@ -185,7 +187,7 @@ fun SnapCheckScreen() {
             ChromiumCard {
                 Title("If a section isn't recognized")
                 Body("Snapchat changes its layout often, and some versions hide the details AMAX needs. Detection works best with Snapchat in English. Discover may appear inside the Stories tab. AMAX checks again after each Snapchat update.")
-                Body("When a section can't be recognized, blocking all of Snapchat is the dependable option.")
+                Body("Discover sits on the Stories page. Blocking Discover leaves that page. Chat and camera stay available unless Block all of Snapchat is on.")
                 if (SnapRule.All !in v.config.snap) {
                     var confirm by remember { mutableStateOf(false) }
                     ChromiumButton("Block all of Snapchat", { confirm = true }, Modifier.fillMaxWidth(), filled = false)

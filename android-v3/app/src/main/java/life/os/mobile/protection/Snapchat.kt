@@ -24,7 +24,7 @@ enum class SnapSection(val label: String, val rule: SnapRule? = null) {
 }
 
 /** Fixed labels and counts only. */
-data class SnapScan(val section: SnapSection, val method: String = "", val nodes: Int = 0, val ids: Int = 0, val conflict: Boolean = false)
+data class SnapScan(val section: SnapSection, val method: String = "", val nodes: Int = 0, val ids: Int = 0, val conflict: Boolean = false, val discover: Boolean = false)
 
 /**
  * Experimental section detection carried over from V2. It uses view IDs and the labels of
@@ -33,16 +33,52 @@ data class SnapScan(val section: SnapSection, val method: String = "", val nodes
 object SnapDetector {
     const val PKG = "com.snapchat.android"
     private const val PREFIX = "$PKG:id/"
-    private val TAB = Regex("(?:bottom_|main_)?(?:nav(?:igation)?_|tab_)?(stories|story|spotlight|discover|camera|chats?|friends|map|conversation)(?:_nav_button|_tab_button|_tab|_button|_nav|_icon|_item)?")
+    private val TAB = Regex("(?:bottom_|main_)?(?:nav(?:igation)?_|tab_)?(stories|story|spotlight|discover|camera|chats?|friends|map|conversation)(?:_nav_button|_tab_button|_tab|_button|_nav|_icon|_item|_tap)?")
     private val VIEWER = Regex("(?:snap_)?(spotlight|story|stories|discover)_(viewer|player|playback|feed|fragment|page|pager|view_pager)(?:_container|_root|_pager)?")
     private val ESSENTIAL = Regex("(chat|conversation|camera|friends_feed)_(root|container|fragment|viewfinder)")
-    private val LABEL = Regex("(?:selected[, ]+)?(stories|spotlight|discover|camera|chats?|map)(?:[, ]+(?:tab|selected|[1-9] of [1-9]))*")
+    // Current Snapchat builds label the bottom tabs "spotlight tap", "stories tap", and "chat tap".
+    private val LABEL = Regex("(?:selected[, ]+)?(stories|story|spotlight|discover|camera|chats?|map|snap map)(?:[, ]+(?:tap|tab|button|selected|[1-9] of [1-9]))*")
+    private val CHAT_IDS = setOf("chat_message_list", "chat_input_text_field", "chat_input_bar_camera", "mention_bar", "start_audio_call", "start_video_call", "chat_note_record_button")
+    private val CAMERA_IDS = setOf("nueva_nav_default_camera_button")
 
     private fun section(name: String) = when (name) {
         "story", "stories" -> SnapSection.Stories
         "spotlight" -> SnapSection.Spotlight
         "discover" -> SnapSection.Discover
         else -> SnapSection.Essential
+    }
+
+    /** The bottom-tab the user just opened. Reads only that control's short navigation label. */
+    fun openedTab(node: AccessibilityNodeInfo?): SnapSection? {
+        var current = node
+        var owned = false
+        try {
+            repeat(4) {
+                val n = current ?: return null
+                navLabel(n.contentDescription)?.let { return it }
+                navLabel(n.text)?.let { return it }
+                val parent = n.parent
+                if (owned) releaseNode(n)
+                current = parent
+                owned = parent != null
+            }
+            return null
+        } finally {
+            if (owned) current?.let { releaseNode(it) }
+        }
+    }
+
+    private fun navLabel(text: CharSequence?): SnapSection? {
+        if (text == null) return null
+        val l = text.toString().trim().lowercase()
+        if ("tap" !in l && "tab" !in l && "selected" !in l) return null
+        return tabName(text)
+    }
+
+    private fun tabName(text: CharSequence?): SnapSection? {
+        if (text == null || text.length > 56) return null
+        val l = text.toString().trim().lowercase()
+        return LABEL.matchEntire(l)?.let { section(it.groupValues[1]) }
     }
 
     fun signal(id: String, selected: Boolean, large: Boolean): SnapSection? {
@@ -55,13 +91,15 @@ object SnapDetector {
     }
 
     fun label(text: CharSequence?, requireTab: Boolean): SnapSection? {
-        if (text == null || text.length > 56) return null
-        val l = text.toString().trim().lowercase()
-        if (requireTab && "tab" !in l) return null
-        return LABEL.matchEntire(l)?.let { section(it.groupValues[1]) }
+        val section = tabName(text) ?: return null
+        if (requireTab) {
+            val l = text.toString().trim().lowercase()
+            if ("tab" !in l && "tap" !in l && "selected" !in l) return null
+        }
+        return section
     }
 
-    fun scan(root: AccessibilityNodeInfo): SnapScan {
+    fun scan(root: AccessibilityNodeInfo, opened: SnapSection? = null): SnapScan {
         val frame = Rect().also { root.getBoundsInScreen(it) }
         if (frame.isEmpty) return SnapScan(SnapSection.Unknown)
         var found: SnapSection? = null
@@ -69,8 +107,11 @@ object SnapDetector {
         var nodes = 0
         var ids = 0
         var conflict = false
+        var essential = false
+        var discover = false
         fun accept(s: SnapSection?, how: String) {
             if (s == null) return
+            if (s == SnapSection.Essential) essential = true
             if (found != null && found != s) conflict = true
             found = s
             method = how
@@ -89,30 +130,50 @@ object SnapDetector {
                     if (id != null) ids++
                     val item = n.collectionItemInfo
                     @Suppress("DEPRECATION")
-                    val selected = n.isSelected || (n.isCheckable && n.isChecked) || item?.isSelected == true
+                    val selected = n.isSelected || (n.isCheckable && n.isChecked) || item?.isSelected == true || n.isAccessibilityFocused
                     val nav = id != null && ("nav" in id || "tab" in id)
+                    val bottom = r.top >= frame.bottom - frame.height() * 0.24
                     val compact = r.height() < frame.height() * 0.28 && r.width() < frame.width() * 0.68
-                    val control = selected && compact && (nav || item != null || n.isClickable || n.isCheckable)
+                    val control = selected && compact && (nav || item != null || n.isClickable || n.isCheckable || bottom)
+                    if (id != null && (id in CHAT_IDS || id in CAMERA_IDS)) accept(SnapSection.Essential, "Chat or camera")
+                    if (n.contentDescription?.toString()?.trim()?.equals("Take a Snap", ignoreCase = true) == true) accept(SnapSection.Essential, "Chat or camera")
+                    val heading = tabName(n.contentDescription) ?: tabName(n.text)
+                    if (heading == SnapSection.Discover && r.top < frame.top + frame.height() * 0.55 && !bottom) discover = true
                     val hit = id?.let { signal(it, selected, large) }
                     accept(hit, if (large) "Viewer layout" else "Selected tab")
                     if (hit == SnapSection.Essential && large) return
-                    if (compact && (control || inherited > 0)) {
+                    // Bottom tabs stay on screen together. Only the current tab identifies the section.
+                    if (compact && (control || inherited > 0 || (bottom && selected))) {
                         id?.let { TAB.matchEntire(it) }?.let { accept(section(it.groupValues[1]), "Selected tab") }
-                        val structural = nav || inherited > 0 || item != null || cls.endsWith("Button") || n.isCheckable || (n.isClickable && n.childCount > 0)
-                        if (structural || n.isClickable) accept(label(n.contentDescription, !structural), "Selected tab label")
-                        pass = if (control) 2 else inherited - 1
+                        val structural = nav || inherited > 0 || item != null || cls.endsWith("Button") || n.isCheckable || (n.isClickable && n.childCount > 0) || bottom
+                        if (structural || n.isClickable) {
+                            accept(label(n.contentDescription, !structural), "Selected tab label")
+                            if (bottom) accept(label(n.text, false), "Selected tab label")
+                        }
+                        pass = if (control || (bottom && selected)) 2 else inherited - 1
                     }
                 }
             }
             var i = 0
-            while (i < n.childCount && nodes < 180 && !conflict) {
+            while (i < n.childCount && nodes < 400 && !conflict) {
                 val child = n.getChild(i++)
                 if (child == null) { nodes++; continue }
                 try { walk(child, depth + 1, pass) } finally { releaseNode(child) }
             }
         }
         walk(root, 0, 0)
-        return SnapScan(if (conflict) SnapSection.Unknown else found ?: SnapSection.Unknown, if (conflict) "" else method, nodes, ids, conflict)
+        var section = if (conflict) SnapSection.Unknown else found ?: SnapSection.Unknown
+        var how = if (conflict) "" else method
+        // A tap on Spotlight, Stories, or Discover is enough when Snapchat does not mark the tab selected.
+        if (section == SnapSection.Unknown && !essential && opened != null && opened != SnapSection.Essential && opened != SnapSection.Unknown) {
+            section = opened
+            how = "Opened tab"
+        }
+        if (section == SnapSection.Unknown && discover && !essential) {
+            section = SnapSection.Discover
+            how = "Discover"
+        }
+        return SnapScan(section, how, nodes, ids, conflict, discover)
     }
 }
 
@@ -151,9 +212,10 @@ object SnapDiagnostics {
             scan.conflict -> null to "Signals disagreed, so the screen was left open."
             scan.section == SnapSection.Unknown -> null to "This layout wasn't recognized, so it was left open."
             rule == null -> null to "Chat, camera, and map stay available."
-            rule !in rules -> null to "${rule.label} blocking is off."
+            rule !in rules && !(scan.discover && SnapRule.Discover in rules) -> null to "${rule.label} blocking is off."
             status != ProtectionStatus.Active -> null to "Protection status: ${status.title}."
-            else -> rule to "${rule.label} blocking is on."
+            rule in rules -> rule to "${rule.label} blocking is on."
+            else -> SnapRule.Discover to "Discover blocking is on."
         }
     }
 

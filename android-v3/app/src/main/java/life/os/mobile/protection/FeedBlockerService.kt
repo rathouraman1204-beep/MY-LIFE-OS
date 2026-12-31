@@ -51,6 +51,7 @@ open class FeedBlockerService : AccessibilityService() {
     private var otherQueued = false
     private var retried = false
     private var wasEnforcing = false
+    private var snapNav: SnapSection? = null
     private val otherScan = Runnable { checkOther() }
     private val refresh = Runnable { refresh() }
     private var limits: List<AppLimit> = emptyList()
@@ -140,6 +141,11 @@ open class FeedBlockerService : AccessibilityService() {
         if (scope == null) return
         val pkg = event.packageName?.toString()
         if (pkg != null && limits.any { it.pkg == pkg } && (pkg != limitPkg || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) watchLimit(pkg, 150)
+        if (pkg != null && pkg != SnapDetector.PKG) snapNav = null
+        if (pkg == SnapDetector.PKG && (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SELECTED)) {
+            val source = event.source
+            try { SnapDetector.openedTab(source)?.let { snapNav = it } } finally { source?.let { release(it) } }
+        }
         if (pkg != null && watchesOther(pkg)) {
             other = pkg
             otherWindow = event.windowId
@@ -314,7 +320,8 @@ open class FeedBlockerService : AccessibilityService() {
             SnapDiagnostics.record(this, SnapScan(SnapSection.Unknown, "App opened"), if (ok) "All of Snapchat is blocked." else "Android couldn't leave Snapchat.", ok)
             return
         }
-        val found = withRoot(SnapDetector.PKG) { SnapDetector.scan(it) } ?: return retryOther()
+        val found = withRoot(SnapDetector.PKG) { SnapDetector.scan(it, snapNav) } ?: return retryOther()
+        if (found.section == SnapSection.Essential) snapNav = null
         val (rule, reason) = SnapDiagnostics.reason(found, config.snap, state, checking)
         if (rule == null) {
             SnapDiagnostics.record(this, found, reason, false)
@@ -322,7 +329,7 @@ open class FeedBlockerService : AccessibilityService() {
             return
         }
         // Tabs share one window, so confirm the section is still showing.
-        if (withRoot(SnapDetector.PKG) { SnapDetector.scan(it).section } != found.section) return
+        if (withRoot(SnapDetector.PKG) { SnapDetector.scan(it, snapNav).let { scan -> scan.section to scan.discover } } != (found.section to found.discover)) return
         val ok = leave(GLOBAL_ACTION_BACK, "Snapchat ${rule.label}", "AMAX took you back. Chat and camera are still available.")
         SnapDiagnostics.record(this, found, if (ok) reason else "Android couldn't leave this screen.", ok)
     }
@@ -366,6 +373,7 @@ open class FeedBlockerService : AccessibilityService() {
         overlay.hide()
         if (listening) { runCatching { unregisterReceiver(system) }; listening = false }
         otherQueued = false
+        snapNav = null
         SnapDiagnostics.checkUntil = 0
         if (scope == null) return
         scope?.cancel()
