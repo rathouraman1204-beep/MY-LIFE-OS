@@ -204,6 +204,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 composable(Routes.Phone) { PhoneServicesScreen() }
                 composable(Routes.Unavailable) { UnavailableScreen() }
                 composable(Routes.Places) { PlaceScreen() }
+                composable(Routes.Cloud) { CloudScreen(viewModel) }
                 composable(Routes.Notifications) { NotificationsScreen(state, viewModel) }
                 composable(Routes.Backups) { BackupsScreen(state, viewModel) }
             }

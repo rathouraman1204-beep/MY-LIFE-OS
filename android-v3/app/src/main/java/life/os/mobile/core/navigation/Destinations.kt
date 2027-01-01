@@ -45,6 +45,7 @@ object Routes {
     const val Insights = "insights"
     const val Unavailable = "unavailable"
     const val Places = "places"
+    const val Cloud = "cloud"
 }
 
 data class Destination(val route: String, val label: String, val group: String)
@@ -88,6 +89,7 @@ val Destinations = listOf(
     Destination(Routes.Phone, "Widgets & shortcuts", "Settings"),
     Destination(Routes.Unavailable, "Unavailable in V3", "Settings"),
     Destination(Routes.Places, "Places", "Settings"),
+    Destination(Routes.Cloud, "Cloud", "Settings"),
 )
 
 fun rootTabFor(route: String): RootTab? = RootTab.entries.find { it.route == route }
@@ -98,7 +100,7 @@ fun titleForRoute(route: String): String = Destinations.find { it.route == route
 fun resolveRoute(route: String?): String? = when {
     route.isNullOrBlank() -> null
     route == Routes.Overview -> RootTab.Money.route
-    route == Routes.Sync -> Routes.Unavailable
+    route == Routes.Sync -> Routes.Cloud
     Destinations.any { it.route == route } -> route
     else -> null
 }

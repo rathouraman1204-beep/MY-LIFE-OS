@@ -68,6 +68,7 @@ private fun LimitsContent(v: ProtectionView) {
     var usage by remember { mutableStateOf<Map<String, Long>?>(null) }
     var sheet by remember { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(limits, usageOn, v.tick) {
         while (true) {
             now = System.currentTimeMillis()
@@ -151,8 +152,15 @@ private fun LimitsContent(v: ProtectionView) {
                     ChromiumButton("Pause for 15 minutes", { AppLimits.pause(context, pkg, System.currentTimeMillis() + Protection.PAUSE_MS); editing = null }, Modifier.fillMaxWidth(), filled = false)
                     ChromiumButton("Pause until midnight", { AppLimits.pause(context, pkg, AppLimits.nextReset(System.currentTimeMillis())); editing = null }, Modifier.fillMaxWidth(), filled = false)
                 }
-                DeleteButton("Remove limit", "This app will no longer have a daily limit.") { AppLimits.remove(context, pkg); editing = null }
+                DeleteButton("Remove limit", "This app will no longer have a daily limit.") { removing = pkg }
             }
+        }
+    }
+    removing?.let { pkg ->
+        LimitLockSheet("Remove app limit", { removing = null }) {
+            AppLimits.remove(context, pkg)
+            removing = null
+            editing = null
         }
     }
 }

@@ -83,6 +83,8 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 ListCard {
                     ListRow("Backup & import", "Save a copy or bring in V2 data", Icons.Rounded.Backup, c.success, { actions.go(Routes.Backups) }, chevron = true)
                     Hairline()
+                    ListRow("Cloud", "Save cloud details. Records stay on this phone.", Icons.Rounded.CloudOff, c.info, { actions.go(Routes.Cloud) }, chevron = true)
+                    Hairline()
                     ListRow("Erase all data", "Remove everything in this app", Icons.Rounded.DeleteForever, c.danger, { wipe = true })
                 }
             }

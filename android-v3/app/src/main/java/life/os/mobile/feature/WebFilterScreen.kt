@@ -52,6 +52,7 @@ internal fun WebFilterContent(v: ProtectionView) {
     val privateDns = remember(v.tick, vpn) { DnsFilter.strictPrivateDns(context) }
     var count by remember { mutableIntStateOf(WebFilter.listSize) }
     var sheet by remember { mutableStateOf<String?>(null) }
+    var locked by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(config.adult) { if (config.adult) { withContext(Dispatchers.IO) { WebFilter.rules(context) }; count = WebFilter.listSize } }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) DnsFilter.start(context) else actions.notify("The website filter stays off until you approve the VPN.")
@@ -95,8 +96,11 @@ internal fun WebFilterContent(v: ProtectionView) {
             })
             if (browserStatus == ProtectionStatus.NeedsAccess || browserStatus == ProtectionStatus.Disconnected) PrimaryButton("Set up access") { sheet = "access" }
             ChromiumButton(if (config.browser) "Turn off browser filter" else "Turn on browser filter", {
-                WebFilter.update(context) { it.copy(browser = !config.browser) }
-                if (!config.browser && !v.access) sheet = "access"
+                if (config.browser) locked = { WebFilter.update(context) { it.copy(browser = false) } }
+                else {
+                    WebFilter.update(context) { it.copy(browser = true) }
+                    if (!v.access) sheet = "access"
+                }
             }, Modifier.fillMaxWidth(), filled = !config.browser)
         }
         Section("Rules") {
@@ -108,6 +112,8 @@ internal fun WebFilterContent(v: ProtectionView) {
                 ListRow("Allow list", "${Labels.count(config.allow.size, "domain")} · overrides every other rule", Icons.Rounded.CheckCircle, onClick = { sheet = "allow" }, chevron = true)
                 Hairline()
                 ListRow("Search terms", "${Labels.count(config.keywords.size, "term")} · needs the browser filter", Icons.Rounded.ManageSearch, onClick = { sheet = "keywords" }, chevron = true)
+                Hairline()
+                ListRow("Search lock password", if (LimitLock.isSet(context)) "Needed to remove a search term or turn the search filter off" else "Not set. Removing a search term will ask you to set one.", Icons.Rounded.Lock, onClick = { sheet = "lock" }, chevron = true)
             }
         }
         Section("SafeSearch") {
@@ -120,7 +126,7 @@ internal fun WebFilterContent(v: ProtectionView) {
         }
         Section("What filtering can't do") {
             ChromiumCard {
-                Body("AMAX matches known domains and the exact search terms you add. It can't recognize explicit images or videos inside apps or on allowed sites, and new sites may be missing from the list.")
+                Body("AMAX matches known domains and the search terms you add, including when the term is part of a longer search. It can't recognize explicit images or videos inside apps or on allowed sites, and new sites may be missing from the list.")
                 Body("Domain filter: browsers with their own secure DNS, other VPNs or proxies, and direct IP addresses can get past it.")
                 Body("Browser filter: supports ${Browsers.NAMES}. Other browsers, in-app browsers, embedded web views, and some private tabs aren't covered. If a browser hides part of the address, search terms can't be checked. A page may appear briefly before AMAX goes back.")
                 Caption("Addresses and searches are checked on this phone and never saved. The adult list is oisd NSFW Small by Stephan van Ruth, licensed under GPL-3.0.")
@@ -142,16 +148,24 @@ internal fun WebFilterContent(v: ProtectionView) {
         }
         "block" -> ListEditor("Block list", "Domain", config.block, WebRules::entry, { sheet = null }) { s -> WebFilter.update(context) { it.copy(block = s) } }
         "allow" -> ListEditor("Allow list", "Domain", config.allow, WebRules::entry, { sheet = null }) { s -> WebFilter.update(context) { it.copy(allow = s) } }
-        "keywords" -> ListEditor("Search terms", "Word or phrase", config.keywords, { t -> WebRules.fold(t).takeIf { it.length in 2..64 } }, { sheet = null }) { s -> WebFilter.update(context) { it.copy(keywords = s) } }
+        "keywords" -> ListEditor("Search terms", "Word or phrase", config.keywords, { t -> WebRules.fold(t).takeIf { it.length in 2..64 } }, { sheet = null }, lockRemove = true) { s -> WebFilter.update(context) { it.copy(keywords = s) } }
+        "lock" -> LimitLockSheet(if (LimitLock.isSet(context)) "Search lock password" else "Set search lock password", { sheet = null }) { sheet = null }
+    }
+    locked?.let { action ->
+        LimitLockSheet("Remove search limit", { locked = null }) {
+            action()
+            locked = null
+        }
     }
 }
 
 @Composable
-private fun ListEditor(title: String, label: String, items: Set<String>, parse: (String) -> String?, onClose: () -> Unit, save: (Set<String>) -> Unit) {
+private fun ListEditor(title: String, label: String, items: Set<String>, parse: (String) -> String?, onClose: () -> Unit, lockRemove: Boolean = false, save: (Set<String>) -> Unit) {
     var text by rememberText("")
     var error by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
     AppSheet(title, onClose) {
-        ChromiumTextField(text, { text = it; error = null }, label, supporting = if (label == "Domain") "Includes subdomains, for example example.com" else "Matches whole words in a search")
+        ChromiumTextField(text, { text = it; error = null }, label, supporting = if (label == "Domain") "Includes subdomains, for example example.com" else "Matches this term anywhere in a search")
         FormError(error)
         PrimaryButton("Add", text.isNotBlank()) {
             val e = parse(text)
@@ -161,6 +175,18 @@ private fun ListEditor(title: String, label: String, items: Set<String>, parse: 
                 else -> { save(items + e); text = "" }
             }
         }
-        if (items.isNotEmpty()) Rows(items.sorted()) { e -> ListRow(e) { IconAction(Icons.Rounded.Close, "Remove $e", { save(items - e) }) } }
+        if (items.isNotEmpty()) Rows(items.sorted()) { e ->
+            ListRow(e) {
+                IconAction(Icons.Rounded.Close, "Remove $e", {
+                    if (lockRemove) removing = e else save(items - e)
+                })
+            }
+        }
+    }
+    removing?.let { term ->
+        LimitLockSheet("Remove search term", { removing = null }) {
+            save(items - term)
+            removing = null
+        }
     }
 }

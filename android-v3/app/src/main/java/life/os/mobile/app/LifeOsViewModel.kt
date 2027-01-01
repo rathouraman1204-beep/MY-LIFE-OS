@@ -475,10 +475,29 @@ class LifeOsViewModel @Inject constructor(
     fun setGlassLevel(level: Int) = viewModelScope.launch { devicePreferences.setGlassLevel(level) }
     fun toggleTodayCard(card: String) = viewModelScope.launch { devicePreferences.toggleTodayCard(card) }
 
+    fun cloudStatus() = cloudSession.status()
+
+    fun saveCloudConfig(url: String, key: String): String {
+        if (!url.startsWith("https://") || key.isBlank()) return "Enter an https cloud URL and the publishable key."
+        cloudSession.saveConfig(url, key)
+        return "Cloud details saved on this phone. Records are not uploaded."
+    }
+
+    fun signInCloud(email: String, password: String, done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSession.signIn(email, password)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
+    }
+
+    fun signOutCloud() {
+        cloudSession.signOut()
+        notify("Signed out. Records stay on this phone.")
+    }
+
     fun wipeData() = write {
         _backup.value = null
         repository.wipeLocalData()
         life.os.mobile.places.PlaceStore.clear(context)
+        life.os.mobile.protection.LimitLock.clear(context)
     }
 
     fun exportTransactionsCsv(): String {

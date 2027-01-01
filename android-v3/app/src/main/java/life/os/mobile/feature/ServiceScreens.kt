@@ -145,14 +145,14 @@ fun UnavailableScreen() {
     ScreenList(24.dp) {
         item { Banner("These V2 features aren't available in V3 yet. They stay off until they've been built and tested on a phone.", "warn", Icons.Rounded.Block) }
         listOf(
-            Triple("Cloud sync", "Nothing is uploaded or downloaded. Your data stays on this phone.", Icons.Rounded.CloudOff),
+            Triple("Cloud sync", "Record sync is not running. Cloud details and owner sign-in are in Settings → Cloud.", Icons.Rounded.CloudOff),
             Triple("Place alerts", "V2 location reminders and cloud work geofence aren't included. Local Home, Office, and Gym places are in Settings.", Icons.Rounded.LocationOff),
         ).forEach { (title, detail, icon) ->
             item {
                 ChromiumCard {
                     CardHeader(title, icon = icon, tint = c.textMuted) { ChromiumStatusIndicator("Unavailable", "muted") }
                     Body(detail)
-                    if (title == "Cloud sync") LinkButton("Use a backup file instead", { actions.go(Routes.Backups) })
+                    if (title == "Cloud sync") LinkButton("Open cloud options", { actions.go(Routes.Cloud) })
                 }
             }
         }

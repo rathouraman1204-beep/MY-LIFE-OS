@@ -22,7 +22,7 @@ data class WebConfig(
 data class Address(val host: String, val searches: List<String>)
 
 class WebRules(val config: WebConfig, private val adultList: Set<String>) {
-    private val terms = config.keywords.map { " ${fold(it)} " }
+    private val terms = config.keywords.map { fold(it) }.filter { it.isNotEmpty() }
 
     fun domain(host: String): String? = when {
         matches(host, config.allow) -> null
@@ -32,15 +32,15 @@ class WebRules(val config: WebConfig, private val adultList: Set<String>) {
     }
 
     fun check(a: Address): String? {
-        if (matches(a.host, config.allow)) return null
-        domain(a.host)?.let { return it }
-        return if (a.searches.any { s -> val f = " ${fold(s)} "; terms.any { it in f } }) "Blocked search term" else null
+        if (a.host.isNotEmpty() && matches(a.host, config.allow)) return null
+        if (a.host.isNotEmpty()) domain(a.host)?.let { return it }
+        return if (a.searches.any { s -> val f = fold(s); terms.any { it in f } }) "Blocked search term" else null
     }
 
     companion object {
         private val FORMAT = Regex("\\p{Cf}")
         private val SEP = Regex("[^\\p{L}\\p{N}\\p{M}]+")
-        private val KEYS = setOf("q", "query", "search", "search_query", "search_term", "searchquery", "keyword", "keywords", "wd")
+        private val KEYS = setOf("q", "query", "search", "search_query", "search_term", "searchquery", "keyword", "keywords", "wd", "p", "text", "qs", "k")
 
         fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase().replace(FORMAT, "").replace(SEP, " ").trim()
 
@@ -85,6 +85,15 @@ class WebRules(val config: WebConfig, private val adultList: Set<String>) {
                 if (k in KEYS || (k == "p" && h.endsWith(".yahoo.com"))) decode(f.substringAfter('=')) else null
             }
             return Address(h, searches)
+        }
+
+        /** A committed address bar that is a search phrase rather than a site address. */
+        fun plainSearch(text: CharSequence?): Address? {
+            if (text.isNullOrEmpty() || text.length > 512) return null
+            val raw = text.toString().replace(FORMAT, "").trim()
+            if (raw.length < 2 || parse(raw) != null) return null
+            if ('.' in raw && ' ' !in raw) return null
+            return Address("", listOf(raw))
         }
     }
 }
@@ -147,7 +156,7 @@ object Browsers {
             val id = n.viewIdResourceName?.substringAfter(":id/")
             if (id != null && id in names && n.isVisibleToUser && !Rect().also { n.getBoundsInScreen(it) }.isEmpty) {
                 done = true
-                return if (n.isFocused || n.isShowingHintText) null else WebRules.parse(n.text)
+                return if (n.isFocused || n.isShowingHintText) null else WebRules.parse(n.text) ?: WebRules.plainSearch(n.text)
             }
             if (n.isEditable) return null
             for (i in 0 until n.childCount) {
