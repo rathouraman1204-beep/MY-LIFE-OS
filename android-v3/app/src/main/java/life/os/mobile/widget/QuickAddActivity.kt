@@ -59,13 +59,14 @@ class QuickAddActivity : ComponentActivity() {
 @Composable
 fun QuickAddHost(vm: LifeOsViewModel, route: String, onOpen: (String) -> Unit, onMessage: (String) -> Unit, onClose: () -> Unit) {
     val state by vm.state.collectAsState()
+    val auth by vm.auth.collectAsState()
     var closed by rememberSaveable { mutableStateOf(false) }
     val open by rememberUpdatedState(onOpen)
     val close by rememberUpdatedState(onClose)
     val message by rememberUpdatedState(onMessage)
     val prefs = state.prefs
-    LaunchedEffect(state.error, prefs?.onboardingCompleted) {
-        if (state.error != null || prefs?.onboardingCompleted == false) open("today")
+    LaunchedEffect(state.error, prefs?.onboardingCompleted, auth.signedIn) {
+        if (state.error != null || prefs?.onboardingCompleted == false || !auth.signedIn) open("today")
     }
     LaunchedEffect(closed) {
         if (!closed) return@LaunchedEffect
@@ -74,7 +75,7 @@ fun QuickAddHost(vm: LifeOsViewModel, route: String, onOpen: (String) -> Unit, o
         if (saved) withTimeoutOrNull(300) { vm.notices.first() }?.let { message(it.message) }
         close()
     }
-    if (!state.ready || prefs == null || !prefs.onboardingCompleted || closed) return
+    if (!state.ready || prefs == null || !prefs.onboardingCompleted || !auth.signedIn || closed) return
     val actions = remember {
         AppActions(go = { open(it) }, add = {}, openPlanner = { open(Routes.Planner) }, openTransactions = { open(Routes.Transactions) }, notify = { message(it) })
     }

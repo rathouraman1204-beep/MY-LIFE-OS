@@ -30,8 +30,8 @@ import java.util.Date
 @Composable
 fun CloudScreen(vm: LifeOsViewModel) {
     val dashboard by vm.cloudDashboard.collectAsState()
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val auth by vm.auth.collectAsState()
+    var newPassword by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var showErrors by remember { mutableStateOf(false) }
@@ -41,11 +41,19 @@ fun CloudScreen(vm: LifeOsViewModel) {
     ScreenList(24.dp) {
         item {
             Banner(
-                if (dashboard.signedIn) "Signed in to ${CloudConfig.PROJECT_NAME}. Sync reads and writes the owner records."
-                else "Sign in with the owner email and password. The staging project is already selected.",
-                if (dashboard.signedIn) "info" else "warn",
-                if (dashboard.signedIn) Icons.Rounded.Cloud else Icons.Rounded.CloudOff,
+                if (auth.signedIn) "Signed in to ${CloudConfig.PROJECT_NAME}."
+                else "Sign in from the AMAX start screen.",
+                if (auth.signedIn) "info" else "warn",
+                if (auth.signedIn) Icons.Rounded.Cloud else Icons.Rounded.CloudOff,
             )
+        }
+        item {
+            Section("Account") {
+                ChromiumCard {
+                    Body(if (auth.signedIn) "Signed in as ${auth.email ?: "owner"}." else "Signed out.")
+                    Caption("Session tokens stay in the Android Keystore.")
+                }
+            }
         }
         item {
             Section("Cloud status") {
@@ -63,21 +71,19 @@ fun CloudScreen(vm: LifeOsViewModel) {
                 }
             }
         }
-        item {
-            Section("Owner sign-in") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!dashboard.signedIn) {
-                        ChromiumTextField(email, { email = it }, "Owner email")
-                        ChromiumTextField(password, { password = it }, "Owner password", password = true)
-                        PrimaryButton(if (busy) "Signing in…" else "Sign in", enabled = !busy) {
+        if (auth.signedIn) {
+            item {
+                Section("Security") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ChromiumTextField(newPassword, { newPassword = it }, "New password", password = true)
+                        PrimaryButton(if (busy) "Updating…" else "Change password", enabled = !busy) {
                             busy = true
-                            vm.signInCloud(email, password) {
+                            vm.changePassword(newPassword) {
                                 message = it
                                 busy = false
-                                password = ""
+                                newPassword = ""
                             }
                         }
-                    } else {
                         ChromiumButton("Sign out", { vm.signOutCloud() }, Modifier, filled = false)
                     }
                 }

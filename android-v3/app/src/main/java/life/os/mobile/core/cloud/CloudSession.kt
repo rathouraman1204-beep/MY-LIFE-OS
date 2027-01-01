@@ -18,11 +18,12 @@ class CloudSession @Inject constructor(
     private val secrets: SecretStore,
 ) {
     fun status(): CloudStatus {
+        if (uiTestSignedIn) return CloudStatus(true, true, "ui-test@local", "Signed in for UI tests.", "ui-test")
         val token = secrets.get(ACCESS)
         val email = secrets.get(EMAIL)
         val userId = secrets.get(USER)
         return when {
-            token.isNullOrBlank() -> CloudStatus(true, false, null, "Sign in with the owner email and password to load LIFE OS records.")
+            token.isNullOrBlank() -> CloudStatus(true, false, null, "Sign in with the owner email and password to open AMAX.")
             else -> CloudStatus(true, true, email, "Signed in to ${CloudConfig.PROJECT_NAME}.", userId)
         }
     }
@@ -51,6 +52,7 @@ class CloudSession @Inject constructor(
     }
 
     fun restore(): String {
+        if (uiTestSignedIn) return status().detail
         val refresh = refreshToken() ?: return status().detail
         return refreshSession(refresh)
     }
@@ -79,7 +81,47 @@ class CloudSession @Inject constructor(
         return storeSession(response.jsonObject(), email.trim())
     }
 
+    fun requestPasswordReset(email: String): String {
+        if (email.isBlank()) return "Enter the owner email."
+        val response = try {
+            CloudHttp.request(
+                "POST",
+                "/auth/v1/recover",
+                body = """{"email":${JSONObject.quote(email.trim())}}""",
+            )
+        } catch (_: Exception) {
+            return "Password reset could not reach the cloud service."
+        }
+        return if (response.ok) "If that owner email is registered, a reset message was sent."
+        else "Password reset failed. ${response.jsonObject().optString("msg").ifBlank { "Try again." }}"
+    }
+
+    fun updatePassword(password: String): String {
+        if (password.length < 8) return "Use a password with at least 8 characters."
+        val token = accessToken() ?: return "Sign in first."
+        val response = try {
+            CloudHttp.request("PUT", "/auth/v1/user", token, """{"password":${JSONObject.quote(password)}}""")
+        } catch (_: Exception) {
+            return "Password change could not reach the cloud service."
+        }
+        return if (response.ok) "Password updated."
+        else "Password change failed. ${response.jsonObject().optString("msg").ifBlank { "Try again." }}"
+    }
+
+    fun resetPassword(recoveryToken: String, password: String): String {
+        if (recoveryToken.isBlank()) return "Paste the reset token from the email."
+        if (password.length < 8) return "Use a password with at least 8 characters."
+        val response = try {
+            CloudHttp.request("PUT", "/auth/v1/user", recoveryToken.trim(), """{"password":${JSONObject.quote(password)}}""")
+        } catch (_: Exception) {
+            return "Password reset could not reach the cloud service."
+        }
+        if (!response.ok) return "Password reset failed. Check the reset token and try again."
+        return storeSession(response.jsonObject(), response.jsonObject().optString("email"))
+    }
+
     fun requireOwner(): String? {
+        if (uiTestSignedIn) return null
         val token = accessToken() ?: return "Sign in first."
         val response = try {
             CloudHttp.request("POST", "/rest/v1/rpc/is_allowed_owner", token, "{}")
@@ -138,6 +180,7 @@ class CloudSession @Inject constructor(
     }
 
     companion object {
+        @Volatile var uiTestSignedIn: Boolean = false
         private const val ACCESS = "supabase_access_token"
         private const val REFRESH = "supabase_refresh_token"
         private const val EMAIL = "supabase_email"

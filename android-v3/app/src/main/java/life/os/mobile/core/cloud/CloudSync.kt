@@ -90,6 +90,11 @@ class CloudSync @Inject constructor(
             _dashboard.value = _dashboard.value.copy(running = false, progress = "Sign-in required")
             return it
         }
+        if (CloudSession.uiTestSignedIn) {
+            refreshStatus("UI test session. Cloud sync is skipped.")
+            _dashboard.value = _dashboard.value.copy(running = false, progress = "Idle")
+            return "UI test session. Cloud sync is skipped."
+        }
         if (!session.status().signedIn) {
             val message = "Sign in first."
             refreshStatus(message)

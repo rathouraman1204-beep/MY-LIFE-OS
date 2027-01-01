@@ -35,6 +35,7 @@ import life.os.mobile.feature.OnboardingScreen
 @Composable
 fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
+    val auth by viewModel.auth.collectAsState()
     val prefs = state.prefs
     var onboardingTheme by rememberSaveable { mutableStateOf("system") }
     val theme = if (prefs != null && !prefs.onboardingCompleted) onboardingTheme else prefs?.theme ?: "system"
@@ -59,6 +60,7 @@ fun LifeOsRoot(viewModel: LifeOsViewModel = hiltViewModel()) {
                 when {
                     state.error != null -> ChromiumErrorState("Could not open AMAX", state.error ?: "", "Try again", viewModel::boot)
                     !state.ready || prefs == null -> ChromiumLoadingState()
+                    !auth.signedIn -> life.os.mobile.feature.LoginScreen(viewModel)
                     !prefs.onboardingCompleted -> OnboardingScreen(onboardingTheme, { onboardingTheme = it }, viewModel::completeOnboarding)
                     else -> AppShell(state, viewModel)
                 }

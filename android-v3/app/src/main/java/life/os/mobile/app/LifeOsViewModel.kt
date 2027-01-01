@@ -133,6 +133,8 @@ class LifeOsViewModel @Inject constructor(
     private val conversationId = "default"
     private val jarvisThinking = MutableStateFlow(false)
     private val bootError = MutableStateFlow<String?>(null)
+    private val authState = MutableStateFlow(cloudSession.status())
+    val auth = authState
 
     private val core = combine(
         repository.preferences,
@@ -258,7 +260,9 @@ class LifeOsViewModel @Inject constructor(
                 repository.initialize()
                 OutboxWorker.enqueue(context)
                 life.os.mobile.core.work.ReminderWorker.enqueue(context)
-                cloudSync.restoreAndSync()
+                cloudSession.restore()
+                authState.value = cloudSession.status()
+                if (cloudSession.status().signedIn) cloudSync.schedule()
             }.onFailure { bootError.value = it.message ?: "Could not open local database." }
         }
     }
@@ -485,15 +489,37 @@ class LifeOsViewModel @Inject constructor(
 
     fun signInCloud(email: String, password: String, done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
         val signedIn = cloudSession.signIn(email, password)
-        val message = if (cloudSession.status().signedIn) cloudSync.syncNow(fullPull = true) else signedIn
+        authState.value = cloudSession.status()
+        val message = if (cloudSession.status().signedIn) {
+            cloudSync.schedule()
+            "Signed in. Loading your records."
+        } else signedIn
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
+    }
+
+    fun requestPasswordReset(email: String, done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSession.requestPasswordReset(email)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
+    }
+
+    fun resetPassword(token: String, password: String, done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSession.resetPassword(token, password)
+        authState.value = cloudSession.status()
+        if (cloudSession.status().signedIn) cloudSync.schedule()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
+    }
+
+    fun changePassword(password: String, done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSession.updatePassword(password)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
     }
 
     fun signOutCloud() = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
         cloudSession.signOut()
-        cloudSync.refreshStatus("Signed out. Cloud records stay protected until the owner signs in again.")
+        authState.value = cloudSession.status()
+        cloudSync.refreshStatus("Signed out. Sign in again to open AMAX.")
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            notify("Signed out. Cloud records stay protected until the owner signs in again.")
+            notify("Signed out.")
         }
     }
 
