@@ -14,8 +14,8 @@ android {
         applicationId = "life.os.mobile.v3"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "3.4.6"
+        versionCode = 23
+        versionName = "3.4.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

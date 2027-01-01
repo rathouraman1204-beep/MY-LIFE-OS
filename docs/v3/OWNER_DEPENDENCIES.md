@@ -4,15 +4,9 @@ These items cannot be completed from this build environment.
 
 ## Cloud
 
-Provide, outside Git:
+The staging URL and public anon key are built into V3. Provide the owner email and password on the Cloud screen. The session is stored in the Android Keystore.
 
-- Supabase project URL
-- Supabase publishable anon key
-- Owner email and password
-
-Enter them on the V3 Cloud sync screen. The app stores them in the Android Keystore. Do not commit them.
-
-Cloud sync is not verified. This build does not upload local records.
+Owner login, live create/update/delete, and reinstall restore still need the authorised account password. That password is not in this build environment.
 
 ## Device testing
 

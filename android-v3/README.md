@@ -5,8 +5,8 @@ This is the native Kotlin / Jetpack Compose app. It installs beside the current 
 ## Identity
 
 - Package: `life.os.mobile.v3`
-- Current source version: `3.4.6`
-- Current versionCode: `22`
+- Current source version: `3.4.7`
+- Current versionCode: `23`
 - Navigation: Today, Money, and JARVIS in the bottom bar. Work, Planning, and Growth are in the side menu.
 - Text size follows Android's font and display settings.
 - Days off earn a normal day's pay. Only unpaid leave is deducted.
@@ -50,4 +50,4 @@ The focus timer can show an ongoing notification with Pause, Resume, and Finish.
 
 These protection and timer features have been tested with Robolectric only. They have not been verified on a phone.
 
-Home, Office, and Gym can be saved on this phone from Settings → Places. Place checks look about every 10 minutes. Arriving at the office sends a check-in notification and records the work start. Leaving the office sends a checkout notification with Mark checkout done. Home finish-work questions wait until cloud AI is ready. Gym rules are not added yet. Saved coordinates stay encrypted on the phone and are left out of the JSON backup. Settings → Cloud can save the Supabase URL and publishable key and sign in the owner. Record sync is not running, and nothing is uploaded. V2 place alerts stay unavailable.
+Home, Office, and Gym can be saved on this phone from Settings → Places. Place checks look about every 10 minutes. Arriving at the office sends a check-in notification and records the work start. Leaving the office sends a checkout notification with Mark checkout done. Home finish-work questions wait until cloud AI is ready. Gym rules are not added yet. Saved coordinates stay encrypted on the phone and are left out of the JSON backup. Settings → Cloud signs in the owner with email and password against MY LIFE OS V2 Staging, then syncs `life_os_records`. V2 place alerts stay unavailable.

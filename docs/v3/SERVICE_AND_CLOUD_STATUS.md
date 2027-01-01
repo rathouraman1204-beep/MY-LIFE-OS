@@ -2,13 +2,11 @@
 
 ## Cloud and account
 
-Status: not connected.
+Status: V3 talks to MY LIFE OS V2 Staging at `https://iojbotrxgvonymwefhtq.supabase.co`.
 
-The hybrid app syncs `life_os_records` through Supabase after owner login. The publishable key is supplied by environment configuration and is not stored in this repository. This build environment has no owner credentials and no publishable key.
+The app uses the public anon key, email/password owner login, session restore, and bidirectional sync of `life_os_records`. Room stays the local store. The outbox uploads creates, updates, and soft deletes. Pulls page by `server_seq`. Owner login still needs the authorised account password, which is not in this build environment.
 
-V3 therefore keeps Room as the local source of truth. The outbox records local changes and does not upload them. Local create, edit, and delete continue to work offline.
-
-Connecting sync needs the owner account and the publishable key provided outside git.
+Unauthenticated reads of `life_os_records` return no rows. RLS stays on.
 
 ## JARVIS
 
