@@ -5,8 +5,8 @@ This is the native Kotlin / Jetpack Compose app. It installs beside the current 
 ## Identity
 
 - Package: `life.os.mobile.v3`
-- Current source version: `3.4.5`
-- Current versionCode: `21`
+- Current source version: `3.4.6`
+- Current versionCode: `22`
 - Navigation: Today, Money, and JARVIS in the bottom bar. Work, Planning, and Growth are in the side menu.
 - Text size follows Android's font and display settings.
 - Days off earn a normal day's pay. Only unpaid leave is deducted.
@@ -44,10 +44,10 @@ Payment apps such as Paytm, Google Pay, PhonePe, and WhatsApp Pay refuse to run 
 
 Daily app limits need usage access and accessibility access. Reaching a limit sends you Home and shows a block screen. You can pause a limit for 15 minutes or until midnight. Holding notifications from an app that is over its limit is optional and needs notification access. AMAX does not read notification text.
 
-The website filter can block chosen domains and adult domains with a local VPN that handles DNS only, and it can check the address bar of supported browsers for blocked domains and search terms. The VPN stays off until you approve it. Another VPN or Private DNS can stop domain filtering.
+The website filter can block chosen domains and adult domains with a local VPN that handles DNS only, and it can check the address bar of supported browsers for blocked domains and search terms. A search term matches anywhere in the search, including inside a longer word. Removing a search term, turning off the browser filter, or removing an app limit needs the search lock password. The VPN stays off until you approve it. Another VPN or Private DNS can stop domain filtering.
 
 The focus timer can show an ongoing notification with Pause, Resume, and Finish. An exact alarm is used only when Android allows it. Otherwise the alert may be late. Lock-screen controls stay private unless you choose to show them.
 
 These protection and timer features have been tested with Robolectric only. They have not been verified on a phone.
 
-Home, Office, and Gym can be saved on this phone from Settings → Places. Place checks look about every 10 minutes. Arriving at the office sends a check-in notification and records the work start. Leaving the office sends a checkout notification with Mark checkout done. Home finish-work questions wait until cloud AI is ready. Gym rules are not added yet. Saved coordinates stay encrypted on the phone and are left out of the JSON backup. Cloud sync and V2 place alerts are unavailable. Nothing is uploaded.
+Home, Office, and Gym can be saved on this phone from Settings → Places. Place checks look about every 10 minutes. Arriving at the office sends a check-in notification and records the work start. Leaving the office sends a checkout notification with Mark checkout done. Home finish-work questions wait until cloud AI is ready. Gym rules are not added yet. Saved coordinates stay encrypted on the phone and are left out of the JSON backup. Settings → Cloud can save the Supabase URL and publishable key and sign in the owner. Record sync is not running, and nothing is uploaded. V2 place alerts stay unavailable.
