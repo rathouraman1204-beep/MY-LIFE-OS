@@ -102,9 +102,9 @@ class SettingsFlowTest : UiTest() {
         tap("Evening walk")
         see("Tasks")
         rule.runOnUiThread { life.os.mobile.MainActivity.pendingRoute = "sync" }
-        see("Owner sign-in")
-        see("Sign in")
+        see("Account")
         see("Sync now")
+        see("Change password")
         rule.runOnUiThread { life.os.mobile.MainActivity.pendingRoute = "unavailable" }
         see("Place alerts")
         assertFalse(exists("Cloud sync"))

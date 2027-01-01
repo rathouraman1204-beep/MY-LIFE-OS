@@ -43,6 +43,7 @@ class AppHarness(private val rule: AndroidComposeTestRule<*, ComponentActivity>)
     private val store = ViewModelStore()
 
     fun prepare(theme: String = "light", onboarded: Boolean = true) = runBlocking {
+        life.os.mobile.core.cloud.CloudSession.uiTestSignedIn = true
         repo.initialize()
         repo.updatePreferences { it.copy(profileName = "Asha", theme = theme, onboardingCompleted = onboarded) }
         device.setReducedMotion(true)
@@ -153,6 +154,7 @@ class AppHarness(private val rule: AndroidComposeTestRule<*, ComponentActivity>)
     }
 
     fun close() {
+        life.os.mobile.core.cloud.CloudSession.uiTestSignedIn = false
         rule.runOnUiThread { store.clear() }
         db.close()
     }
