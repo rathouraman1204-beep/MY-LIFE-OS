@@ -812,9 +812,10 @@ class LifeOsRepository @Inject constructor(
     suspend fun logStudySession(subjectId: String, minutes: Int, date: String, notes: String?) {
         if (minutes <= 0) return
         val now = LifeOsTime.nowIso()
+        val id = newId()
         db.study().upsertSession(
             StudySessionEntity(
-                id = newId(),
+                id = id,
                 subjectId = subjectId.ifBlank { "general" },
                 topicId = null,
                 mode = "manual",
@@ -826,6 +827,7 @@ class LifeOsRepository @Inject constructor(
                 createdAt = now,
             ),
         )
+        queue("studySessions", id, "upsert")
     }
 
     suspend fun deleteStudySession(id: String) {
@@ -875,6 +877,7 @@ class LifeOsRepository @Inject constructor(
                 queuedAt = System.currentTimeMillis(),
             ),
         )
+        life.os.mobile.core.cloud.CloudSync.enqueue(context)
     }
 }
 

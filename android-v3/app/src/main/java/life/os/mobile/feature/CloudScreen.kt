@@ -3,16 +3,19 @@ package life.os.mobile.feature
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import life.os.mobile.app.LifeOsViewModel
+import life.os.mobile.core.cloud.CloudConfig
 import life.os.mobile.core.designsystem.Banner
 import life.os.mobile.core.designsystem.Body
 import life.os.mobile.core.designsystem.Caption
@@ -21,72 +24,110 @@ import life.os.mobile.core.designsystem.ChromiumCard
 import life.os.mobile.core.designsystem.ChromiumTextField
 import life.os.mobile.core.designsystem.PrimaryButton
 import life.os.mobile.core.designsystem.ScreenList
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun CloudScreen(vm: LifeOsViewModel) {
-    var tick by remember { mutableIntStateOf(0) }
-    val status = remember(tick) { vm.cloudStatus() }
-    var url by remember { mutableStateOf("") }
-    var key by remember { mutableStateOf("") }
+    val dashboard by vm.cloudDashboard.collectAsState()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var showErrors by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { vm.refreshCloudStatus() }
 
     ScreenList(24.dp) {
         item {
-            Banner("Cloud sync is not running. Records stay on this phone until a verified sync is built and tested.", "warn", Icons.Rounded.CloudOff)
+            Banner(
+                if (dashboard.signedIn) "Signed in to ${CloudConfig.PROJECT_NAME}. Sync reads and writes the owner records."
+                else "Sign in with the owner email and password. The staging project is already selected.",
+                if (dashboard.signedIn) "info" else "warn",
+                if (dashboard.signedIn) Icons.Rounded.Cloud else Icons.Rounded.CloudOff,
+            )
         }
         item {
-            Section("Status") {
+            Section("Cloud status") {
                 ChromiumCard {
-                    Body(status.detail)
-                    Caption(if (status.signedIn) "Signed in as ${status.email ?: "owner"}." else "Owner sign-in is only for a later sync. It does not upload anything now.")
-                }
-            }
-        }
-        item {
-            Section("How cloud can be added") {
-                ChromiumCard {
-                    Body("1. Use the same Supabase project as the current LIFE OS app.")
-                    Body("2. Save the project URL and publishable key on this phone. Do not put them in git.")
-                    Body("3. Sign in with the owner email and password.")
-                    Body("4. After that, a sync can send the local outbox to life_os_records and pull newer records back.")
-                    Body("5. Finance records need a conflict rule before sync is turned on. Last write wins is not safe enough for money.")
-                    Caption("This build can save the cloud details and sign in. It does not upload or download records.")
-                }
-            }
-        }
-        item {
-            Section("Cloud details") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChromiumTextField(url, { url = it }, "Cloud URL", supporting = "https://your-project.supabase.co")
-                    ChromiumTextField(key, { key = it }, "Publishable key", password = true)
-                    PrimaryButton("Save cloud details") {
-                        message = vm.saveCloudConfig(url, key)
-                        tick++
-                    }
+                    Body(dashboard.detail)
+                    Caption("Connection: ${if (dashboard.connected) "Online" else "Offline"}")
+                    Caption("Authentication: ${if (dashboard.signedIn) "Signed in as ${dashboard.email ?: "owner"}" else "Signed out"}")
+                    Caption("Cloud records: ${dashboard.cloudRecords}")
+                    Caption("Local records: ${dashboard.localRecords}")
+                    Caption("Pending synchronisation: ${dashboard.pending}")
+                    Caption("Failed synchronisation: ${dashboard.failed}")
+                    Caption("Last successful sync: ${stamp(dashboard.lastSuccessAt)}")
+                    Caption("Last attempted sync: ${stamp(dashboard.lastAttemptAt)}")
+                    Caption("Sync progress: ${dashboard.progress}")
                 }
             }
         }
         item {
             Section("Owner sign-in") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChromiumTextField(email, { email = it }, "Owner email")
-                    ChromiumTextField(password, { password = it }, "Owner password", password = true)
-                    PrimaryButton(if (busy) "Signing in…" else "Sign in", enabled = !busy) {
+                    if (!dashboard.signedIn) {
+                        ChromiumTextField(email, { email = it }, "Owner email")
+                        ChromiumTextField(password, { password = it }, "Owner password", password = true)
+                        PrimaryButton(if (busy) "Signing in…" else "Sign in", enabled = !busy) {
+                            busy = true
+                            vm.signInCloud(email, password) {
+                                message = it
+                                busy = false
+                                password = ""
+                            }
+                        }
+                    } else {
+                        ChromiumButton("Sign out", { vm.signOutCloud() }, Modifier, filled = false)
+                    }
+                }
+            }
+        }
+        item {
+            Section("Sync") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryButton(if (dashboard.running) "Syncing…" else "Sync now", enabled = !busy && !dashboard.running) {
                         busy = true
-                        vm.signInCloud(email, password) {
+                        vm.syncCloudNow {
                             message = it
                             busy = false
-                            password = ""
-                            tick++
                         }
                     }
-                    if (status.signedIn) ChromiumButton("Sign out", { vm.signOutCloud(); tick++ }, Modifier, filled = false)
+                    ChromiumButton("Retry failed records", {
+                        busy = true
+                        vm.retryFailedSync {
+                            message = it
+                            busy = false
+                        }
+                    }, Modifier, filled = false)
+                    ChromiumButton("Refresh cloud data", {
+                        busy = true
+                        vm.refreshCloudData {
+                            message = it
+                            busy = false
+                        }
+                    }, Modifier, filled = false)
+                    ChromiumButton("Inspect sync errors", { showErrors = !showErrors }, Modifier, filled = false)
+                }
+            }
+        }
+        if (showErrors) {
+            item {
+                Section("Sync errors") {
+                    ChromiumCard {
+                        if (dashboard.errors.isEmpty() && dashboard.conflicts.isEmpty()) {
+                            Body("No sync errors are stored.")
+                        } else {
+                            dashboard.errors.forEach { Body(it) }
+                            dashboard.conflicts.forEach { Caption(it) }
+                        }
+                    }
                 }
             }
         }
         message?.let { item { Banner(it, "info") } }
     }
 }
+
+private fun stamp(value: Long): String =
+    if (value <= 0L) "Never" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(value))

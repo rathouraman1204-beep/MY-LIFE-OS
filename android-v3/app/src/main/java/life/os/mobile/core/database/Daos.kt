@@ -26,6 +26,12 @@ interface AccountDao {
     @Query("SELECT * FROM accounts")
     suspend fun all(): List<AccountEntity>
 
+    @Query("SELECT * FROM accounts WHERE id = :id")
+    suspend fun get(id: String): AccountEntity?
+
+    @Query("DELETE FROM accounts WHERE id = :id")
+    suspend fun delete(id: String)
+
     @Query("SELECT * FROM accounts")
     fun observeAll(): Flow<List<AccountEntity>>
 
@@ -98,8 +104,14 @@ interface HabitDao {
     @Query("SELECT * FROM habits")
     suspend fun allHabits(): List<HabitEntity>
 
+    @Query("SELECT * FROM habits WHERE id = :id")
+    suspend fun getHabit(id: String): HabitEntity?
+
     @Query("SELECT * FROM habit_logs")
     suspend fun allLogs(): List<HabitLogEntity>
+
+    @Query("SELECT * FROM habit_logs WHERE id = :id")
+    suspend fun getLog(id: String): HabitLogEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertHabit(entity: HabitEntity)
@@ -139,6 +151,9 @@ interface StudyDao {
 
     @Query("SELECT * FROM study_sessions")
     suspend fun allSessions(): List<StudySessionEntity>
+
+    @Query("SELECT * FROM study_sessions WHERE id = :id")
+    suspend fun getSession(id: String): StudySessionEntity?
 
     @Query("SELECT * FROM study_sessions ORDER BY startedAt DESC")
     fun observeSessions(): Flow<List<StudySessionEntity>>
@@ -421,6 +436,12 @@ interface OutboxDao {
 
     @Query("SELECT * FROM sync_outbox ORDER BY queuedAt")
     suspend fun all(): List<SyncOutboxEntity>
+
+    @Query("SELECT * FROM sync_outbox WHERE id = :id")
+    suspend fun get(id: String): SyncOutboxEntity?
+
+    @Query("DELETE FROM sync_outbox WHERE id = :id")
+    suspend fun delete(id: String)
 
     @Query("SELECT COUNT(*) FROM sync_outbox")
     fun observeCount(): Flow<Int>

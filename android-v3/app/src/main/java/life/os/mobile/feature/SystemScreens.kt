@@ -83,7 +83,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                 ListCard {
                     ListRow("Backup & import", "Save a copy or bring in V2 data", Icons.Rounded.Backup, c.success, { actions.go(Routes.Backups) }, chevron = true)
                     Hairline()
-                    ListRow("Cloud", "Save cloud details. Records stay on this phone.", Icons.Rounded.CloudOff, c.info, { actions.go(Routes.Cloud) }, chevron = true)
+                    ListRow("Cloud", "Owner sign-in and record sync", Icons.Rounded.Cloud, c.info, { actions.go(Routes.Cloud) }, chevron = true)
                     Hairline()
                     ListRow("Erase all data", "Remove everything in this app", Icons.Rounded.DeleteForever, c.danger, { wipe = true })
                 }
@@ -92,7 +92,7 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
         item {
             Section("About") {
                 ListCard {
-                    ListRow("Unavailable in V3", "Cloud sync and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
+                    ListRow("Unavailable in V3", "Place alerts and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
                     Hairline()
                     ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Rounded.Info, c.textMuted)
                 }

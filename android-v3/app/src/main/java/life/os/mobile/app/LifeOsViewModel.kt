@@ -127,6 +127,7 @@ class LifeOsViewModel @Inject constructor(
     private val exporter: BackupExporter,
     private val devicePreferences: DevicePreferences,
     private val cloudSession: life.os.mobile.core.cloud.CloudSession,
+    private val cloudSync: life.os.mobile.core.cloud.CloudSync,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val conversationId = "default"
@@ -239,6 +240,7 @@ class LifeOsViewModel @Inject constructor(
     private suspend fun runWrite(done: String?, block: suspend () -> Unit) {
         try {
             block()
+            cloudSync.schedule()
             if (done != null) notify(done)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -256,6 +258,7 @@ class LifeOsViewModel @Inject constructor(
                 repository.initialize()
                 OutboxWorker.enqueue(context)
                 life.os.mobile.core.work.ReminderWorker.enqueue(context)
+                cloudSync.restoreAndSync()
             }.onFailure { bootError.value = it.message ?: "Could not open local database." }
         }
     }
@@ -476,21 +479,37 @@ class LifeOsViewModel @Inject constructor(
     fun toggleTodayCard(card: String) = viewModelScope.launch { devicePreferences.toggleTodayCard(card) }
 
     fun cloudStatus() = cloudSession.status()
+    val cloudDashboard = cloudSync.dashboard
 
-    fun saveCloudConfig(url: String, key: String): String {
-        if (!url.startsWith("https://") || key.isBlank()) return "Enter an https cloud URL and the publishable key."
-        cloudSession.saveConfig(url, key)
-        return "Cloud details saved on this phone. Records are not uploaded."
-    }
+    fun refreshCloudStatus() = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { cloudSync.refreshStatus() }
 
     fun signInCloud(email: String, password: String, done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-        val message = cloudSession.signIn(email, password)
+        val signedIn = cloudSession.signIn(email, password)
+        val message = if (cloudSession.status().signedIn) cloudSync.syncNow(fullPull = true) else signedIn
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
     }
 
-    fun signOutCloud() {
+    fun signOutCloud() = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
         cloudSession.signOut()
-        notify("Signed out. Records stay on this phone.")
+        cloudSync.refreshStatus("Signed out. Cloud records stay protected until the owner signs in again.")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            notify("Signed out. Cloud records stay protected until the owner signs in again.")
+        }
+    }
+
+    fun syncCloudNow(done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSync.syncNow()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
+    }
+
+    fun retryFailedSync(done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSync.retryFailed()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
+    }
+
+    fun refreshCloudData(done: (String) -> Unit) = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        val message = cloudSync.refreshCloud()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(message) }
     }
 
     fun wipeData() = write {
