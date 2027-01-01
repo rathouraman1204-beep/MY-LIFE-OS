@@ -77,7 +77,8 @@ abstract class WidgetBase : UiTest() {
 
     protected fun host(route: String) {
         rule.runOnUiThread {
-            app.vm = LifeOsViewModel(app.repo, BackupImporter(app.db), BackupExporter(app.db), app.device, CloudSession(SecretStore(app.context)), app.context)
+            val session = CloudSession(SecretStore(app.context))
+            app.vm = LifeOsViewModel(app.repo, BackupImporter(app.db), BackupExporter(app.db), app.device, session, life.os.mobile.core.cloud.CloudSync(app.context, app.db, session, app.device), app.context)
             store.put("vm", app.vm)
             rule.activity.setContent { QuickAddHost(app.vm, route, {}, { message = it }, { closed = true }) }
         }

@@ -102,11 +102,12 @@ class SettingsFlowTest : UiTest() {
         tap("Evening walk")
         see("Tasks")
         rule.runOnUiThread { life.os.mobile.MainActivity.pendingRoute = "sync" }
-        see("Cloud sync is not running", substring = true)
-        see("How cloud can be added")
+        see("Owner sign-in")
+        see("Sign in")
+        see("Sync now")
         rule.runOnUiThread { life.os.mobile.MainActivity.pendingRoute = "unavailable" }
-        listOf("Cloud sync", "Place alerts").forEach { see(it) }
-        assertFalse(exists("Sign in"))
+        see("Place alerts")
+        assertFalse(exists("Cloud sync"))
     }
 
     @Test

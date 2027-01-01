@@ -53,7 +53,9 @@ class AppHarness(private val rule: AndroidComposeTestRule<*, ComponentActivity>)
     fun launch(route: String? = null) {
         MainActivity.pendingRoute = route
         rule.runOnUiThread {
-            vm = LifeOsViewModel(repo, BackupImporter(db), BackupExporter(db), device, CloudSession(SecretStore(context)), context)
+            val secrets = SecretStore(context)
+            val session = CloudSession(secrets)
+            vm = LifeOsViewModel(repo, BackupImporter(db), BackupExporter(db), device, session, life.os.mobile.core.cloud.CloudSync(context, db, session, device), context)
             store.put("vm", vm)
             rule.activity.enableEdgeToEdge()
             rule.activity.setContent { LifeOsRoot(vm) }
