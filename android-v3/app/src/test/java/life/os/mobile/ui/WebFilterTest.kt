@@ -26,7 +26,8 @@ class WebFilterTest : ProtectionBase() {
         assertNull(check("ok.adult.test"))
         assertNull(check("notbad.test"))
         assertEquals("Blocked search term", check("google.com/search?q=best+Casino&hl=en"))
-        assertNull(check("google.com/search?q=casinos"))
+        assertEquals("Blocked search term", check("google.com/search?q=casinos"))
+        assertEquals("Blocked search term", WebRules(WebConfig(keywords = setOf("casino")), emptySet()).check(WebRules.plainSearch("casino games")!!))
         assertNull(check("example.org/casino?token=casino"))
         assertNull(WebRules.parse("just some words"))
         assertNull(WebRules.parse("https://good.test@bad.test/"))
@@ -95,5 +96,29 @@ class WebFilterTest : ProtectionBase() {
         type("Domain", "example.com")
         tap("Add")
         await("saved") { "example.com" in WebFilter.load(ctx).block }
+    }
+
+    @Test fun removingASearchTermNeedsThePassword() {
+        start("web-filter", seeded = false)
+        LimitLock.clear(ctx)
+        WebFilter.update(ctx) { it.copy(keywords = setOf("casino")) }
+        tap("Search terms")
+        tapIcon("Remove casino")
+        see("Set a password first", substring = true)
+        type("Password", "lock1")
+        type("Confirm password", "lock1")
+        tap("Save password")
+        await("removed") { "casino" !in WebFilter.load(ctx).keywords }
+        WebFilter.update(ctx) { it.copy(keywords = setOf("casino")) }
+        tap("Search terms")
+        tapIcon("Remove casino")
+        see("Enter the password to remove this limit.", substring = true)
+        type("Password", "wrong")
+        tap("Unlock")
+        see("That password is wrong.")
+        assertTrue("casino" in WebFilter.load(ctx).keywords)
+        type("Password", "lock1")
+        tap("Unlock")
+        await("removed again") { "casino" !in WebFilter.load(ctx).keywords }
     }
 }
