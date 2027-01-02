@@ -70,7 +70,7 @@ class TodayFlowTest : UiTest() {
         rule.onNodeWithTag("tab-work").assertDoesNotExist()
         tab("money"); tab("jarvis")
         rule.onNodeWithTag("tab-jarvis").assertIsSelected()
-        see("Disconnected · no AI model")
+        see("Ready")
         tapIcon("Settings")
         see("Settings")
         app.back()

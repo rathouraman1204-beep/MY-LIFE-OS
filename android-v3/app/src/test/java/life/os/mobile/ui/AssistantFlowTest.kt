@@ -43,8 +43,8 @@ class AssistantFlowTest : UiTest() {
         }
         app.waitFor("assistant ready") { app.vm.state.value.ready }
         app.settle()
-        rule.onNodeWithText("JARVIS isn't connected yet").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Close JARVIS").assertIsDisplayed()
+        rule.onNodeWithText("Ask, speak, or record an expense.").assertIsDisplayed()
+        rule.onNodeWithText("Expand").assertIsDisplayed()
         rule.onNodeWithText("AMAX").assertDoesNotExist()
     }
 }

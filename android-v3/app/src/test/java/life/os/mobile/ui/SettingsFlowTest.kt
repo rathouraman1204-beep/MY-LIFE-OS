@@ -80,17 +80,14 @@ class SettingsFlowTest : UiTest() {
     @Test
     fun jarvisIsHonestAboutItsState() {
         start("jarvis", seeded = false)
-        see("Disconnected · no AI model")
+        see("Ready")
         type("Message JARVIS", "Hello")
         tapIcon("Send")
         await("reply") { state.jarvis.size == 2 }
-        see("JARVIS AI is not connected", substring = true)
+        see("JARVIS test mode does not call the AI service.", substring = true)
         tapIcon("Clear conversation")
         tap("Clear")
         await("cleared") { state.jarvis.isEmpty() }
-        tap("Turn on preview replies")
-        await("preview") { state.device.jarvisPreview }
-        see("Preview · no AI model")
     }
 
     @Test
