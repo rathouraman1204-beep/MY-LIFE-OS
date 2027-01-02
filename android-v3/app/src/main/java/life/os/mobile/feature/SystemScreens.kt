@@ -75,6 +75,8 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                     ListRow("Places", "Home, office, and gym stay on this phone", Icons.Rounded.LocationOn, c.info, { actions.go(Routes.Places) }, chevron = true)
                     Hairline()
                     ListRow("Widgets & shortcuts", "Home screen widgets and the JARVIS tile", Icons.Rounded.Widgets, c.info, { actions.go(Routes.Phone) }, chevron = true)
+                    Hairline()
+                    ListRow("Digital Assistant", "Make AMAX the phone's default assistant", Icons.Rounded.AutoAwesome, c.info, { actions.go(Routes.Assistant) }, chevron = true)
                 }
             }
         }

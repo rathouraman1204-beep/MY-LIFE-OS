@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="life.os.mobile.assist.AmaxVoiceInteractionSessionService"
+    android:recognitionService="life.os.mobile.assist.AmaxRecognitionService"
+    android:settingsActivity="life.os.mobile.assist.AssistantSettingsActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false" />

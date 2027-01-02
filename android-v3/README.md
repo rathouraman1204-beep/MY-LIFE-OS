@@ -5,8 +5,8 @@ This is the native Kotlin / Jetpack Compose app. It installs beside the current 
 ## Identity
 
 - Package: `life.os.mobile.v3`
-- Current source version: `3.4.9`
-- Current versionCode: `25`
+- Current source version: `3.4.10`
+- Current versionCode: `26`
 - Navigation: Today, Money, and JARVIS in the bottom bar. Work, Planning, and Growth are in the side menu.
 - Text size follows Android's font and display settings.
 - Days off earn a normal day's pay. Only unpaid leave is deducted.
