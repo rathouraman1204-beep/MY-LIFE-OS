@@ -153,7 +153,7 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
                 }
             },
         ) { padding ->
-            val fade = if (reduced) 0 else 180
+            val fade = if (reduced) 0 else life.os.mobile.core.designsystem.AmaxMotion.FADE_MS
             val bottom = padding.calculateBottomPadding()
             if (floating && bottom != barHeight) SideEffect { barHeight = bottom }
             val direction = LocalLayoutDirection.current
@@ -165,10 +165,10 @@ fun AppShell(state: LifeOsUiState, viewModel: LifeOsViewModel) {
             NavHost(
                 nav, RootTab.Today.route,
                 Modifier.fillMaxSize().backdropSource(if (floating) backdrop else null).padding(frame).consumeWindowInsets(padding).imePadding(),
-                enterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) },
+                enterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) + slideInVertically(tween(fade)) { it / 28 } },
                 exitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
                 popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(fade)) },
-                popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) },
+                popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(fade)) + slideOutVertically(tween(fade)) { it / 28 } },
             ) {
                 floatingTab(RootTab.Today.route) { TodayScreen(state, viewModel) }
                 floatingTab(RootTab.Money.route) { MoneyHubScreen(state, viewModel) }

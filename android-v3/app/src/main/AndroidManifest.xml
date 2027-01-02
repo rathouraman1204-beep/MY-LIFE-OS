@@ -63,7 +63,7 @@
             android:permission="android.permission.STATUS_BAR"
             android:taskAffinity="life.os.mobile.v3.assist"
             android:theme="@style/Theme.Assist"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />

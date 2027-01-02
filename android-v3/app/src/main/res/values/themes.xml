@@ -12,7 +12,7 @@
         <item name="android:backgroundDimAmount">0.38</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
     <style name="Theme.QuickAdd" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>

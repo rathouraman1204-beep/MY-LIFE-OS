@@ -40,9 +40,10 @@ fun ChromiumCard(
     spacing: Dp = 10.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val press = rememberPressInteraction()
     Column(
         modifier.fillMaxWidth().chromiumGlass()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pressScale(press).clickable(interactionSource = press, indication = LocalIndication.current, role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
@@ -280,6 +281,7 @@ fun ChromiumButton(
     icon: ImageVector? = null,
 ) {
     val colors = LocalChromium.current
+    val press = rememberPressInteraction()
     val inner: @Composable RowScope.() -> Unit = {
         if (icon != null) {
             Icon(icon, null, modifier = Modifier.size(20.dp))
@@ -290,10 +292,10 @@ fun ChromiumButton(
     val shape = RoundedCornerShape(14.dp)
     val pad = PaddingValues(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360) 8.dp else 16.dp, vertical = 10.dp)
     if (filled) {
-        Button(onClick, modifier.heightIn(min = 48.dp), enabled, shape = shape, contentPadding = pad, content = inner,
+        Button(onClick, modifier.pressScale(press).heightIn(min = 48.dp), enabled, shape = shape, interactionSource = press, contentPadding = pad, content = inner,
             colors = ButtonDefaults.buttonColors(colors.accent, colors.accentForeground, colors.elevated, colors.textMuted))
     } else {
-        FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled, shape = shape, contentPadding = pad, content = inner,
+        FilledTonalButton(onClick, modifier.pressScale(press).heightIn(min = 48.dp), enabled, shape = shape, interactionSource = press, contentPadding = pad, content = inner,
             colors = ButtonDefaults.filledTonalButtonColors(colors.accentSoft, colors.onAccentSoft, colors.elevated, colors.textMuted))
     }
 }
@@ -521,8 +523,12 @@ fun ChromiumTaskRow(
 @Composable
 fun EmptyState(icon: ImageVector, title: String, detail: String, action: String? = null, onAction: (() -> Unit)? = null) {
     val colors = LocalChromium.current
+    val reduced = LocalChromiumMotion.current.reducedMotion
+    var shown by remember { mutableStateOf(reduced) }
+    LaunchedEffect(Unit) { shown = true }
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, AmaxMotion.fade(reduced), label = "empty")
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+        Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

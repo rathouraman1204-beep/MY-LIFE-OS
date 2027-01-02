@@ -243,9 +243,10 @@ fun timerDisplay(timer: ActiveTimerEntity?, now: Long): String {
 }
 
 @Composable
-fun rememberSpeech(prompt: String, onResult: (String) -> Unit): () -> Unit {
+fun rememberSpeech(prompt: String, onFinished: () -> Unit = {}, onResult: (String) -> Unit): () -> Unit {
     val actions = LocalActions.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        onFinished()
         result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let(onResult)
     }
     return {
