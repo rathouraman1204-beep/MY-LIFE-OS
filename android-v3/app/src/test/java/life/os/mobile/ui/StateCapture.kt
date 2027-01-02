@@ -1,5 +1,7 @@
 package life.os.mobile.ui
 
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.test.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -43,6 +45,39 @@ class SheetCapture : StateCapture() {
     }
     @Test fun keyboard() { open("jarvis"); app.insets(keyboard = 300); app.save(dir, "jarvis-keyboard-light") }
     @Test fun quickAdd() { open(null); tapIcon("Quick add"); app.save(dir, "quick-add-light") }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
+class AssistCapture : UiTest() {
+    private val dir: String get() = System.getProperty("lifeos.screenshots").orEmpty()
+    private fun openAssist() {
+        assumeTrue(dir.isNotBlank())
+        app.prepare("dark", onboarded = true)
+        app.seed()
+        rule.runOnUiThread {
+            rule.activity.enableEdgeToEdge()
+            val secrets = life.os.mobile.core.security.SecretStore(app.context)
+            val session = life.os.mobile.core.cloud.CloudSession(secrets)
+            app.vm = life.os.mobile.app.LifeOsViewModel(
+                app.repo,
+                life.os.mobile.core.data.BackupImporter(app.db),
+                life.os.mobile.core.data.BackupExporter(app.db),
+                app.device,
+                session,
+                life.os.mobile.core.cloud.CloudSync(app.context, app.db, session, app.device),
+                app.context,
+            )
+            rule.activity.setContent { life.os.mobile.assist.AssistRoot(app.vm) {} }
+        }
+        app.waitFor("assistant ready") { app.vm.state.value.ready }
+        app.settle()
+    }
+    @Test fun collapsed() { openAssist(); app.insets(); app.save(dir, "assist-collapsed") }
+    @Test fun keyboard() { openAssist(); app.insets(keyboard = 300); app.save(dir, "assist-keyboard") }
+    @Test fun expanded() { openAssist(); tap("Expand"); app.save(dir, "assist-expanded") }
+    @Test fun expense() { openAssist(); tapIcon("Add expense"); app.save(dir, "assist-expense") }
 }
 
 @RunWith(RobolectricTestRunner::class)
