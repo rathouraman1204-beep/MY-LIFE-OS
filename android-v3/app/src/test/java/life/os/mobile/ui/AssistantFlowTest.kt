@@ -45,6 +45,7 @@ class AssistantFlowTest : UiTest() {
         app.settle()
         rule.onNodeWithText("Ask, speak, or record an expense.").assertIsDisplayed()
         rule.onNodeWithText("Expand").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Spoken replies off").assertIsDisplayed()
         rule.onNodeWithText("AMAX").assertDoesNotExist()
     }
 }

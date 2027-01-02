@@ -81,6 +81,7 @@ class SettingsFlowTest : UiTest() {
     fun jarvisIsHonestAboutItsState() {
         start("jarvis", seeded = false)
         see("Ready")
+        rule.onNodeWithContentDescription("Spoken replies off").assertIsDisplayed()
         type("Message JARVIS", "Hello")
         tapIcon("Send")
         await("reply") { state.jarvis.size == 2 }
