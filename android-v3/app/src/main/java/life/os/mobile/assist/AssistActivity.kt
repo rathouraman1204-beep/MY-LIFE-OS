@@ -94,7 +94,7 @@ fun AssistRoot(viewModel: LifeOsViewModel = hiltViewModel(), onClose: () -> Unit
                         val actions = remember(onClose) {
                             AppActions(go = { onClose() }, add = {}, openPlanner = { onClose() }, openTransactions = { onClose() }, notify = { viewModel.notify(it) })
                         }
-                        val height = LocalConfiguration.current.screenHeightDp.dp * if (expanded) 0.92f else 0.58f
+                        val height = LocalConfiguration.current.screenHeightDp.dp * if (expanded) 0.92f else 0.36f
                         CompositionLocalProvider(LocalActions provides actions) {
                             AnimatedVisibility(
                                 visible = visible,

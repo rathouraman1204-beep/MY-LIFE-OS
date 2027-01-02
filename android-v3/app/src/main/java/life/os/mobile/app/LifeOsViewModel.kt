@@ -670,6 +670,14 @@ class LifeOsViewModel @Inject constructor(
         devicePreferences.setJarvisPreview(enabled)
     }
 
+    fun setJarvisSpeakReplies(enabled: Boolean) = viewModelScope.launch {
+        devicePreferences.setJarvisSpeakReplies(enabled)
+    }
+
+    fun setJarvisSpeechRate(rate: Float) = viewModelScope.launch {
+        devicePreferences.setJarvisSpeechRate(rate)
+    }
+
     private val _backup = MutableStateFlow<BackupOutcome?>(null)
     val backup: StateFlow<BackupOutcome?> = _backup
 

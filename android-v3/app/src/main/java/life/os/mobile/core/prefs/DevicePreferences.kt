@@ -26,6 +26,8 @@ data class DevicePrefs(
     val lastOutboxCheckAt: Long = 0,
     val jarvisPreview: Boolean = false,
     val lastAccountId: String = "",
+    val jarvisSpeakReplies: Boolean = false,
+    val jarvisSpeechRate: Float = 1f,
 )
 
 @Singleton
@@ -43,6 +45,8 @@ class DevicePreferences @Inject constructor(
             lastOutboxCheckAt = prefs[OUTBOX_CHECK] ?: 0L,
             jarvisPreview = prefs[JARVIS_PREVIEW] ?: false,
             lastAccountId = prefs[LAST_ACCOUNT].orEmpty(),
+            jarvisSpeakReplies = prefs[JARVIS_SPEAK] ?: false,
+            jarvisSpeechRate = (prefs[JARVIS_SPEECH_RATE] ?: 1f).coerceIn(0.7f, 1.6f),
         )
     }
 
@@ -71,6 +75,8 @@ class DevicePreferences @Inject constructor(
 
     suspend fun markOutboxChecked(at: Long) = context.deviceStore.edit { it[OUTBOX_CHECK] = at }
     suspend fun setJarvisPreview(value: Boolean) = context.deviceStore.edit { it[JARVIS_PREVIEW] = value }
+    suspend fun setJarvisSpeakReplies(value: Boolean) = context.deviceStore.edit { it[JARVIS_SPEAK] = value }
+    suspend fun setJarvisSpeechRate(value: Float) = context.deviceStore.edit { it[JARVIS_SPEECH_RATE] = value.coerceIn(0.7f, 1.6f) }
 
     suspend fun setLastAccount(id: String) = context.deviceStore.edit { it[LAST_ACCOUNT] = id }
 
@@ -94,5 +100,7 @@ class DevicePreferences @Inject constructor(
         private val OUTBOX_CHECK = androidx.datastore.preferences.core.longPreferencesKey("outbox_check_at")
         private val LAST_ACCOUNT = stringPreferencesKey("last_account")
         private val JARVIS_PREVIEW = booleanPreferencesKey("jarvis_preview")
+        private val JARVIS_SPEAK = booleanPreferencesKey("jarvis_speak_replies")
+        private val JARVIS_SPEECH_RATE = floatPreferencesKey("jarvis_speech_rate")
     }
 }
