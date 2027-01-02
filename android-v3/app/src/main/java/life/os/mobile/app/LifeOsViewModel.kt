@@ -202,7 +202,7 @@ class LifeOsViewModel @Inject constructor(
                 studySessions = financeSnap.sessions,
                 recentSearches = financeSnap.searches,
                 today = LifeOsTime.todayIso(coreSnap.prefs?.timezone ?: "Asia/Kolkata"),
-            )
+            ).also { life.os.mobile.diagnostics.PerfProbe.stateEmitted() }
         },
         combine(repository.outboxCount, repository.allHabits, repository.workSettings, devicePreferences.flow) { outbox, allHabits, workSettings, device ->
             Triple(outbox, allHabits, Pair(workSettings, device))

@@ -17,10 +17,17 @@ class LifeOsApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        life.os.mobile.diagnostics.PerfProbe.install(this)
         // A fresh process has no connected blocker yet.
-        life.os.mobile.protection.ProtectionNotices.clear(this, life.os.mobile.protection.ProtectionNotices.STATUS_ID)
-        life.os.mobile.widget.Widgets.observe(this, database.get())
-        life.os.mobile.places.PlaceScheduler.sync(this)
+        life.os.mobile.diagnostics.PerfProbe.section("app.notices") {
+            life.os.mobile.protection.ProtectionNotices.clear(this, life.os.mobile.protection.ProtectionNotices.STATUS_ID)
+        }
+        life.os.mobile.diagnostics.PerfProbe.section("app.widgets") {
+            life.os.mobile.widget.Widgets.observe(this, database.get())
+        }
+        life.os.mobile.diagnostics.PerfProbe.section("app.places") {
+            life.os.mobile.places.PlaceScheduler.sync(this)
+        }
         getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {

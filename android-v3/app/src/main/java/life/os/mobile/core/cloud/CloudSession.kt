@@ -17,7 +17,11 @@ data class CloudStatus(
 class CloudSession @Inject constructor(
     private val secrets: SecretStore,
 ) {
-    fun status(): CloudStatus {
+    fun status(): CloudStatus = life.os.mobile.diagnostics.PerfProbe.section("cloud.status") {
+        statusNow()
+    }
+
+    private fun statusNow(): CloudStatus {
         if (uiTestSignedIn) return CloudStatus(true, true, "ui-test@local", "Signed in for UI tests.", "ui-test")
         val token = secrets.get(ACCESS)
         val email = secrets.get(EMAIL)

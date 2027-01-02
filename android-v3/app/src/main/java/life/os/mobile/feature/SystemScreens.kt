@@ -95,6 +95,13 @@ fun SettingsScreen(state: LifeOsUiState, vm: LifeOsViewModel) {
                     ListRow("Unavailable in V3", "Place alerts and other V2 features", Icons.Rounded.Block, c.textMuted, { actions.go(Routes.Unavailable) }, chevron = true)
                     Hairline()
                     ListRow("AMAX", "Version ${life.os.mobile.BuildConfig.VERSION_NAME} (${life.os.mobile.BuildConfig.VERSION_CODE})", Icons.Rounded.Info, c.textMuted)
+                    if (life.os.mobile.BuildConfig.DEBUG || life.os.mobile.BuildConfig.BUILD_TYPE == "profileable") {
+                        Hairline()
+                        val context = LocalContext.current
+                        ListRow("Typing check", "Measure keyboard response on a screen with no database", Icons.Rounded.Speed, c.info, {
+                            context.startActivity(android.content.Intent(context, life.os.mobile.diagnostics.TypingDiagnosticActivity::class.java))
+                        }, chevron = true)
+                    }
                 }
             }
         }

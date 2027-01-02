@@ -13,7 +13,9 @@ object PlaceStore {
     fun load(context: Context): PlaceState {
         override?.let { return it }
         memory?.let { return it }
-        val raw = runCatching { SecretStore(context.applicationContext).get(KEY) }.getOrNull() ?: return PlaceState()
+        val raw = life.os.mobile.diagnostics.PerfProbe.section("places.load") {
+            runCatching { SecretStore(context.applicationContext).get(KEY) }.getOrNull()
+        } ?: return PlaceState()
         return runCatching { decode(raw) }.getOrDefault(PlaceState()).also { memory = it }
     }
 

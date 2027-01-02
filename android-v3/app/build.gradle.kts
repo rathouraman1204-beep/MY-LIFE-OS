@@ -14,8 +14,8 @@ android {
         applicationId = "life.os.mobile.v3"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "3.4.8"
+        versionCode = 25
+        versionName = "3.4.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -39,6 +39,12 @@ android {
                 "proguard-rules.pro",
             )
             if (!releaseStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
+        }
+        create("profileable") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

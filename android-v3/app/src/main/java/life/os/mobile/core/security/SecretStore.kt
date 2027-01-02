@@ -27,7 +27,11 @@ class SecretStore @Inject constructor(
         prefs.edit().putString(name, Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
     }
 
-    fun get(name: String): String? {
+    fun get(name: String): String? = life.os.mobile.diagnostics.PerfProbe.section("secret.get") {
+        read(name)
+    }
+
+    private fun read(name: String): String? {
         val packed = prefs.getString(name, null) ?: return null
         val bytes = Base64.decode(packed, Base64.NO_WRAP)
         if (bytes.size <= IV_SIZE) return null

@@ -50,6 +50,11 @@
                 tools:node="remove" />
         </provider>
         <activity
+            android:name=".diagnostics.TypingDiagnosticActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LifeOS"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
