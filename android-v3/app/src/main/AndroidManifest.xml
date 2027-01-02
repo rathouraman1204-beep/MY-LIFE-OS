@@ -62,7 +62,7 @@
             android:launchMode="singleTask"
             android:permission="android.permission.STATUS_BAR"
             android:taskAffinity="life.os.mobile.v3.assist"
-            android:theme="@style/Theme.LifeOS"
+            android:theme="@style/Theme.Assist"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />

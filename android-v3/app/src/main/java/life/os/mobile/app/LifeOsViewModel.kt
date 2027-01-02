@@ -603,19 +603,63 @@ class LifeOsViewModel @Inject constructor(
         }
     }
 
-    fun sendJarvis(text: String) = viewModelScope.launch {
+    private val ai = life.os.mobile.jarvis.AmaxAiService(cloudSession)
+    private var jarvisJob: kotlinx.coroutines.Job? = null
+    val pendingFinance = MutableStateFlow<life.os.mobile.jarvis.FinanceDraft?>(null)
+
+    fun sendJarvis(text: String) {
         val question = text.trim()
-        if (question.isEmpty()) return@launch
-        repository.addJarvisMessage(conversationId, "user", question)
-        jarvisThinking.value = true
-        val gateway = if (state.value.device.jarvisPreview) {
-            life.os.mobile.jarvis.PreviewJarvisGateway()
-        } else {
-            life.os.mobile.jarvis.DisconnectedJarvisGateway()
+        if (question.isEmpty() || jarvisThinking.value) return
+        jarvisJob = viewModelScope.launch {
+            repository.addJarvisMessage(conversationId, "user", question)
+            jarvisThinking.value = true
+            try {
+                val history = state.value.jarvis
+                val turn = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    ai.route(question, state.value.today, state.value.accounts, history)
+                }
+                when (turn) {
+                    is life.os.mobile.jarvis.AiTurn.Finance -> {
+                        pendingFinance.value = turn.draft
+                        val note = if (turn.draft.ambiguous) turn.draft.detail else "Check this ${turn.draft.type} before saving."
+                        repository.addJarvisMessage(conversationId, "assistant", note)
+                    }
+                    is life.os.mobile.jarvis.AiTurn.Reply -> repository.addJarvisMessage(conversationId, "assistant", turn.text)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                repository.addJarvisMessage(conversationId, "assistant", "Stopped.")
+                throw cancelled
+            } catch (error: Exception) {
+                repository.addJarvisMessage(conversationId, "assistant", error.message ?: "JARVIS could not answer.")
+            } finally {
+                jarvisThinking.value = false
+            }
         }
-        val reply = gateway.reply(question)
-        repository.addJarvisMessage(conversationId, "assistant", reply.content)
+    }
+
+    fun interruptJarvis() {
+        jarvisJob?.cancel()
         jarvisThinking.value = false
+    }
+
+    fun confirmFinance(draft: life.os.mobile.jarvis.FinanceDraft) = write {
+        if (draft.ambiguous || draft.amountMinor <= 0) return@write
+        val accountId = draft.accountId ?: life.os.mobile.core.common.DailyLogic.defaultAccount(state.value.accounts, state.value.device.lastAccountId)
+        if (accountId.isBlank()) {
+            notify("Add an account before saving this.")
+            return@write
+        }
+        if (draft.type == "transfer" && draft.toAccountId.isNullOrBlank()) return@write
+        val id = repository.addTransaction(
+            draft.type, draft.amountMinor, accountId, draft.category, draft.description, draft.date, draft.toAccountId,
+        )
+        if (id.isBlank()) return@write
+        pendingFinance.value = null
+        notify("${life.os.mobile.core.common.Labels.of(draft.type)} saved") { write("Removed") { repository.deleteTransaction(id) } }
+    }
+
+    fun dismissFinance() {
+        pendingFinance.value = null
     }
 
     fun newJarvisConversation() = viewModelScope.launch {
